@@ -74,15 +74,19 @@ taskkill /IM zentro-print-agent.exe /F >nul 2>nul
 start "" "%EXE%" --port 8950
 
 rem --- 4. Confirm it is alive --------------------------------------
+echo Checking the agent...
 ping -n 3 127.0.0.1 >nul
-curl -fsS http://127.0.0.1:8950/health >nul
-if errorlevel 1 (
-    echo [error] Agent is not answering yet. Re-run this file after a few seconds.
-    echo.
-    pause
-    exit /b 1
+for /l %%i in (1,1,30) do (
+    curl -fsS http://127.0.0.1:8950/health >nul 2>nul
+    if not errorlevel 1 goto :alive
+    ping -n 2 127.0.0.1 >nul
 )
+echo [error] Agent is not answering yet. Re-run this file after a few seconds.
+echo.
+pause
+exit /b 1
 
+:alive
 echo.
 echo Done! Zentro Print Agent is installed and running.
 echo  - Starts automatically at every login: yes
