@@ -1,0 +1,164 @@
+# Dev workflows for Zentro.
+#
+# Backend-only (frontend dev runs on host):
+#   docker compose -f docker-compose.dev.yml --profile backend up --build
+#   # then on host: npm run dev:frontend
+#
+# Frontend-only container (backend runs on host):
+#   docker compose -f docker-compose.dev.yml --profile frontend-host up --build
+#   # then on host: npm run dev:backend  (or activate backend/.venv and runserver)
+#
+# Full dev stack in Docker:
+#   docker compose -f docker-compose.dev.yml --profile full up --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    profiles: ["backend", "full"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zentro
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${DEV_DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d zentro"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["backend", "full"]
+    restart: unless-stopped
+    ports:
+      - "${DEV_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      target: dev
+    profiles: ["backend", "full"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${DEV_BACKEND_PORT:-8000}:8000"
+    environment:
+      DEBUG: "True"
+      SECRET_KEY: ${SECRET_KEY:-dev-insecure-secret-key-change-me}
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend,host.docker.internal
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/zentro
+      REDIS_URL: redis://redis:6379/0
+      CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-True}
+      CORS_ALLOWED_ORIGINS: http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000,http://localhost:5173
+      CSRF_TRUSTED_ORIGINS: http://localhost:8000,http://127.0.0.1:8000,http://localhost:8080,http://127.0.0.1:8080
+      FRONTEND_URL: http://localhost:8080
+      SECURE_SSL_REDIRECT: "False"
+      GOOGLE_OAUTH_CLIENT_IDS: ${GOOGLE_OAUTH_CLIENT_IDS:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:dev@localhost}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      - ./backend:/app
+      - backend_media_dev:/app/media
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz/', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      target: dev
+    profiles: ["full"]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${DEV_FRONTEND_PORT:-8080}:8080"
+    environment:
+      NODE_ENV: development
+      PORT: "8080"
+      # Browser-facing API base; SSR inside container uses backend service name.
+      VITE_DJANGO_API_BASE_URL: ${VITE_DJANGO_API_BASE_URL:-http://localhost:8000/api}
+      DJANGO_API_BASE_URL: ${DJANGO_API_BASE_URL:-http://backend:8000/api}
+      VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8000}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+      VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-}
+      VITE_MAP_TILE_ATTRIBUTION: ${VITE_MAP_TILE_ATTRIBUTION:-}
+      CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-true}
+    volumes:
+      - ./src:/app/src
+      - ./public:/app/public
+      - ./scripts:/app/scripts
+      - ./vite.config.ts:/app/vite.config.ts
+      - ./tsconfig.json:/app/tsconfig.json
+      - ./components.json:/app/components.json
+      - ./package.json:/app/package.json
+      - frontend_node_modules_dev:/app/node_modules
+
+  # Frontend container for backend-dev workflow: backend runs on host.
+  frontend-host:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      target: dev
+    profiles: ["frontend-host"]
+    restart: unless-stopped
+    ports:
+      - "${DEV_FRONTEND_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NODE_ENV: development
+      PORT: "8080"
+      VITE_DJANGO_API_BASE_URL: ${VITE_DJANGO_API_BASE_URL:-http://localhost:8000/api}
+      DJANGO_API_BASE_URL: ${DJANGO_API_BASE_URL:-http://host.docker.internal:8000/api}
+      VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8000}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+      VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-}
+      VITE_MAP_TILE_ATTRIBUTION: ${VITE_MAP_TILE_ATTRIBUTION:-}
+      CHOKIDAR_USEPOLLING: ${CHOKIDAR_USEPOLLING:-true}
+    volumes:
+      - ./src:/app/src
+      - ./public:/app/public
+      - ./scripts:/app/scripts
+      - ./vite.config.ts:/app/vite.config.ts
+      - ./tsconfig.json:/app/tsconfig.json
+      - ./components.json:/app/components.json
+      - ./package.json:/app/package.json
+      - frontend_node_modules_dev:/app/node_modules
+
+volumes:
+  postgres_data_dev:
+  backend_media_dev:
+  frontend_node_modules_dev:

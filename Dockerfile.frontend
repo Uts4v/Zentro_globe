@@ -1,30 +1,42 @@
-# ── Stage 1: Install dependencies ─────────────────────────────────────────────
+# syntax=docker/dockerfile:1
+
+# ── Dependencies ─────────────────────────────────────────────────────────────
 FROM oven/bun:1 AS deps
 
 WORKDIR /app
-
-# Copy dependency manifests first (better layer caching)
 COPY package.json bun.lock ./
-
 RUN bun install
 
-# ── Stage 2: Build the TanStack Start app ─────────────────────────────────────
+# ── Dev runtime (bind-mount source, Vite HMR) ────────────────────────────────
+FROM oven/bun:1 AS dev
+
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json bun.lock vite.config.ts tsconfig.json components.json ./
+COPY src/ ./src/
+COPY public/ ./public/
+COPY scripts/ ./scripts/
+
+ENV NODE_ENV=development \
+    PORT=8080
+
+EXPOSE 8080
+
+# Vite dev server; Lovable config sets host/port, --host makes it reachable in Docker.
+CMD ["bun", "run", "dev:frontend", "--", "--host", "0.0.0.0", "--port", "8080"]
+
+# ── Prod builder ─────────────────────────────────────────────────────────────
 FROM oven/bun:1 AS builder
 
 WORKDIR /app
 
-# Copy node_modules from deps stage
 COPY --from=deps /app/node_modules ./node_modules
-
-# Copy source code and config files
 COPY package.json bun.lock vite.config.ts tsconfig.json ./
 COPY src/ ./src/
 COPY public/ ./public/
-# package.json "build" runs "vite build && node scripts/copy-sw.mjs",
-# so scripts/ must be present or the build fails after a successful vite build.
 COPY scripts/ ./scripts/
 
-# Build-time env vars (VITE_DJANGO_API_BASE_URL, VITE_GOOGLE_CLIENT_ID)
 ARG VITE_DJANGO_API_BASE_URL
 ARG VITE_GOOGLE_CLIENT_ID
 ENV VITE_DJANGO_API_BASE_URL=$VITE_DJANGO_API_BASE_URL
@@ -32,20 +44,18 @@ ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 
 RUN bun run build
 
-# ── Stage 3: Production runtime ───────────────────────────────────────────────
-FROM node:22-alpine AS runner
+# ── Prod runtime (Nitro node-server) ─────────────────────────────────────────
+FROM node:22-alpine AS prod
 
 WORKDIR /app
 
-# Copy built output
 COPY --from=builder /app/.output ./.output
-
-# Copy node_modules (only production dependencies needed at runtime)
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
 
-ENV NODE_ENV=production
-ENV PORT=3000
+ENV NODE_ENV=production \
+    PORT=3000
+
 EXPOSE 3000
 
 CMD ["node", ".output/server/index.mjs"]

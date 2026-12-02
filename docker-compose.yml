@@ -34,6 +34,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
+      target: prod
     restart: unless-stopped
     ports:
       - "8000:8000"
@@ -63,6 +64,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.frontend
+      target: prod
       args:
         VITE_DJANGO_API_BASE_URL: "http://localhost:8000/api"
     restart: unless-stopped

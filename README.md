@@ -136,7 +136,7 @@ To improve cost-effectiveness and simplify the architecture, the project can be 
 
 ## Docker Deployment
 
-### Quick Start
+### Production-like stack (`docker-compose.yml`)
 
 ```bash
 # Build and start all services
@@ -152,33 +152,67 @@ docker compose down
 docker compose down -v
 ```
 
-### Services
-
 | Service    | Port | Description                                   |
 | ---------- | ---- | --------------------------------------------- |
-| `frontend` | 3000 | TanStack Start (React SSR)                    |
+| `frontend` | 3000 | TanStack Start (React SSR, prod build)        |
 | `backend`  | 8000 | Django + Daphne (ASGI with WebSocket support) |
 | `db`       | 5432 | PostgreSQL 16                                 |
 | `redis`    | 6379 | Redis 7 (channels + Celery)                   |
 
-### Before Sharing
+Before sharing, update `docker-compose.yml` secrets: `SECRET_KEY`, `POSTGRES_PASSWORD`, and optional API keys (`GROQ_API_KEY`, etc.).
 
-Update these secrets in `docker-compose.yml`:
-
-- **SECRET_KEY** - Generate with:
-
-```bash
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
-
-- **POSTGRES_PASSWORD** - Use a strong password
-- **GROQ_API_KEY** - Add to `backend` environment if you need AI features
-
-### First Run
-
-After `docker compose up --build`, the backend will auto-migrate the database.
-To create an admin superuser:
+After first start, create an admin if needed:
 
 ```bash
 docker compose exec backend python manage.py createsuperuser
 ```
+
+### Dev workflows (`docker-compose.dev.yml`)
+
+Use dev profiles so frontend and backend developers can run only the dependency they need.
+
+| Workflow | Command | Docker runs | Host runs |
+|---|---|---|---|
+| Frontend dev needs backend | `docker compose -f docker-compose.dev.yml --profile backend up --build` | `db`, `redis`, `backend` (Django runserver, reload) | `npm run dev:frontend` |
+| Backend dev needs frontend | `docker compose -f docker-compose.dev.yml --profile frontend-host up --build` | `frontend` (Vite dev/HMR, port 8080) | `npm run dev:backend` (or local Django) |
+| Full dev stack | `docker compose -f docker-compose.dev.yml --profile full up --build` | `db`, `redis`, `backend`, `frontend` | nothing |
+
+#### Frontend developer (backend in Docker)
+
+```bash
+docker compose -f docker-compose.dev.yml --profile backend up --build
+# new terminal, on host:
+cp .env.example .env   # if needed; defaults work for local backend
+npm install
+npm run dev:frontend
+```
+
+Frontend: `http://localhost:8080`. Backend/API: `http://localhost:8000/api`.
+
+#### Backend developer (frontend in Docker)
+
+```bash
+# start Django locally on :8000 (uses backend/.venv if present)
+npm run dev:backend
+
+# new terminal:
+docker compose -f docker-compose.dev.yml --profile frontend-host up --build
+```
+
+Open `http://localhost:8080`. The frontend container reaches your host backend via `host.docker.internal:8000` (Linux mapping included in compose).
+
+#### Full Docker dev stack
+
+```bash
+docker compose -f docker-compose.dev.yml --profile full up --build
+```
+
+Open `http://localhost:8080`. Stop with `docker compose -f docker-compose.dev.yml down` (add `-v` to remove dev DB/media volumes).
+
+#### Dev notes
+
+- Dev backend runs with `DEBUG=True`, `SECURE_SSL_REDIRECT=False`, and CORS/CSRF allowing `localhost:8080`.
+- Backend code is bind-mounted (`./backend:/app`), so Django reloads on changes. Frontend source is bind-mounted for Vite HMR.
+- `CELERY_TASK_ALWAYS_EAGER=True` by default in dev compose to avoid needing a separate worker.
+- For Google OAuth/push/AI in containers, pass env vars: `GOOGLE_OAUTH_CLIENT_IDS`, `VITE_GOOGLE_CLIENT_ID`, `VAPID_*`, `GROQ_API_KEY`, `GEMINI_API_KEY`.
+- Old prod `docker-compose.yml` remains for production-like builds; dev uses `docker-compose.dev.yml`.
