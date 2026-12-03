@@ -109,9 +109,9 @@ services:
     environment:
       NODE_ENV: development
       PORT: "8080"
-      # Browser-facing API base; SSR inside container uses backend service name.
+      # Browser-facing API base (injected into HTML as window.__DJANGO_API_BASE__).
       VITE_DJANGO_API_BASE_URL: ${VITE_DJANGO_API_BASE_URL:-http://localhost:8000/api}
-      DJANGO_API_BASE_URL: ${DJANGO_API_BASE_URL:-http://backend:8000/api}
+      DJANGO_API_BASE_URL: ${DJANGO_API_BASE_URL:-http://localhost:8000/api}
       VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8000}
       VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
       VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-}
@@ -143,7 +143,7 @@ services:
       NODE_ENV: development
       PORT: "8080"
       VITE_DJANGO_API_BASE_URL: ${VITE_DJANGO_API_BASE_URL:-http://localhost:8000/api}
-      DJANGO_API_BASE_URL: ${DJANGO_API_BASE_URL:-http://host.docker.internal:8000/api}
+      DJANGO_API_BASE_URL: ${DJANGO_API_BASE_URL:-http://localhost:8000/api}
       VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8000}
       VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
       VITE_MAP_TILE_URL: ${VITE_MAP_TILE_URL:-}
