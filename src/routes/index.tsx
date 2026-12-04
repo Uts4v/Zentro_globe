@@ -690,11 +690,11 @@ function CustomerDashboard() {
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-ember-soft via-card to-primary/10">
+                        <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-ember-soft via-card to-primary/10">
                           <Flame className="h-10 w-10 text-ember" />
                         </div>
                       )}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-black/5 to-transparent" />
+                      <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/45 via-black/5 to-transparent" />
                       {discountLabel && (
                         <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-bordeaux px-2.5 py-1 text-[10px] font-extrabold text-[#fff8ee] shadow-md">
                           <Tag className="h-3 w-3" />
@@ -851,9 +851,11 @@ function CustomerDashboard() {
                       {r.emoji || "🎁"}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-[14px] font-bold text-foreground">{r.name}</p>
+                      <p className="wrap-break-word text-[14px] font-bold text-foreground">
+                        {r.name}
+                      </p>
                       {r.description && (
-                        <p className="mt-0.5 break-words text-[12px] text-muted-foreground">
+                        <p className="mt-0.5 wrap-break-word text-[12px] text-muted-foreground">
                           {r.description}
                         </p>
                       )}
@@ -919,7 +921,7 @@ function CustomerDashboard() {
       {/* Café Switcher Modal */}
       {showStoreSwitcher && (
         <div
-          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-4 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-100 flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-4 backdrop-blur-sm animate-fade-in"
           onClick={() => setShowStoreSwitcher(false)}
         >
           <div

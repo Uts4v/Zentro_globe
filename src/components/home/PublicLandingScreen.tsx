@@ -70,10 +70,7 @@ function LandingHero() {
     >
       <div>
         <p className={`${eyebrow} flex items-center gap-2.5`}>
-          <span
-            aria-hidden="true"
-            className="size-1.5 rounded-full bg-[var(--brass,var(--gold))]"
-          />
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-(--brass,var(--gold))" />
           Ordering &amp; loyalty for cafés
         </p>
         <h1
@@ -130,7 +127,7 @@ function LandingHero() {
 
       <div
         aria-hidden="true"
-        className="overflow-hidden rounded-t-[5.5rem] rounded-b-2xl bg-[var(--brand-primary)] px-4 pt-5 pb-3 text-ticket sm:mx-auto sm:w-full sm:max-w-[560px] sm:rounded-t-[8rem] sm:px-6 sm:pt-9 sm:pb-5 lg:max-w-none"
+        className="overflow-hidden rounded-t-[5.5rem] rounded-b-2xl bg-spruce px-4 pt-5 pb-3 text-ticket sm:mx-auto sm:w-full sm:max-w-[560px] sm:rounded-t-[8rem] sm:px-6 sm:pt-9 sm:pb-5 lg:max-w-none"
       >
         <CafeIllustration className="block w-full" />
         <div className="mx-3 flex items-center justify-between gap-3 border-t border-current/25 py-3 sm:mx-5">

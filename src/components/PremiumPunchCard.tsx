@@ -31,7 +31,7 @@ export function PremiumPunchCard({ card, onRedeem, redeeming }: PremiumPunchCard
 
   return (
     <article
-      className="relative overflow-hidden rounded-[30px] border border-black/[0.04] bg-card p-5 dark:border-white/[0.07]"
+      className="relative overflow-hidden rounded-[30px] border border-black/4 bg-card p-5 dark:border-white/[0.07]"
       style={{
         backgroundImage:
           config.animated_gif_background || config.background_image

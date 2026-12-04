@@ -144,14 +144,16 @@ function Rewards() {
                         {r.emoji || <Gift className="size-5" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="break-words text-sm font-bold text-foreground">{r.name}</h3>
+                        <h3 className="wrap-break-word text-sm font-bold text-foreground">
+                          {r.name}
+                        </h3>
                         {r.description && (
-                          <p className="break-words text-xs text-muted-foreground">
+                          <p className="wrap-break-word text-xs text-muted-foreground">
                             {r.description}
                           </p>
                         )}
                         {r.linked_menu_item_name && (
-                          <p className="break-words text-xs font-medium text-muted-foreground">
+                          <p className="wrap-break-word text-xs font-medium text-muted-foreground">
                             {r.linked_menu_item_name}
                           </p>
                         )}

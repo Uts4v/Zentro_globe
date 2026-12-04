@@ -277,7 +277,7 @@ export default function TablesPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="[overflow-wrap:anywhere] text-base leading-snug font-extrabold text-foreground">
+                          <p className="wrap-anywhere text-base leading-snug font-extrabold text-foreground">
                             {table.name}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">

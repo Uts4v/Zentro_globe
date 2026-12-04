@@ -112,7 +112,7 @@ function MerchantEntryLayout() {
 
   // ── Guest landing — not logged in (bare /m/$slug without table) ───────────
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pb-10 pt-10">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 pb-10 pt-10">
       <Link to="/" className="inline-flex items-center text-foreground" aria-label="Zentro home">
         <ZentroLogo className="h-7 w-auto" title="" />
       </Link>

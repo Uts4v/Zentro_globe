@@ -165,7 +165,7 @@ export function OfferImage({
       className={cn("relative grid place-items-center overflow-hidden bg-oat", className)}
       aria-hidden="true"
     >
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,61,58,0.07)_1px,transparent_0)] [background-size:14px_14px]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,61,58,0.07)_1px,transparent_0)] bg-size-[14px_14px]" />
       <div className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-gold-soft/40 blur-2xl" />
       <span className="relative grid h-14 w-14 place-items-center rounded-full bg-card/80 text-primary ring-1 ring-border">
         <Icon className="h-6 w-6" strokeWidth={1.6} />

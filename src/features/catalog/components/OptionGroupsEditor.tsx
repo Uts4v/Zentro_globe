@@ -259,7 +259,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
         <div className="min-w-0">
           <p className="workspace-kicker flex items-center gap-2">
             <Icon className="size-4" aria-hidden="true" />{" "}
-            <span className="[overflow-wrap:anywhere]">{item?.name ?? "Menu item"}</span>
+            <span className="wrap-anywhere">{item?.name ?? "Menu item"}</span>
           </p>
           <h1 className="workspace-title">{label}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -361,7 +361,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:px-4">
               <div className="min-w-0">
-                <h2 className="[overflow-wrap:anywhere] text-base font-bold">{group.name}</h2>
+                <h2 className="wrap-anywhere text-base font-bold">{group.name}</h2>
                 <p className="text-xs text-muted-foreground">
                   {group.required || group.min_select > 0 ? "Required" : "Optional"} ·{" "}
                   {group.max_select === 1 ? "Choose one" : `Choose up to ${group.max_select}`}
@@ -402,9 +402,9 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
                   className="flex flex-wrap items-center gap-2 px-3 py-1.5 sm:px-4"
                 >
                   <div className="min-w-0 grow basis-28">
-                    <p className="[overflow-wrap:anywhere] text-sm font-semibold">{option.name}</p>
+                    <p className="wrap-anywhere text-sm font-semibold">{option.name}</p>
                     {(option.is_default || !option.is_available || option.sku) && (
-                      <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">
+                      <p className="wrap-anywhere text-xs text-muted-foreground">
                         {[
                           option.is_default && "Default",
                           !option.is_available && "Unavailable",
@@ -518,7 +518,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
                         {copySource.group.options.map((option) => (
                           <li
                             key={option.id}
-                            className="flex flex-wrap justify-between gap-x-3 [overflow-wrap:anywhere]"
+                            className="flex flex-wrap justify-between gap-x-3 wrap-anywhere"
                           >
                             <span>
                               {option.name}

@@ -331,9 +331,7 @@ function CatalogSectionHeading({
   return (
     <div className="mb-2 flex min-h-[44px] items-center justify-between gap-2 border-b border-border">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="min-w-0 [overflow-wrap:anywhere] text-base font-extrabold text-foreground">
-          {label}
-        </h2>
+        <h2 className="min-w-0 wrap-anywhere text-base font-extrabold text-foreground">{label}</h2>
         <span className="numeric shrink-0 text-xs text-muted-foreground">{count}</span>
       </div>
       {onView && (
@@ -409,7 +407,7 @@ function ProductTile({
     <button
       type="button"
       onClick={onAdd}
-      className={`group flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-2.5 text-left transition-colors hover:border-primary/45 hover:bg-primary/[0.04] active:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+      className={`group flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-2.5 text-left transition-colors hover:border-primary/45 hover:bg-primary/4 active:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         justAdded ? "border-success/70" : "border-border"
       }`}
     >
@@ -432,11 +430,11 @@ function ProductTile({
           )}
         </span>
         <span className="w-full min-w-0 sm:flex-1">
-          <span className="line-clamp-3 [overflow-wrap:anywhere] text-sm leading-snug font-extrabold text-foreground">
+          <span className="line-clamp-3 wrap-anywhere text-sm leading-snug font-extrabold text-foreground">
             {item.name}
           </span>
           {item.description && (
-            <span className="mt-0.5 line-clamp-1 [overflow-wrap:anywhere] text-xs text-muted-foreground">
+            <span className="mt-0.5 line-clamp-1 wrap-anywhere text-xs text-muted-foreground">
               {item.description}
             </span>
           )}
@@ -451,7 +449,7 @@ function ProductTile({
               <>
                 {customizable && <span className="text-xs text-muted-foreground">From</span>}
                 <span
-                  className={`numeric [overflow-wrap:anywhere] text-sm font-bold ${discount ? "text-destructive" : "text-foreground"}`}
+                  className={`numeric wrap-anywhere text-sm font-bold ${discount ? "text-destructive" : "text-foreground"}`}
                 >
                   {formatCurrency(
                     customizable ? fromPrice(item) : (discount?.discounted ?? Number(item.price)),

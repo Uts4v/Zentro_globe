@@ -14,7 +14,7 @@ export function CafeIllustration({ className }: { className?: string }) {
     >
       <path d="M26 67V36h31m366 0h31v31m0 216v31h-31m-366 0H26v-31" opacity=".42" />
       <circle cx="240" cy="172" r="128" opacity=".22" />
-      <circle cx="377" cy="70" r="24" className="fill-[var(--brass,var(--gold))] stroke-none" />
+      <circle cx="377" cy="70" r="24" className="fill-(--brass,var(--gold)) stroke-none" />
       <path d="M76 104h20m-10-10v20m312 96h14m-7-7v14M98 61h8m-4-4v8" opacity=".65" />
 
       <path d="M117 133v-30h246v30M112 102h256m-236 0v-9h216v9" />
@@ -23,7 +23,7 @@ export function CafeIllustration({ className }: { className?: string }) {
       <path d="m116 135-29 47h306l-29-47H116Z" className="fill-current/12" />
       <path
         d="m143 135-23 47h29l19-47zm46 0-9 47h30l5-47zm44 0-1 47h29l-4-47zm44 0 9 47h29l-14-47zm46 0 19 47h28l-23-47z"
-        className="fill-[var(--brass,var(--gold))] stroke-none"
+        className="fill-(--brass,var(--gold)) stroke-none"
       />
       <path d="M87 182c0 18 31 18 31 0 0 18 30 18 30 0 0 18 31 18 31 0 0 18 30 18 30 0 0 18 31 18 31 0 0 18 31 18 31 0 0 18 30 18 30 0 0 18 31 18 31 0 0 18 30 18 30 0 0 18 31 18 31 0" />
       <path d="M106 196v89m268-89v89M78 285h324M102 295h276m-226 10h176" />

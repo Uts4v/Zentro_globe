@@ -251,7 +251,7 @@ export function ReportsScreen() {
           <div className={data.isFetching ? "opacity-70" : ""}>
             <p className="mb-2 text-sm text-muted-foreground">{r.rows(data.data.total_count)}</p>
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full min-w-[40rem] text-left text-sm">
+              <table className="w-full min-w-160 text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     {data.data.columns.map((col) => (

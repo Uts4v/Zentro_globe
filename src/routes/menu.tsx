@@ -69,7 +69,7 @@ function MenuItemCard({
       aria-label={`View ${item.name}${soldOut ? " (sold out)" : ""}`}
       className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <span className="relative block aspect-[16/10] w-full overflow-hidden bg-muted">
+      <span className="relative block aspect-16/10 w-full overflow-hidden bg-muted">
         {hasImage ? (
           <img
             src={item.image_url}
@@ -112,7 +112,7 @@ function MenuItemCard({
             {item.category}
           </span>
         )}
-        <span className="break-words font-editorial text-[23px] leading-none text-card-foreground sm:text-[27px]">
+        <span className="wrap-break-word font-editorial text-[23px] leading-none text-card-foreground sm:text-[27px]">
           {item.name}
         </span>
         {description && (
@@ -176,7 +176,7 @@ function SpecialBanner({
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
           <Sparkles className="size-3.5" aria-hidden="true" /> Today&apos;s special
         </p>
-        <h2 className="mt-1 break-words font-editorial text-[28px] leading-none sm:text-4xl">
+        <h2 className="mt-1 wrap-break-word font-editorial text-[28px] leading-none sm:text-4xl">
           {special.title}
         </h2>
         {special.description && (
@@ -378,7 +378,7 @@ function MenuPage() {
           </div>
           <div className="min-w-0 max-w-2xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.2em]">The café menu</p>
-            <h1 className="mt-1 break-words font-editorial text-[44px] leading-none sm:text-[60px]">
+            <h1 className="mt-1 wrap-break-word font-editorial text-[44px] leading-none sm:text-[60px]">
               {merchant?.name || "Explore the menu"}
             </h1>
             <p className="mt-2 hidden text-sm leading-snug text-primary-foreground/85 sm:block">
@@ -489,11 +489,11 @@ function MenuPage() {
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 sm:mb-4">
                 <h2
                   id="menu-results"
-                  className="break-words font-editorial text-3xl leading-none sm:text-4xl"
+                  className="wrap-break-word font-editorial text-3xl leading-none sm:text-4xl"
                 >
                   {query ? "Search results" : (category ?? "All items")}
                 </h2>
-                <p role="status" className="min-w-0 break-words text-sm text-muted-foreground">
+                <p role="status" className="min-w-0 wrap-break-word text-sm text-muted-foreground">
                   {filteredItems.length} {filteredItems.length === 1 ? "item" : "items"}
                   {query ? ` for “${query}”` : ""}
                 </p>

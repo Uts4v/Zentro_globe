@@ -52,7 +52,7 @@ export default function PaymentQrModal({
   const showQr = qrUrl && !imageFailed;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
@@ -127,7 +127,7 @@ export default function PaymentQrModal({
           <button
             onClick={onConfirm}
             disabled={confirming}
-            className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-ink py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+            className="flex flex-2 items-center justify-center gap-2 rounded-xl bg-ink py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
           >
             {confirming ? (
               <Loader2 className="h-4 w-4 animate-spin" />

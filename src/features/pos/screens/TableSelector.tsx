@@ -193,7 +193,7 @@ export default function TableSelector() {
                   />
                 ) : null}
                 <span
-                  className={`w-full [overflow-wrap:anywhere] pr-4 text-sm font-bold leading-tight ${selected ? "text-primary" : "text-foreground"}`}
+                  className={`w-full wrap-anywhere pr-4 text-sm font-bold leading-tight ${selected ? "text-primary" : "text-foreground"}`}
                 >
                   {t.name || `Table ${t.table_number}`}
                 </span>
@@ -208,7 +208,7 @@ export default function TableSelector() {
                     {info.customer}
                   </span>
                 )}
-                <span className="numeric [overflow-wrap:anywhere] text-xs text-muted-foreground">
+                <span className="numeric wrap-anywhere text-xs text-muted-foreground">
                   {occupied && info?.amount != null ? (
                     <span className="font-bold text-foreground">
                       {formatCurrency(info.amount, currencySymbol)}

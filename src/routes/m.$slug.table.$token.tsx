@@ -498,7 +498,7 @@ function TableQRScanPage() {
     const StatusIcon = currentStatus.icon;
 
     return (
-      <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col items-center bg-background px-5 py-10 text-center">
+      <div className="mx-auto flex min-h-dvh max-w-lg flex-col items-center bg-background px-5 py-10 text-center">
         <div className="text-5xl mb-3">🎉</div>
         <h1 className="font-display text-3xl text-foreground">Order Placed!</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -552,7 +552,7 @@ function TableQRScanPage() {
 
         {/* Exclusive Offers Section for Guests */}
         {offers.length > 0 && (
-          <div className="mt-6 w-full rounded-3xl border border-ember/20 bg-gradient-to-b from-ember/5 to-transparent p-5 text-left">
+          <div className="mt-6 w-full rounded-3xl border border-ember/20 bg-linear-to-b from-ember/5 to-transparent p-5 text-left">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Gift className="h-4 w-4 text-ember" />
@@ -619,7 +619,7 @@ function TableQRScanPage() {
   // Checkout view
   if (showCheckout) {
     return (
-      <div className="mx-auto min-h-dvh max-w-[480px] bg-background px-5 pb-10 pt-5">
+      <div className="mx-auto min-h-dvh max-w-lg bg-background px-5 pb-10 pt-5">
         <button
           onClick={() => setShowCheckout(false)}
           className="mb-4 text-sm text-muted-foreground hover:text-foreground"
@@ -796,7 +796,7 @@ function TableQRScanPage() {
 
   // Main menu view (the primary experience)
   return (
-    <div className="mx-auto min-h-dvh max-w-[480px] bg-background">
+    <div className="mx-auto min-h-dvh max-w-lg bg-background">
       {/* Sticky header: merchant + table + cart */}
       <div className="sticky top-0 z-10 bg-background px-5 pt-5 pb-3">
         <div className="flex items-center justify-between">
@@ -925,7 +925,7 @@ function TableQRScanPage() {
 
       {/* Membership status banner */}
       {user ? (
-        <div className="mx-5 mt-3 rounded-2xl border border-emerald-500/20 bg-gradient-to-r from-emerald-500/10 to-teal-500/5 p-3.5">
+        <div className="mx-5 mt-3 rounded-2xl border border-emerald-500/20 bg-linear-to-r from-emerald-500/10 to-teal-500/5 p-3.5">
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
               <Sparkles className="h-4 w-4" />
@@ -941,7 +941,7 @@ function TableQRScanPage() {
           </div>
         </div>
       ) : (
-        <div className="mx-5 mt-3 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/80 to-orange-50/50 p-3.5">
+        <div className="mx-5 mt-3 rounded-2xl border border-amber-200 bg-linear-to-r from-amber-50/80 to-orange-50/50 p-3.5">
           <div className="flex items-start gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-100">
               <Sparkles className="h-4 w-4 text-amber-600" />

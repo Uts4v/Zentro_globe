@@ -1021,7 +1021,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
                 onClose();
                 onPaid();
               }}
-              className="flex w-full items-center justify-center rounded-xl bg-ember py-3 text-sm font-bold text-white shadow-[var(--shadow-ember)] hover:brightness-105"
+              className="flex w-full items-center justify-center rounded-xl bg-ember py-3 text-sm font-bold text-white shadow-(--shadow-ember) hover:brightness-105"
             >
               Done
             </button>
@@ -1135,7 +1135,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
                 onClose();
                 onPaid();
               }}
-              className="flex-1 rounded-xl bg-ember py-3 text-sm font-bold text-white shadow-[var(--shadow-ember)] hover:brightness-105"
+              className="flex-1 rounded-xl bg-ember py-3 text-sm font-bold text-white shadow-(--shadow-ember) hover:brightness-105"
             >
               Done
             </button>
@@ -1177,7 +1177,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
             <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
               Order total
             </p>
-            <p className="numeric max-w-full [overflow-wrap:anywhere] text-2xl font-extrabold text-foreground">
+            <p className="numeric max-w-full wrap-anywhere text-2xl font-extrabold text-foreground">
               {formatCurrency(total, currencySymbol)}
             </p>
             {selectedTableId && (
@@ -1254,7 +1254,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
           <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
             Amount to pay
           </p>
-          <p className="numeric max-w-full [overflow-wrap:anywhere] text-2xl font-extrabold text-foreground">
+          <p className="numeric max-w-full wrap-anywhere text-2xl font-extrabold text-foreground">
             {formatCurrency(total, currencySymbol)}
           </p>
         </div>
@@ -1275,7 +1275,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span className="[overflow-wrap:anywhere]">{pm.label}</span>
+                <span className="wrap-anywhere">{pm.label}</span>
               </button>
             );
           })}

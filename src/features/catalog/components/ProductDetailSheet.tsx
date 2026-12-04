@@ -185,7 +185,7 @@ export default function ProductDetailSheet({
   const hasOptions = groups.length > 0;
 
   const sheet = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-70 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
       <div
         className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]"
         style={{ border: "1px solid var(--border)" }}
@@ -199,12 +199,12 @@ export default function ProductDetailSheet({
           {item.image_url ? (
             <div className="relative h-52 w-full sm:h-56">
               <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-black/50 to-transparent" />
             </div>
           ) : (
             <div className="relative grid h-40 w-full place-items-center bg-mist text-7xl">
               {item.emoji || "☕"}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-black/10 to-transparent" />
             </div>
           )}
           <button

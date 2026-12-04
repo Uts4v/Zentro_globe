@@ -195,7 +195,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
                     className="h-10 w-10 shrink-0 rounded-xl object-cover"
                   />
                 )}
-                <h1 className="min-w-0 break-words font-editorial text-[34px] leading-tight sm:text-5xl">
+                <h1 className="min-w-0 wrap-break-word font-editorial text-[34px] leading-tight sm:text-5xl">
                   {merchantName}
                 </h1>
               </div>
@@ -211,7 +211,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
             <p className="text-[10px] uppercase tracking-[0.2em] opacity-50">
               {design?.points_label || "Points balance"}
             </p>
-            <p className="mt-0.5 break-words text-[52px] font-semibold leading-none tracking-tight tabular-nums sm:text-[64px]">
+            <p className="mt-0.5 wrap-break-word text-[52px] font-semibold leading-none tracking-tight tabular-nums sm:text-[64px]">
               {points.toLocaleString()}
             </p>
             <p className="mt-1 text-xs opacity-40">

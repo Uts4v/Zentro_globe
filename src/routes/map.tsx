@@ -181,7 +181,9 @@ function MapPage() {
                 />
               ) : visible.length === 0 ? (
                 <div className="p-8 text-center">
-                  <p className="break-words text-sm font-bold">No nearby cafés match “{search}”</p>
+                  <p className="wrap-break-word text-sm font-bold">
+                    No nearby cafés match “{search}”
+                  </p>
                   <button
                     type="button"
                     onClick={() => setSearch("")}
@@ -235,7 +237,7 @@ function CafeRow({
       onMouseLeave={() => onHighlight(null)}
       onFocus={() => onHighlight(cafe.id)}
       onBlur={() => onHighlight(null)}
-      className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:px-5 ${highlighted ? "bg-primary/5" : ""}`}
+      className={`flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:px-5 ${highlighted ? "bg-primary/5" : ""}`}
     >
       <span className="relative shrink-0">
         <span className="grid size-12 place-items-center overflow-hidden rounded-xl bg-muted">
@@ -261,7 +263,7 @@ function CafeRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className="min-w-0 break-words text-sm font-bold">{cafe.business_name}</span>
+          <span className="min-w-0 wrap-break-word text-sm font-bold">{cafe.business_name}</span>
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${cafe.is_open ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
           >
@@ -269,7 +271,7 @@ function CafeRow({
           </span>
         </span>
         {cafe.address && (
-          <span className="mt-1 block break-words text-xs text-muted-foreground">
+          <span className="mt-1 block wrap-break-word text-xs text-muted-foreground">
             {cafe.address}
           </span>
         )}

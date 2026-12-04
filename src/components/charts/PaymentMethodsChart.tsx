@@ -53,7 +53,7 @@ export function PaymentMethodsChart({
     if (!active || !payload || payload.length === 0) return null;
     const item = payload[0].payload;
     return (
-      <div className="z-50 min-w-[150px] rounded-2xl border border-border/80 bg-card/95 p-3 shadow-xl backdrop-blur-md">
+      <div className="z-50 min-w-40 rounded-2xl border border-border/80 bg-card/95 p-3 shadow-xl backdrop-blur-md">
         <p className="border-b border-border/60 pb-1 text-xs font-semibold capitalize text-foreground">
           {item.name}
         </p>

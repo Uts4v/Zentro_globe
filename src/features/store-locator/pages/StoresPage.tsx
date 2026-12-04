@@ -350,7 +350,7 @@ export function StoresPage() {
       </div>
 
       {/* Filter pills */}
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 scrollbar-none [&::-webkit-scrollbar]:hidden">
         {FILTERS.map(({ key, label, icon: Icon }) => {
           const active = activeFilter === key;
           return (

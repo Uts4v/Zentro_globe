@@ -83,14 +83,14 @@ export function MainPageLoyaltyCard({
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="break-words text-[11px] font-bold uppercase tracking-[0.13em] text-[#f3d98b]">
+            <p className="wrap-break-word text-[11px] font-bold uppercase tracking-[0.13em] text-[#f3d98b]">
               {cardDesign?.card_title || "Café membership"}
             </p>
-            <h2 className="mt-0.5 break-words font-editorial text-[31px] leading-none">
+            <h2 className="mt-0.5 wrap-break-word font-editorial text-[31px] leading-none">
               {merchantName}
             </h2>
             {(merchantLocation || merchantCategory) && (
-              <p className="mt-1 break-words text-xs text-white/80">
+              <p className="mt-1 wrap-break-word text-xs text-white/80">
                 {merchantLocation || merchantCategory}
               </p>
             )}

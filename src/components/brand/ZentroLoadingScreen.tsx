@@ -21,7 +21,7 @@ export function ZentroLoadingScreen({ duration = 2000, onComplete }: ZentroLoadi
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center transition-opacity duration-500"
+      className="fixed inset-0 z-9999 flex flex-col items-center justify-center transition-opacity duration-500"
       style={{
         background: "linear-gradient(180deg, #FAF8F4 0%, #F0EDE8 100%)",
         opacity: visible ? 1 : 0,

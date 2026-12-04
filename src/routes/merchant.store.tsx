@@ -732,7 +732,7 @@ function StoreConfig() {
             Preview
           </p>
           <div
-            className="relative h-28 bg-gradient-to-br from-ember/40 via-ember-soft to-mist"
+            className="relative h-28 bg-linear-to-br from-ember/40 via-ember-soft to-mist"
             style={
               form.banner_url
                 ? {
@@ -791,7 +791,7 @@ function StoreConfig() {
           <div className="sticky top-6 hidden lg:flex flex-col items-center gap-6">
             {/* Phone Mockup */}
             <div
-              className="relative overflow-hidden rounded-[40px] border-[3px] border-foreground/10 bg-foreground/[0.03] p-3 shadow-2xl shadow-foreground/5"
+              className="relative overflow-hidden rounded-[40px] border-[3px] border-foreground/10 bg-foreground/3 p-3 shadow-2xl shadow-foreground/5"
               style={{ width: 280, height: 560 }}
             >
               {/* Status bar */}

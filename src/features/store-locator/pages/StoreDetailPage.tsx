@@ -143,7 +143,7 @@ export function StoreDetailPage() {
       />
 
       {/* Hero banner */}
-      <div className="relative h-40 overflow-hidden bg-gradient-to-br from-ember/30 to-ember-soft">
+      <div className="relative h-40 overflow-hidden bg-linear-to-br from-ember/30 to-ember-soft">
         {merchant.banner_url ? (
           <img src={merchant.banner_url} alt="" className="h-full w-full object-cover" />
         ) : (
@@ -151,7 +151,7 @@ export function StoreDetailPage() {
             {getEmoji(merchant.business_type ?? "")}
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/80 to-transparent p-4">
+        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-background/80 to-transparent p-4">
           <h1 className="font-display text-2xl text-white drop-shadow-md">
             {merchant.business_name}
           </h1>

@@ -671,7 +671,7 @@ export function TablesAreasPage() {
                 <span className="text-sm font-medium text-foreground">{t.available}</span>
                 <input
                   type="checkbox"
-                  className="h-5 w-5 accent-[var(--primary)]"
+                  className="h-5 w-5 accent-primary"
                   checked={draft.is_active}
                   onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })}
                 />

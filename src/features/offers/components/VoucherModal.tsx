@@ -101,7 +101,7 @@ export function VoucherModal({
 
   const sheet = (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-[#0b1a19]/60 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 sm:items-center sm:p-6"
+      className="fixed inset-0 z-80 flex items-end justify-center bg-[#0b1a19]/60 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 sm:items-center sm:p-6"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

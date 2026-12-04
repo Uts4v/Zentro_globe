@@ -13,7 +13,7 @@ export function OfferCardSkeleton() {
       className="flex overflow-hidden rounded-[22px] border border-border bg-card md:flex-col"
       aria-hidden="true"
     >
-      <Bone className="min-h-[190px] w-[38%] rounded-none md:aspect-[16/10] md:min-h-0 md:w-full" />
+      <Bone className="min-h-[190px] w-[38%] rounded-none md:aspect-16/10 md:min-h-0 md:w-full" />
       <div className="flex flex-1 flex-col gap-2.5 p-4 md:p-5">
         <div className="flex items-center gap-2">
           <Bone className="h-7 w-7 rounded-full" />
@@ -54,7 +54,7 @@ export function WalletCardSkeleton() {
 export function OfferDetailSkeleton() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:gap-12" aria-hidden="true">
-      <Bone className="aspect-[4/3] w-full rounded-[24px]" />
+      <Bone className="aspect-4/3 w-full rounded-[24px]" />
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <Bone className="h-11 w-11 rounded-full" />

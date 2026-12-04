@@ -156,7 +156,7 @@ export function EmployeeDialog({
       }}
     >
       <DialogContent
-        className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-[34rem] flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0 [&>button]:grid [&>button]:size-[44px] [&>button]:place-items-center [&>button]:rounded-lg [&>button]:text-on-spruce [&>button[data-state=open]]:bg-white/10"
+        className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-136 flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0 [&>button]:grid [&>button]:size-[44px] [&>button]:place-items-center [&>button]:rounded-lg [&>button]:text-on-spruce [&>button[data-state=open]]:bg-white/10"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           nameInput.current?.focus();
@@ -182,7 +182,7 @@ export function EmployeeDialog({
             <DialogTitle className="mt-1 text-xl font-bold text-on-spruce sm:text-2xl">
               {title}
             </DialogTitle>
-            <DialogDescription className="mt-1 [overflow-wrap:anywhere] text-sm text-on-spruce/85">
+            <DialogDescription className="mt-1 wrap-anywhere text-sm text-on-spruce/85">
               {employee
                 ? `Manage ${employee.display_name}’s access and details.`
                 : "Set up POS access."}
@@ -434,7 +434,7 @@ export function EmployeeDialog({
                                   onChange={(event) => updateArea(area.id, event.target.checked)}
                                   className="size-4 shrink-0 accent-primary"
                                 />
-                                <span className="min-w-0 [overflow-wrap:anywhere]">
+                                <span className="min-w-0 wrap-anywhere">
                                   {area.name}
                                   {!area.is_active && " (inactive)"}
                                 </span>
@@ -453,7 +453,7 @@ export function EmployeeDialog({
             {error && (
               <p
                 role="alert"
-                className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive [overflow-wrap:anywhere]"
+                className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive wrap-anywhere"
               >
                 {error}
               </p>

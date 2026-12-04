@@ -534,7 +534,7 @@ function OrderCard({
       {tableDisplay && (
         <div className="mb-3 flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-accent-foreground">
           <Utensils className="size-4 shrink-0" aria-hidden="true" />
-          <p className="min-w-0 break-words text-sm font-bold">{tableDisplay}</p>
+          <p className="min-w-0 wrap-break-word text-sm font-bold">{tableDisplay}</p>
         </div>
       )}
 
@@ -576,9 +576,7 @@ function OrderCard({
               {fulfillmentBadge.icon} {fulfillmentBadge.label}
             </span>
           </div>
-          <h3 className="mt-1 [overflow-wrap:anywhere] text-base font-bold text-foreground">
-            {customerName}
-          </h3>
+          <h3 className="mt-1 wrap-anywhere text-base font-bold text-foreground">{customerName}</h3>
           {isGuest && (
             <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               👤 Guest Order
@@ -603,7 +601,7 @@ function OrderCard({
             key={item.id}
             className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm"
           >
-            <span className="min-w-0 [overflow-wrap:anywhere] text-foreground">
+            <span className="min-w-0 wrap-anywhere text-foreground">
               {item.quantity}× {item.name}
             </span>
             <span className="numeric text-muted-foreground">

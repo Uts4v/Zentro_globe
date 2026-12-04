@@ -250,7 +250,7 @@ export function OffersPage() {
 
         {/* Categories: scroll on phones, wrap on desktop */}
         <div
-          className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar edge-fade-x sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:[mask-image:none]"
+          className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar edge-fade-x sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 lg:mask-none"
           role="group"
           aria-label="Categories"
         >
@@ -265,7 +265,7 @@ export function OffersPage() {
                 onClick={() => setCategory(c.slug)}
                 className={cn(chip, on ? chipOn : chipOff)}
               >
-                <Icon className="h-[15px] w-[15px]" aria-hidden="true" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 {c.name}
               </button>
             );

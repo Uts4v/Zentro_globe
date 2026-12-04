@@ -37,7 +37,7 @@ export function CampaignStatsModal({
 
   const body = (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-70 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

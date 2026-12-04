@@ -210,7 +210,7 @@ function MobileCartButton({
             <div
               role="dialog"
               aria-label="Order ticket"
-              className="flex h-full min-h-0 w-[26rem] max-w-full flex-col bg-card shadow-xl"
+              className="flex h-full min-h-0 w-104 max-w-full flex-col bg-card shadow-xl"
               onKeyDown={(event) => {
                 if (event.key !== "Escape" && event.key !== "Tab") return;
                 const ticket = event.currentTarget;

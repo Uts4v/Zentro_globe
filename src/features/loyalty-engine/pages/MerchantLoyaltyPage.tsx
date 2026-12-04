@@ -218,7 +218,7 @@ export function MerchantLoyaltyPage() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`flex-1 min-w-[90px] rounded-xl py-2 text-xs font-medium capitalize transition-colors ${
+            className={`flex-1 min-w-24 rounded-xl py-2 text-xs font-medium capitalize transition-colors ${
               tab === t
                 ? "bg-white text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"

@@ -301,7 +301,7 @@ export function CampaignWizard({
   const locked = rulesLocked && step <= 2;
 
   const body = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center">
+    <div className="fixed inset-0 z-70 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center">
       <div
         role="dialog"
         aria-modal="true"
@@ -360,7 +360,7 @@ export function CampaignWizard({
                   ))}
                 </div>
                 {!itemBased && (
-                  <div className="max-w-[12rem]">
+                  <div className="max-w-48">
                     <label className={labelCls} htmlFor="offer-value">
                       {draft.kind === "percent_off"
                         ? "Percent off"
@@ -399,7 +399,7 @@ export function CampaignWizard({
                 {draft.kind === "buy_x_get_y" && (
                   <div className="space-y-2">
                     <p className="text-sm font-bold text-foreground">Customer buys</p>
-                    <div className="max-w-[10rem]">
+                    <div className="max-w-40">
                       <label className={labelCls} htmlFor="buy-qty">
                         Quantity
                       </label>

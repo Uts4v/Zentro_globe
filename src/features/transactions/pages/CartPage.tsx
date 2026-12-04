@@ -207,7 +207,7 @@ export function CartPage() {
           </Link>
           <h1 className="font-editorial text-[48px] leading-none sm:text-[62px]">Your bag</h1>
           {quantity > 0 && (
-            <p className="mt-2 break-words text-sm text-muted-foreground">
+            <p className="mt-2 wrap-break-word text-sm text-muted-foreground">
               {quantity} {quantity === 1 ? "item" : "items"}
               {storeName ? ` · ${storeName}` : ""}
             </p>
@@ -264,7 +264,7 @@ export function CartPage() {
                         <Utensils className="size-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-bold">{activeTable.tableName}</p>
+                        <p className="wrap-break-word text-sm font-bold">{activeTable.tableName}</p>
                         <p className="text-xs text-muted-foreground">Scanned · Table order</p>
                       </div>
                       <button
@@ -563,12 +563,12 @@ function CartLine({
       </span>
       <div className="min-w-0 self-center">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p className="min-w-0 break-words text-[15px] font-bold leading-snug">{name}</p>
+          <p className="min-w-0 wrap-break-word text-[15px] font-bold leading-snug">{name}</p>
           <p className="text-[15px] font-extrabold tabular-nums">{total}</p>
         </div>
-        {options && <p className="mt-1 break-words text-xs text-muted-foreground">{options}</p>}
+        {options && <p className="mt-1 wrap-break-word text-xs text-muted-foreground">{options}</p>}
         {line.specialInstructions && (
-          <p className="mt-1 break-words text-xs text-muted-foreground">
+          <p className="mt-1 wrap-break-word text-xs text-muted-foreground">
             “{line.specialInstructions}”
           </p>
         )}

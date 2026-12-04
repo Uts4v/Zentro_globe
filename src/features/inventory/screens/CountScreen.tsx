@@ -530,7 +530,7 @@ function CountSession({ countId }: { countId: number }) {
                 <label className="inline-flex min-h-[44px] items-center gap-2">
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-[var(--primary)]"
+                    className="h-5 w-5 accent-primary"
                     checked={hideCounted}
                     onChange={(e) => setHideCounted(e.target.checked)}
                   />
@@ -540,7 +540,7 @@ function CountSession({ countId }: { countId: number }) {
               <label className="inline-flex min-h-[44px] items-center gap-2">
                 <input
                   type="checkbox"
-                  className="h-5 w-5 accent-[var(--primary)]"
+                  className="h-5 w-5 accent-primary"
                   checked={onlyDiff}
                   onChange={(e) => setOnlyDiff(e.target.checked)}
                 />

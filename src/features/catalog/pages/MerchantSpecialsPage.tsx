@@ -521,14 +521,14 @@ function SpecialModal({
                   setDiscountType(e.target.value as "none" | "percentage" | "fixed");
                   if (e.target.value === "none") setDiscountValue("");
                 }}
-                className="h-11 min-w-[9rem] flex-1 rounded-2xl bg-mist px-4 text-sm text-foreground outline-none focus:ring-2 focus:ring-ember/40"
+                className="h-11 min-w-36 flex-1 rounded-2xl bg-mist px-4 text-sm text-foreground outline-none focus:ring-2 focus:ring-ember/40"
               >
                 <option value="none">No discount</option>
                 <option value="percentage">Percentage %</option>
                 <option value="fixed">Fixed amount</option>
               </select>
               {discountType !== "none" && (
-                <div className="relative min-w-[9rem] flex-1">
+                <div className="relative min-w-36 flex-1">
                   {discountType === "fixed" && (
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                       {currencySymbol}

@@ -135,7 +135,7 @@ export function MembershipCardStack() {
               className="mt-4 rounded-xl border border-border bg-muted p-5 text-center"
             >
               <p className="text-sm font-bold">Couldn’t load your cards</p>
-              <p className="mt-1 break-words text-sm text-muted-foreground">{error}</p>
+              <p className="mt-1 wrap-break-word text-sm text-muted-foreground">{error}</p>
               <button
                 type="button"
                 onClick={() => setAttempt((value) => value + 1)}
@@ -147,7 +147,7 @@ export function MembershipCardStack() {
           ) : loading ? (
             <div
               role="status"
-              className="mt-4 aspect-[1.586/1] min-h-[205px] max-w-[450px] rounded-2xl bg-muted motion-safe:animate-pulse"
+              className="mt-4 aspect-[1.586/1] min-h-[205px] max-w-120 rounded-2xl bg-muted motion-safe:animate-pulse"
             >
               <span className="sr-only">Loading membership cards</span>
             </div>
@@ -168,7 +168,7 @@ export function MembershipCardStack() {
               </Link>
             </div>
           ) : (
-            <div className="mx-auto mt-5 max-w-[450px]">
+            <div className="mx-auto mt-5 max-w-120">
               <div
                 className="relative select-none rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 aria-label={`${activeCard.merchant.name} card ${activeIdx + 1} of ${cards.length}. ${moreCards ? "Use arrow keys to change cards. " : ""}Press Enter to show QR.`}
@@ -248,7 +248,7 @@ export function MembershipCardStack() {
                   </button>
                   <p
                     role="status"
-                    className="min-w-0 break-words text-center text-xs font-bold text-muted-foreground"
+                    className="min-w-0 wrap-break-word text-center text-xs font-bold text-muted-foreground"
                   >
                     Card {activeIdx + 1} of {cards.length}
                   </p>
@@ -314,7 +314,7 @@ export function MembershipCardStack() {
                       className="flex min-h-[48px] w-full items-center gap-2.5 px-4 py-2 text-left text-sm hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:font-bold aria-pressed:text-primary"
                     >
                       <Coffee className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 break-words">{card.merchant.name}</span>
+                      <span className="min-w-0 flex-1 wrap-break-word">{card.merchant.name}</span>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {(card.wallet?.points_balance ?? 0).toLocaleString()} pts
                       </span>
@@ -341,7 +341,7 @@ export function MembershipCardStack() {
               qrTrigger.current?.focus();
             }}
           >
-            <DialogTitle className="break-words px-4 font-editorial text-3xl font-normal">
+            <DialogTitle className="wrap-break-word px-4 font-editorial text-3xl font-normal">
               {qrCard.merchant.name}
             </DialogTitle>
             <DialogDescription>

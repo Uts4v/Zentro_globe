@@ -136,7 +136,7 @@ function Timeline({ events }: { events: PunchCardEvent[] }) {
         return (
           <li key={ev.id} className="relative">
             <span
-              className={`absolute -left-[27px] top-0.5 grid h-5 w-5 place-items-center rounded-full ring-4 ring-background ${meta.dot}`}
+              className={`absolute left-[-27px] top-0.5 grid h-5 w-5 place-items-center rounded-full ring-4 ring-background ${meta.dot}`}
             >
               <Icon className="h-3 w-3 text-white" />
             </span>

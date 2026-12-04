@@ -667,7 +667,7 @@ export function MerchantStorePage() {
             Preview
           </p>
           <div
-            className="relative h-28 bg-gradient-to-br from-ember/40 via-ember-soft to-mist"
+            className="relative h-28 bg-linear-to-br from-ember/40 via-ember-soft to-mist"
             style={
               form.banner_url
                 ? {

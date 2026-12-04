@@ -82,7 +82,7 @@ function NotificationsPage() {
   const unreadCount = data?.filter((n) => !n.is_read).length ?? 0;
 
   return (
-    <div className="mx-auto max-w-[480px] px-5 pb-28 pt-6">
+    <div className="mx-auto max-w-lg px-5 pb-28 pt-6">
       {/* Header */}
       <div className="mb-6 flex items-start justify-between gap-3">
         <div>

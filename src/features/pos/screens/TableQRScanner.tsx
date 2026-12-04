@@ -348,7 +348,7 @@ export function TableQRScanner({ onClose }: TableQRScannerProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="table-qr-scanner-title"
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 p-4"
     >
       <div className="relative w-full max-w-sm rounded-2xl bg-card p-4">
         <button

@@ -75,7 +75,7 @@ function Overview() {
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
             Store overview
           </p>
-          <h1 className="mt-1 break-words font-editorial text-[clamp(2.5rem,5vw,4rem)] leading-none text-foreground">
+          <h1 className="mt-1 wrap-break-word font-editorial text-[clamp(2.5rem,5vw,4rem)] leading-none text-foreground">
             {merchantProfile?.business_name || "Overview"}
           </h1>
         </div>
@@ -136,7 +136,7 @@ function Overview() {
           >
             <div className="flex min-w-0 flex-col justify-center bg-[#123b37] px-5 py-5 text-[#fff9f0] sm:px-6">
               <p className="text-sm font-semibold text-[#f3d98b]">Today’s revenue</p>
-              <p className="mt-1 [overflow-wrap:anywhere] text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-tight tracking-tight tabular-nums">
+              <p className="mt-1 wrap-anywhere text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-tight tracking-tight tabular-nums">
                 {formatMoney(revenue, symbol)}
               </p>
               {revenueChange !== null && (
@@ -155,7 +155,7 @@ function Overview() {
                   <dt className="text-[12px] font-medium leading-snug text-muted-foreground">
                     {label}
                   </dt>
-                  <dd className="[overflow-wrap:anywhere] text-[clamp(1.05rem,2.3vw,1.75rem)] font-bold leading-tight tracking-tight tabular-nums text-foreground">
+                  <dd className="wrap-anywhere text-[clamp(1.05rem,2.3vw,1.75rem)] font-bold leading-tight tracking-tight tabular-nums text-foreground">
                     {value}
                   </dd>
                 </div>
@@ -192,7 +192,7 @@ function Overview() {
                       >
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <span className="min-w-0 flex-1 break-words font-semibold text-foreground">
+                      <span className="min-w-0 flex-1 wrap-break-word font-semibold text-foreground">
                         {item.name}
                       </span>
                       <span className="shrink-0 font-semibold tabular-nums text-foreground">

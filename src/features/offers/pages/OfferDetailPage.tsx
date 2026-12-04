@@ -117,7 +117,7 @@ export function OfferDetailPage({ id, linkToken }: { id: string; linkToken?: str
                 categorySlug={o.merchant.category?.slug}
                 eager
                 sizes="(min-width: 1024px) 600px, 100vw"
-                className="aspect-[4/3] w-full rounded-[24px] lg:aspect-[5/4]"
+                className="aspect-4/3 w-full rounded-[24px] lg:aspect-5/4"
               />
             </div>
 

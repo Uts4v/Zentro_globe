@@ -30,7 +30,7 @@ export function AuthScreen({
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-[1260px] items-center justify-between px-5 py-2.5 sm:px-8 md:py-4 lg:px-12">
+        <div className="mx-auto flex max-w-336 items-center justify-between px-5 py-2.5 sm:px-8 md:py-4 lg:px-12">
           <Link to="/" aria-label="Zentro home" className={authLink}>
             <ZentroLogo className="h-8 w-auto" title="" />
           </Link>
@@ -41,27 +41,24 @@ export function AuthScreen({
       </header>
       <main
         aria-labelledby={titleId}
-        className="mx-auto grid max-w-[1080px] items-start gap-10 px-5 pt-8 pb-10 sm:px-8 sm:pt-11 lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)] lg:gap-14 lg:px-12"
+        className="mx-auto grid max-w-6xl items-start gap-10 px-5 pt-8 pb-10 sm:px-8 sm:pt-11 lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)] lg:gap-14 lg:px-12"
       >
         <div
           aria-hidden="true"
-          className="hidden min-h-[520px] overflow-hidden rounded-t-[7rem] rounded-b-2xl bg-[var(--brand-primary)] px-6 py-9 text-ticket lg:flex lg:flex-col lg:items-center lg:justify-center"
+          className="hidden min-h-[520px] overflow-hidden rounded-t-[7rem] rounded-b-2xl bg-spruce px-6 py-9 text-ticket lg:flex lg:flex-col lg:items-center lg:justify-center"
         >
           <CafeIllustration className="w-full" />
           <ZentroLogo className="h-8 w-auto" title="" />
         </div>
-        <div className="mx-auto w-full max-w-[28rem]">
+        <div className="mx-auto w-full max-w-md">
           <div className="mb-6 border-b border-border pb-5">
             <p className="flex items-center gap-2.5 text-[11px] font-bold tracking-[0.18em] text-muted-foreground uppercase">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-[var(--brass,var(--gold))]"
-              />
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-(--brass,var(--gold))" />
               {context}
             </p>
             <h1
               id={titleId}
-              className="mt-2 font-editorial text-[clamp(2.75rem,6vw,4rem)] leading-[.98] font-normal tracking-[-.025em] text-primary"
+              className="mt-2 font-editorial text-[clamp(2.75rem,6vw,4rem)] leading-[.98] font-normal tracking-tight text-primary"
             >
               {title}
             </h1>
@@ -135,7 +132,7 @@ export function AuthError({ message }: { message: string | null }) {
 export function AuthSuccess({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-surface px-4 py-3 text-sm">
-      <div role="status" className="break-words">
+      <div role="status" className="wrap-break-word">
         <p className="font-bold text-foreground">{title}</p>
         <p className="mt-1 text-muted-foreground">{children}</p>
       </div>

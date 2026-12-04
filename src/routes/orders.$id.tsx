@@ -247,7 +247,7 @@ function OrderPage() {
               </span>
             </div>
           ))}
-          <div className="!mt-3 border-t border-border pt-3 flex items-center justify-between">
+          <div className="mt-3! border-t border-border pt-3 flex items-center justify-between">
             <span className="text-sm text-muted-foreground">Total</span>
             <span className="font-display text-xl text-foreground">
               NPR {Number(order.total_amount).toLocaleString()}

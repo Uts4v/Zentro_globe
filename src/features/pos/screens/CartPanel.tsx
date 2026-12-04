@@ -471,7 +471,7 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
           {/* Customer link */}
           <div>
             {linkedCustomer ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/[0.04] px-3 py-2">
+              <div className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/4 px-3 py-2">
                 <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                   <User className="h-5 w-5" />
                 </div>
@@ -585,7 +585,7 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
                     {/* Details */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 [overflow-wrap:anywhere] text-sm leading-snug font-bold text-foreground">
+                        <p className="min-w-0 wrap-anywhere text-sm leading-snug font-bold text-foreground">
                           {item.name}
                         </p>
                         {item.price === 0 || item.is_free ? (
@@ -606,7 +606,7 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
                             : `${formatCurrency(item.price, currencySymbol)} each`}
                       </p>
                       {optionsText ? (
-                        <p className="mt-0.5 [overflow-wrap:anywhere] text-xs text-muted-foreground/90">
+                        <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground/90">
                           {optionsText}
                         </p>
                       ) : null}
@@ -616,7 +616,7 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
                         </span>
                       ) : null}
                       {item.special_instructions ? (
-                        <p className="mt-0.5 [overflow-wrap:anywhere] text-xs italic text-muted-foreground/90">
+                        <p className="mt-0.5 wrap-anywhere text-xs italic text-muted-foreground/90">
                           &ldquo;{item.special_instructions}&rdquo;
                         </p>
                       ) : null}
@@ -960,7 +960,7 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
           <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
             Order total
           </span>
-          <span className="numeric [overflow-wrap:anywhere] text-right text-2xl font-extrabold tracking-tight text-foreground">
+          <span className="numeric wrap-anywhere text-right text-2xl font-extrabold tracking-tight text-foreground">
             {formatCurrency(total, currencySymbol)}
           </span>
         </div>

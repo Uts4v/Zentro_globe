@@ -289,7 +289,7 @@ function Overview({
           <p className="px-4 py-4 text-sm text-muted-foreground">Nothing recorded in this period.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[26rem] text-sm">
+            <table className="w-full min-w-104 text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
                   <th scope="col" className="px-4 py-2 font-medium">Day</th>

@@ -704,7 +704,7 @@ export function MerchantSettingsPage() {
               <div
                 key={option.key}
                 className={`rounded-2xl border px-4 py-3 transition-colors ${
-                  on ? "border-ink bg-ink/[0.03]" : "border-border"
+                  on ? "border-ink bg-ink/3" : "border-border"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">

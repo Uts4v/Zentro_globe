@@ -575,7 +575,7 @@ export function MerchantMenuPage() {
         >
           <div className="shrink-0 border-b border-border bg-accent/55 px-4 py-4 pr-12 sm:px-6 sm:pr-12">
             <p className="workspace-kicker">Menu / Item details</p>
-            <DialogTitle className="break-words text-2xl font-bold">
+            <DialogTitle className="wrap-break-word text-2xl font-bold">
               {createdItem ? "Item added" : editing ? "Edit item" : "New item"}
             </DialogTitle>
             <DialogDescription className="mt-1">
@@ -707,7 +707,7 @@ export function MerchantMenuPage() {
                       {imgUploading ? "Preparing photo…" : "Optional · JPG, PNG or WebP"}
                     </p>
                     {imgState.status === "error" && (
-                      <p role="alert" className="break-words text-xs text-destructive">
+                      <p role="alert" className="wrap-break-word text-xs text-destructive">
                         {imgState.error}
                       </p>
                     )}
@@ -1053,7 +1053,7 @@ export function MerchantMenuPage() {
               </div>
               <div className="shrink-0 space-y-2 border-t border-border bg-card px-4 py-3 sm:px-6">
                 {saveError && (
-                  <p role="alert" className="break-words text-sm text-destructive">
+                  <p role="alert" className="wrap-break-word text-sm text-destructive">
                     {saveError}
                   </p>
                 )}
@@ -1191,7 +1191,7 @@ export function MerchantMenuPage() {
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder="New section name (e.g. Pastries)"
                 aria-label="New section name"
-                className="h-11 min-w-[10rem] flex-1 rounded-2xl bg-mist px-4 text-sm text-foreground outline-none focus:ring-2 focus:ring-ember/40"
+                className="h-11 min-w-40 flex-1 rounded-2xl bg-mist px-4 text-sm text-foreground outline-none focus:ring-2 focus:ring-ember/40"
               />
               <input
                 value={newCatEmoji}

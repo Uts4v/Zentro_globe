@@ -227,7 +227,7 @@ function SpecialCard({
       {special.image_url && (
         <div className="relative h-52 w-full">
           <img src={special.image_url} alt={special.title} className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent" />
 
           {/* Discount badge on image */}
           {discountLabel && (

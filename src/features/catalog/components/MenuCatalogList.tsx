@@ -166,7 +166,7 @@ function MenuItemRow({
           )}
         </div>
         <div className="min-w-0">
-          <h3 className="flex items-start gap-1.5 text-sm font-bold [overflow-wrap:anywhere]">
+          <h3 className="flex items-start gap-1.5 text-sm font-bold wrap-anywhere">
             {item.name}
             {item.is_featured && (
               <Star
@@ -189,10 +189,10 @@ function MenuItemRow({
         </div>
       </div>
       <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-[46px] md:contents">
-        <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere] md:text-sm">
+        <span className="min-w-0 text-xs text-muted-foreground wrap-anywhere md:text-sm">
           {item.category || "No section"}
         </span>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-xs font-semibold tabular-nums [overflow-wrap:anywhere] md:text-sm">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-xs font-semibold tabular-nums wrap-anywhere md:text-sm">
           {discount ? (
             <>
               <span className="text-primary">
@@ -266,7 +266,7 @@ function MenuItemRow({
               <DropdownMenu.Item
                 onSelect={onDelete}
                 disabled={busy}
-                className={`${menuItemStyle} text-destructive data-[highlighted]:!text-destructive`}
+                className={`${menuItemStyle} text-destructive data-highlighted:text-destructive!`}
               >
                 <Trash2 aria-hidden="true" /> Delete item
               </DropdownMenu.Item>

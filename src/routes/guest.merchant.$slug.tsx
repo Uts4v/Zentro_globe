@@ -243,7 +243,7 @@ function GuestMerchantMenu() {
   // Checkout sheet
   if (showCheckout) {
     return (
-      <div className="mx-auto min-h-dvh max-w-[480px] bg-background px-5 pb-10 pt-5">
+      <div className="mx-auto min-h-dvh max-w-lg bg-background px-5 pb-10 pt-5">
         <button
           onClick={() => setShowCheckout(false)}
           className="mb-4 text-sm text-muted-foreground hover:text-foreground"
@@ -331,7 +331,7 @@ function GuestMerchantMenu() {
 
   // Main menu view
   return (
-    <div className="mx-auto min-h-dvh max-w-[480px] bg-background">
+    <div className="mx-auto min-h-dvh max-w-lg bg-background">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background px-5 pt-5 pb-3">
         <div className="flex items-center justify-between">
