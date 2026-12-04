@@ -38,14 +38,12 @@ EXPOSE 8000
 
 CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:${PORT:-8000}"]
 
-# ── Prod builder (collectstatic needs source) ────────────────────────────────
+# ── Prod builder (prepares backend source & dirs) ────────────────────────────
 FROM base AS prod-builder
 
 ARG CACHEBUST=1
 COPY backend/ ./
 RUN mkdir -p /app/staticfiles /app/media
-RUN DJANGO_SETTINGS_MODULE=config.settings SECRET_KEY=build-time-key \
-    python manage.py collectstatic --noinput 2>/dev/null || true
 
 # ── Prod runtime (Daphne + migrations) ───────────────────────────────────────
 FROM python:3.13-slim AS prod
@@ -65,7 +63,9 @@ ENV PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=config.settings \
     PORT=8000
 
+RUN SECRET_KEY=build-time-key python manage.py collectstatic --noinput
+
 EXPOSE 8000
 
 # Run migrations, provision superuser (never blocks startup), then start Daphne
-CMD ["sh", "-c", "python manage.py migrate --noinput && { python manage.py ensure_superuser || echo 'superuser skipped (env vars not set)'; }; exec daphne -b 0.0.0.0 -p ${PORT:-8000} config.asgi:application"]
+CMD ["sh", "-c", "python manage.py collectstatic --noinput && python manage.py migrate --noinput && { python manage.py ensure_superuser || echo 'superuser skipped (env vars not set)'; }; exec daphne -b 0.0.0.0 -p ${PORT:-8000} config.asgi:application"]
