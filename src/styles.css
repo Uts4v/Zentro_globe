@@ -43,6 +43,8 @@
   --color-mist: var(--mist);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
+  --color-spruce: var(--brand-primary);
+  --color-on-spruce: var(--brand-on-primary);
 
   /* ── Zentro signature accents ───────────────────────── */
   --color-bordeaux: var(--bordeaux);
@@ -78,18 +80,13 @@
 }
 
 :root {
-  --radius: 1rem;
+  --radius: 0.75rem;
 
-  /* ══════════════════════════════════════════════════════════════════════
-     ZENTRO COLOR SYSTEM — Premium Café
-     Warm ivory canvas · Deep café teal identity · Espresso ink text
-     Bordeaux luxe accent · Olive natural/success · Butter rewards
-     ══════════════════════════════════════════════════════════════════════ */
-
-  /* Brand primitives */
-  --brand-primary: #0f3d3a;
-  --brand-primary-hover: #0b302e;
-  --brand-primary-active: #082725;
+  /* Zentro: spruce, warm paper, and brass. */
+  --brand-primary: #173e33;
+  --brand-primary-hover: #123328;
+  --brand-primary-active: #0c281f;
+  --brand-on-primary: #fff9ed;
 
   --bordeaux: #761c26;
   --bordeaux-hover: #651821;
@@ -118,34 +115,33 @@
   --ticket-line: rgba(215, 176, 74, 0.55);
 
   /* Backgrounds / surfaces */
-  --background: #fbf7ef; /* Warm Ivory */
-  --foreground: #172a2b; /* Espresso Ink */
-  --ink: #172a2b;
-  --mist: #efe8dd; /* Muted surface */
-  --surface: #fffdf9; /* Porcelain */
+  --background: #f5f3eb;
+  --foreground: #1d2b25;
+  --ink: var(--foreground);
+  --mist: #edece2;
+  --surface: #fdfcf8;
   --surface-elevated: #ffffff;
 
-  --card: #fffdf9;
-  --card-foreground: #172a2b;
-  --popover: #fffdf9;
-  --popover-foreground: #172a2b;
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
 
-  /* Primary — Deep Café Teal */
-  --primary: #0f3d3a;
-  --primary-hover: #0b302e;
-  --primary-active: #082725;
-  --primary-foreground: #fff9f0;
+  --primary: var(--brand-primary);
+  --primary-hover: var(--brand-primary-hover);
+  --primary-active: var(--brand-primary-active);
+  --primary-foreground: var(--brand-on-primary);
 
   /* Secondary — Oat Cream */
   --secondary: #f3e7d5;
   --secondary-hover: #e9dac5;
   --secondary-foreground: #172a2b;
 
-  --muted: #efe8dd;
-  --muted-foreground: #74746f;
+  --muted: var(--mist);
+  --muted-foreground: #575f56;
 
-  --accent: #f3e7d5;
-  --accent-foreground: #172a2b;
+  --accent: #e5ece2;
+  --accent-foreground: var(--foreground);
 
   /* Legacy warm accent → Bordeaux (luxury accent). Kept for compatibility. */
   --ember: #761c26;
@@ -160,11 +156,11 @@
   --destructive: #a63d40;
   --destructive-foreground: #fff9f0;
 
-  --border: #eae3d6;
-  --input: #f2ece2;
-  --ring: rgba(15, 61, 58, 0.35);
+  --border: #e1dfd3;
+  --input: #cbcfc1;
+  --ring: #4d7866;
 
-  --chart-1: #0f3d3a;
+  --chart-1: var(--brand-primary);
   --chart-2: #761c26;
   --chart-3: #596b32;
   --chart-4: #949ab1;
@@ -178,12 +174,9 @@
   /* Glass system (kept for backward compat) */
   --glass-bg: color-mix(in oklab, var(--surface) 60%, transparent);
   --glass-border: color-mix(in oklab, var(--surface) 70%, transparent);
-  --glass-strong-bg: color-mix(in oklab, var(--surface) 78%, transparent);
-  --glass-strong-border: color-mix(in oklab, var(--surface) 85%, transparent);
-  --glass-shadow:
-    0 1px 0 0 color-mix(in oklab, white 80%, transparent) inset,
-    0 10px 40px -12px color-mix(in oklab, oklch(0.24 0.02 200) 16%, transparent),
-    0 2px 6px -2px color-mix(in oklab, oklch(0.24 0.02 200) 8%, transparent);
+  --glass-strong-bg: var(--surface);
+  --glass-strong-border: var(--border);
+  --glass-shadow: 0 1px 2px rgba(29, 43, 37, 0.04), 0 4px 14px -8px rgba(29, 43, 37, 0.14);
 
   --shadow-soft:
     0 1px 2px color-mix(in oklab, oklch(0.24 0.02 200) 6%, transparent),
@@ -235,32 +228,32 @@
 }
 
 .dark {
-  --background: #122122;
-  --foreground: #f7efe2;
-  --ink: #f7efe2;
-  --mist: #192d2e;
-  --surface: #192d2e;
-  --surface-elevated: #213839;
+  --background: #131e1a;
+  --foreground: #f4eee0;
+  --ink: var(--foreground);
+  --mist: #24352d;
+  --surface: #1c2b24;
+  --surface-elevated: #283c32;
 
-  --card: #192d2e;
-  --card-foreground: #f7efe2;
-  --popover: #192d2e;
-  --popover-foreground: #f7efe2;
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
 
-  --primary: #6fa29a;
-  --primary-hover: #82b0a9;
-  --primary-active: #5d9189;
-  --primary-foreground: #102322;
+  --primary: #a2c6ac;
+  --primary-hover: #b0cfb9;
+  --primary-active: #94b69c;
+  --primary-foreground: #172b20;
 
   --secondary: #213839;
   --secondary-hover: #263e3f;
   --secondary-foreground: #f7efe2;
 
-  --muted: #213839;
-  --muted-foreground: #b5b3aa;
+  --muted: var(--mist);
+  --muted-foreground: #bbbfb0;
 
-  --accent: #213839;
-  --accent-foreground: #f7efe2;
+  --accent: #2b4035;
+  --accent-foreground: var(--foreground);
 
   /* Legacy warm accent → dark Bordeaux */
   --ember: #a94b57;
@@ -300,11 +293,11 @@
   --destructive: #c25b5f;
   --destructive-foreground: #f7efe2;
 
-  --border: rgba(255, 255, 255, 0.08);
-  --input: #213839;
-  --ring: rgba(111, 162, 154, 0.5);
+  --border: #35473d;
+  --input: #53685b;
+  --ring: #a2c6ac;
 
-  --chart-1: #6fa29a;
+  --chart-1: var(--primary);
   --chart-2: #a94b57;
   --chart-3: #899a60;
   --chart-4: #aeb4cc;
@@ -317,8 +310,8 @@
   /* Glass system (dark mode) */
   --glass-bg: color-mix(in oklab, white 4%, transparent);
   --glass-border: color-mix(in oklab, white 8%, transparent);
-  --glass-strong-bg: #192d2e;
-  --glass-strong-border: oklch(1 0 0 / 8%);
+  --glass-strong-bg: var(--surface);
+  --glass-strong-border: var(--border);
   --glass-shadow:
     0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
     0 10px 40px -12px color-mix(in oklab, black 50%, transparent),
@@ -362,21 +355,41 @@
     text-rendering: optimizeLegibility;
   }
   body {
-    /* Keep the warm gradient visible without background-attachment: fixed,
-       which forces a full repaint on every scroll frame and causes jank.
-       The gradient lives on a composited fixed ::before layer below content;
-       the base color stays on <html>. */
-    background: none;
     min-height: 100dvh;
   }
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background-image: var(--gradient-warm);
-    pointer-events: none;
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
+}
+
+@utility workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+@utility workspace-title {
+  color: var(--foreground);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+@utility workspace-kicker {
+  color: var(--primary);
+  margin-bottom: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 @utility no-scrollbar {

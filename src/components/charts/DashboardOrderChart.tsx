@@ -59,10 +59,11 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
     <div className="space-y-4">
       {/* Metric toggle & summary */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-full bg-mist p-1">
+        <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-muted p-1">
           <button
             onClick={() => setMetric("orders")}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all ${
+            aria-pressed={metric === "orders"}
+            className={`flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               metric === "orders"
                 ? "bg-card text-ink shadow-sm"
                 : "text-muted-foreground hover:text-ink"
@@ -73,7 +74,8 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
           </button>
           <button
             onClick={() => setMetric("revenue")}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all ${
+            aria-pressed={metric === "revenue"}
+            className={`flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
               metric === "revenue"
                 ? "bg-card text-ink shadow-sm"
                 : "text-muted-foreground hover:text-ink"
@@ -84,27 +86,31 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
           </button>
         </div>
 
-        <span className="text-[11px] text-muted-foreground">Showing last {data.length} days</span>
+        {data.length > 0 && (
+          <span className="text-xs text-muted-foreground">
+            Last {data.length} {data.length === 1 ? "day" : "days"}
+          </span>
+        )}
       </div>
 
       {/* Chart Canvas */}
       {!hasData ? (
-        <div className="flex h-44 flex-col items-center justify-center rounded-2xl bg-mist/30 text-center text-sm text-muted-foreground">
+        <div className="flex min-h-44 flex-col items-center justify-center rounded-xl bg-muted/50 px-3 text-center text-sm text-muted-foreground">
           <Coffee className="mb-2 h-7 w-7 text-muted-foreground/40" />
-          <p className="font-medium text-foreground">No orders in the last 12 days</p>
-          <p className="mt-0.5 text-xs text-muted-foreground/70">
-            Orders placed in your store or online will appear here in real time.
+          <p className="font-medium text-foreground">No sales activity yet</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            In-store and online orders will appear here.
           </p>
         </div>
       ) : (
-        <div className="h-44 w-full">
+        <div className="h-52 w-full sm:h-60">
           <ResponsiveContainer width="100%" height="100%">
             {metric === "orders" ? (
               <BarChart data={formattedData} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="dashboard-bar-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#E85D3A" stopOpacity="0.95" />
-                    <stop offset="100%" stopColor="#E85D3A" stopOpacity="0.5" />
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.5" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -134,6 +140,7 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
                 <Bar
                   dataKey="orders"
                   name="Orders"
+                  isAnimationActive={false}
                   fill="url(#dashboard-bar-grad)"
                   radius={[6, 6, 0, 0]}
                   maxBarSize={36}
@@ -143,7 +150,7 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
                       key={`cell-${index}`}
                       fill={
                         entry.orders === maxVal && maxVal > 0
-                          ? "#E85D3A"
+                          ? "var(--primary)"
                           : "url(#dashboard-bar-grad)"
                       }
                       opacity={entry.orders > 0 ? 0.95 : 0.25}
@@ -155,8 +162,8 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
               <AreaChart data={formattedData} margin={{ top: 10, right: 8, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="dashboard-rev-grad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#E85D3A" stopOpacity="0.4" />
-                    <stop offset="100%" stopColor="#E85D3A" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -184,18 +191,24 @@ export function DashboardOrderChart({ data, currencySymbol = "Rs" }: DashboardOr
                   }
                 />
                 <Tooltip
-                  cursor={{ stroke: "#E85D3A", strokeWidth: 1, strokeDasharray: "3 3" }}
+                  cursor={{ stroke: "var(--primary)", strokeWidth: 1, strokeDasharray: "3 3" }}
                   content={<CustomChartTooltip currencySymbol={currencySymbol} />}
                 />
                 <Area
                   type="monotone"
                   dataKey="revenue"
                   name="Revenue"
-                  stroke="#E85D3A"
+                  isAnimationActive={false}
+                  stroke="var(--primary)"
                   strokeWidth={2.5}
                   fill="url(#dashboard-rev-grad)"
-                  dot={{ r: 3, fill: "#E85D3A", strokeWidth: 0 }}
-                  activeDot={{ r: 6, fill: "#E85D3A", stroke: "#FFFFFF", strokeWidth: 2 }}
+                  dot={{ r: 3, fill: "var(--primary)", strokeWidth: 0 }}
+                  activeDot={{
+                    r: 6,
+                    fill: "var(--primary)",
+                    stroke: "var(--card)",
+                    strokeWidth: 2,
+                  }}
                 />
               </AreaChart>
             )}

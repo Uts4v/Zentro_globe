@@ -411,556 +411,573 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border bg-background">
-      {/* ── Header ── */}
-      <div className="shrink-0 px-5 pb-4 pt-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShoppingBag className="h-4 w-4 text-ember" />
-            <h2 className="text-base font-bold text-foreground">Current Order</h2>
+    <section aria-label="Current order" className="flex h-full min-h-0 flex-col bg-card">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {/* ── Header ── */}
+        <div className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
+          <div className="flex min-h-[44px] items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="text-xl leading-tight font-extrabold tracking-tight text-foreground">
+                Current order
+              </h2>
+              {!isEmpty && (
+                <span className="numeric shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-foreground">
+                  {itemCount} {itemCount === 1 ? "item" : "items"}
+                </span>
+              )}
+            </div>
             {!isEmpty && (
-              <span className="rounded-full bg-mist px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                {itemCount} {itemCount === 1 ? "item" : "items"}
-              </span>
+              <button
+                onClick={clearCart}
+                className="min-h-[44px] shrink-0 rounded-lg px-2 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10"
+              >
+                Clear
+              </button>
             )}
           </div>
-          {!isEmpty && (
-            <button
-              onClick={clearCart}
-              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-red-50"
-            >
-              Clear
-            </button>
+
+          {/* Order type segmented control */}
+          <div
+            role="group"
+            aria-label="Order type"
+            className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted/60 p-1"
+          >
+            {[
+              { key: "dine-in", label: "Dine in" },
+              { key: "takeaway", label: "Takeaway" },
+              { key: "delivery", label: "Delivery" },
+            ].map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => {
+                  setFulfillmentType(key);
+                  if (key !== "dine-in") setSelectedTable(null);
+                }}
+                aria-pressed={fulfillmentType === key}
+                className={`min-h-[44px] rounded-lg px-1 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+                  fulfillmentType === key
+                    ? "bg-primary text-primary-foreground focus-visible:outline-primary-foreground"
+                    : "text-foreground hover:bg-card"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Table selector for dine-in */}
+          {fulfillmentType === "dine-in" && tables.length > 0 && <TableSelector />}
+
+          {/* Customer link */}
+          <div>
+            {linkedCustomer ? (
+              <div className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/[0.04] px-3 py-2">
+                <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <User className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {linkedCustomer.full_name}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {linkedCustomer.phone || linkedCustomer.email || "No contact"}
+                    {linkedCustomer.membership_number && ` · ${linkedCustomer.membership_number}`}
+                  </p>
+                  <div className="mt-1 flex items-center gap-2 text-xs">
+                    <span className="flex items-center gap-1 font-semibold text-amber-600">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                      {linkedCustomer.loyalty_points} pts
+                    </span>
+                    <span className="text-muted-foreground">
+                      {linkedCustomer.total_orders}{" "}
+                      {linkedCustomer.total_orders === 1 ? "previous order" : "previous orders"}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-col gap-1">
+                  <button
+                    onClick={() => setShowCustomerSearch(true)}
+                    disabled={offline}
+                    title={offlineTitle}
+                    className="min-h-[44px] rounded-lg px-2 text-right text-xs font-bold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Change
+                  </button>
+                  <button
+                    onClick={() => {
+                      setPickedCustomer(null);
+                      setSelectedCustomer(null);
+                    }}
+                    className="min-h-[44px] rounded-lg px-2 text-right text-xs font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowCustomerSearch(true)}
+                disabled={offline || !canManageCustomers}
+                title={!canManageCustomers ? "No permission to manage customers" : offlineTitle}
+                className="flex min-h-[48px] w-full items-center gap-2.5 rounded-lg border border-border bg-card px-3 text-left transition-colors hover:border-primary/30 hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-card"
+              >
+                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-foreground">Link customer</p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Customer Search Modal */}
+        {showCustomerSearch && (
+          <CustomerSearchModal
+            onSelect={(customer) => {
+              setPickedCustomer(customer);
+              setSelectedCustomer(customer.id || null);
+              setShowCustomerSearch(false);
+            }}
+            onClose={() => setShowCustomerSearch(false)}
+          />
+        )}
+
+        {/* --- Order items --- */}
+        <div className="border-b border-border">
+          {isEmpty ? (
+            <div className="m-4 flex min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 px-3 py-4 text-center sm:mx-5">
+              <ShoppingBag className="mb-2 size-5 text-primary" aria-hidden="true" />
+              <p className="text-sm font-bold text-foreground">No items yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Tap a menu item to start the order.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {cart.map((item, idx) => {
+                const meta =
+                  item.menu_item_id != null ? menuItemById.get(item.menu_item_id) : undefined;
+                const optionsText = meta ? lineSelectionsText(meta, item.selections ?? []) : "";
+                return (
+                  <div
+                    key={item.key ?? `${item.menu_item_id}-${idx}`}
+                    className="flex items-start gap-2.5 px-4 py-3 sm:px-5"
+                  >
+                    {/* Thumbnail */}
+                    <div className="hidden size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground min-[360px]:grid">
+                      {meta?.image_url ? (
+                        <img
+                          src={meta.image_url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          crossOrigin="anonymous"
+                        />
+                      ) : item.is_custom ? (
+                        <Sparkles className="h-5 w-5 text-muted-foreground" />
+                      ) : (
+                        <ShoppingBag className="size-4" aria-hidden="true" />
+                      )}
+                    </div>
+
+                    {/* Details */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 [overflow-wrap:anywhere] text-sm leading-snug font-bold text-foreground">
+                          {item.name}
+                        </p>
+                        {item.price === 0 || item.is_free ? (
+                          <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-bold text-success">
+                            FREE
+                          </span>
+                        ) : (
+                          <p className="numeric shrink-0 text-sm font-bold text-foreground">
+                            {formatCurrency(item.subtotal, currencySymbol)}
+                          </p>
+                        )}
+                      </div>
+                      <p className="numeric text-xs text-muted-foreground">
+                        {item.is_free
+                          ? `Free · normally ${formatCurrency(item.subtotal, currencySymbol)}`
+                          : item.price === 0
+                            ? "No charge"
+                            : `${formatCurrency(item.price, currencySymbol)} each`}
+                      </p>
+                      {optionsText ? (
+                        <p className="mt-0.5 [overflow-wrap:anywhere] text-xs text-muted-foreground/90">
+                          {optionsText}
+                        </p>
+                      ) : null}
+                      {item.is_custom ? (
+                        <span className="mt-0.5 inline-block rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                          Custom
+                        </span>
+                      ) : null}
+                      {item.special_instructions ? (
+                        <p className="mt-0.5 [overflow-wrap:anywhere] text-xs italic text-muted-foreground/90">
+                          &ldquo;{item.special_instructions}&rdquo;
+                        </p>
+                      ) : null}
+
+                      {/* Quantity controls */}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <button
+                          onClick={() => setEditingKey(item.key)}
+                          disabled={!meta && !item.is_custom}
+                          title={
+                            item.is_custom
+                              ? "Edit this custom item"
+                              : "Edit item options and instructions"
+                          }
+                          aria-label={`Edit ${item.name}`}
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        </button>
+                        <div className="flex items-center rounded-lg border border-border bg-muted/40">
+                          <button
+                            onClick={() =>
+                              item.quantity > 1
+                                ? updateCartItemQty(idx, item.quantity - 1)
+                                : removeItemFromCart(idx)
+                            }
+                            title={item.quantity > 1 ? "Decrease quantity" : "Remove item"}
+                            aria-label={
+                              item.quantity > 1
+                                ? `Decrease ${item.name} quantity`
+                                : `Remove ${item.name}`
+                            }
+                            className="grid size-[44px] place-items-center rounded-l-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <span className="numeric min-w-5 text-center text-sm font-bold text-foreground">
+                            {item.quantity}
+                          </span>
+                          <button
+                            onClick={() => updateCartItemQty(idx, item.quantity + 1)}
+                            title="Increase quantity"
+                            aria-label={`Increase ${item.name} quantity`}
+                            className="grid size-[44px] place-items-center rounded-r-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => removeItemFromCart(idx)}
+                          title="Remove item"
+                          aria-label={`Remove ${item.name}`}
+                          className="grid size-[44px] place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                        {canGiveFree && item.price > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleFree(idx)}
+                            disabled={offline}
+                            aria-pressed={Boolean(item.is_free)}
+                            title={
+                              offlineTitle ??
+                              (item.is_free ? "Charge for this item again" : "Give this item free")
+                            }
+                            className={`flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                              item.is_free
+                                ? "border-success bg-success text-white"
+                                : "border-success/40 bg-success/10 text-success hover:bg-success/20"
+                            }`}
+                          >
+                            <Gift className="h-3.5 w-3.5" />
+                            <span>{item.is_free ? "Free ✓" : "Free"}</span>
+                          </button>
+                        )}
+                        {fulfillmentType === "dine-in" && !item.is_custom && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedMinusStockItem({
+                                name: item.name,
+                                menu_item_id: item.menu_item_id,
+                                quantity: item.quantity,
+                              });
+                              setShowMinusStock(true);
+                            }}
+                            disabled={offline}
+                            title={offlineTitle ?? "Minus stock for this item"}
+                            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <PackageMinus className="h-3.5 w-3.5" />
+                            <span>Minus Stock</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
 
-        {/* Order type segmented control */}
-        <div className="mt-4 flex gap-1.5 rounded-2xl bg-mist p-1.5">
-          {[
-            { key: "dine-in", label: "Dine-In" },
-            { key: "takeaway", label: "Takeaway" },
-            { key: "delivery", label: "Delivery" },
-          ].map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => {
-                setFulfillmentType(key);
-                if (key !== "dine-in") setSelectedTable(null);
-              }}
-              className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all ${
-                fulfillmentType === key
-                  ? "bg-ink text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {editingLine && editingMenuItem && (
+          <ProductDetailSheet
+            open
+            item={editingMenuItem}
+            currencySymbol={currencySymbol}
+            resetKey={editingLine.key}
+            initialQty={editingLine.quantity}
+            initialSelections={editingLine.selections}
+            initialInstructions={editingLine.special_instructions}
+            submitLabel="Update item"
+            onClose={() => setEditingKey(null)}
+            onAdd={handleEditLine}
+          />
+        )}
 
-        {/* Table selector for dine-in */}
-        {fulfillmentType === "dine-in" && tables.length > 0 && (
-          <div className="mt-4">
-            <TableSelector />
+        {editingLine?.is_custom && (
+          <CustomItemSheet
+            key={editingLine.key}
+            open
+            currencySymbol={currencySymbol}
+            submitLabel="Update item"
+            initial={{
+              name: editingLine.name,
+              price: editingLine.price,
+              quantity: editingLine.quantity,
+              special_instructions: editingLine.special_instructions,
+            }}
+            onClose={() => setEditingKey(null)}
+            onSubmit={handleEditCustom}
+          />
+        )}
+
+        {showCustomSheet && (
+          <CustomItemSheet
+            open
+            currencySymbol={currencySymbol}
+            onClose={() => setShowCustomSheet(false)}
+            onSubmit={handleAddCustom}
+          />
+        )}
+
+        {/* ── Notes ── */}
+        {!isEmpty && (
+          <div className="px-4 py-1 sm:px-5">
+            <button
+              onClick={() => setShowNotes(!showNotes)}
+              className="flex min-h-[44px] items-center gap-2 rounded-lg text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              {showNotes ? "Hide note" : cartNotes ? "Edit order note" : "Add order note"}
+            </button>
+            {showNotes && (
+              <textarea
+                value={cartNotes}
+                onChange={(e) => setCartNotes(e.target.value)}
+                placeholder="No sugar, extra hot..."
+                rows={2}
+                className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-ember focus:outline-none focus:ring-1 focus:ring-ember"
+              />
+            )}
           </div>
         )}
 
-        {/* Customer link */}
-        <div className="mt-4">
-          {linkedCustomer ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-ember/30 bg-ember-soft/50 px-4 py-3">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ember text-white">
-                <User className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {linkedCustomer.full_name}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {linkedCustomer.phone || linkedCustomer.email || "No contact"}
-                  {linkedCustomer.membership_number && ` · ${linkedCustomer.membership_number}`}
-                </p>
-                <div className="mt-1 flex items-center gap-2 text-xs">
-                  <span className="flex items-center gap-1 font-semibold text-amber-600">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                    {linkedCustomer.loyalty_points} pts
-                  </span>
-                  <span className="text-muted-foreground">
-                    {linkedCustomer.total_orders}{" "}
-                    {linkedCustomer.total_orders === 1 ? "previous order" : "previous orders"}
-                  </span>
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-col gap-1">
+        {/* ── Pricing summary ── */}
+        <div className="space-y-1.5 border-t border-border px-4 py-3 sm:px-5">
+          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+            <span>Subtotal</span>
+            <span className="numeric font-medium text-foreground">
+              {formatCurrency(subtotal, currencySymbol)}
+            </span>
+          </div>
+          {pendingOffer && (
+            <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Ticket className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {pendingOffer.customerFirstName
+                    ? `${pendingOffer.customerFirstName}'s offer`
+                    : "Offer"}
+                  : {pendingOffer.summary}
+                </span>
                 <button
-                  onClick={() => setShowCustomerSearch(true)}
-                  disabled={offline}
-                  title={offlineTitle}
-                  className="text-right text-xs font-semibold text-ember hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:no-underline"
-                >
-                  Change
-                </button>
-                <button
-                  onClick={() => {
-                    setPickedCustomer(null);
-                    setSelectedCustomer(null);
-                  }}
-                  className="text-right text-xs font-medium text-muted-foreground hover:text-destructive"
+                  onClick={() => setPendingOffer(null)}
+                  className="shrink-0 text-[11px] font-medium text-ember hover:underline"
                 >
                   Remove
                 </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowCustomerSearch(true)}
-              disabled={offline || !canManageCustomers}
-              title={!canManageCustomers ? "No permission to manage customers" : offlineTitle}
-              className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left shadow-[var(--shadow-card)] transition-all hover:border-ember/50 hover:bg-ember-soft/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-card"
-            >
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mist">
-                <User className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground">Customer</p>
-                <p className="text-xs text-muted-foreground">Link a customer to this order</p>
-              </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Customer Search Modal */}
-      {showCustomerSearch && (
-        <CustomerSearchModal
-          onSelect={(customer) => {
-            setPickedCustomer(customer);
-            setSelectedCustomer(customer.id || null);
-            setShowCustomerSearch(false);
-          }}
-          onClose={() => setShowCustomerSearch(false)}
-        />
-      )}
-
-      {/* --- Order items --- */}
-      <div className="min-h-40 flex-1 overflow-y-auto border-y border-border">
-        {isEmpty ? (
-          <div className="flex h-full flex-col items-center justify-center py-12 text-muted-foreground">
-            <ShoppingBag className="mb-3 h-12 w-12 opacity-25" />
-            <p className="text-sm font-medium">Cart is empty</p>
-            <p className="mt-1 text-xs">Tap items on the menu to add</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {cart.map((item, idx) => {
-              const meta =
-                item.menu_item_id != null ? menuItemById.get(item.menu_item_id) : undefined;
-              const optionsText = meta ? lineSelectionsText(meta, item.selections ?? []) : "";
-              return (
-                <div
-                  key={item.key ?? `${item.menu_item_id}-${idx}`}
-                  className="flex items-center gap-3 px-5 py-3.5"
-                >
-                  {/* Thumbnail */}
-                  <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-mist text-xl">
-                    {meta?.image_url ? (
-                      <img
-                        src={meta.image_url}
-                        alt={item.name}
-                        className="h-full w-full object-cover"
-                        crossOrigin="anonymous"
-                      />
-                    ) : item.is_custom ? (
-                      <Sparkles className="h-5 w-5 text-muted-foreground" />
-                    ) : (
-                      meta?.emoji || "🍽️"
-                    )}
-                  </div>
-
-                  {/* Details */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-                      {item.price === 0 || item.is_free ? (
-                        <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-bold text-success">
-                          FREE
-                        </span>
-                      ) : (
-                        <p className="numeric shrink-0 text-sm font-bold text-foreground">
-                          {formatCurrency(item.subtotal, currencySymbol)}
-                        </p>
-                      )}
-                    </div>
-                    <p className="numeric text-xs text-muted-foreground">
-                      {item.is_free
-                        ? `Free · normally ${formatCurrency(item.subtotal, currencySymbol)}`
-                        : item.price === 0
-                          ? "No charge"
-                          : `${formatCurrency(item.price, currencySymbol)} each`}
-                    </p>
-                    {optionsText ? (
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground/90">
-                        {optionsText}
-                      </p>
-                    ) : null}
-                    {item.is_custom ? (
-                      <span className="mt-0.5 inline-block rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                        Custom
-                      </span>
-                    ) : null}
-                    {item.special_instructions ? (
-                      <p className="mt-0.5 truncate text-[11px] italic text-muted-foreground/90">
-                        &ldquo;{item.special_instructions}&rdquo;
-                      </p>
-                    ) : null}
-
-                    {/* Quantity controls */}
-                    <div className="mt-2 flex items-center gap-2">
-                      <button
-                        onClick={() => setEditingKey(item.key)}
-                        disabled={!meta && !item.is_custom}
-                        title={
-                          item.is_custom
-                            ? "Edit this custom item"
-                            : "Edit item options and instructions"
-                        }
-                        aria-label={`Edit ${item.name}`}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-mist disabled:opacity-40"
-                      >
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </button>
-                      <div className="flex items-center rounded-xl border border-border bg-card">
-                        <button
-                          onClick={() =>
-                            item.quantity > 1
-                              ? updateCartItemQty(idx, item.quantity - 1)
-                              : removeItemFromCart(idx)
-                          }
-                          title={item.quantity > 1 ? "Decrease quantity" : "Remove item"}
-                          aria-label={
-                            item.quantity > 1
-                              ? `Decrease ${item.name} quantity`
-                              : `Remove ${item.name}`
-                          }
-                          className="grid h-9 w-9 place-items-center rounded-l-xl text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <span className="w-9 text-center text-sm font-semibold text-foreground">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateCartItemQty(idx, item.quantity + 1)}
-                          title="Increase quantity"
-                          aria-label={`Increase ${item.name} quantity`}
-                          className="grid h-9 w-9 place-items-center rounded-r-xl text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <button
-                        onClick={() => removeItemFromCart(idx)}
-                        title="Remove item"
-                        aria-label={`Remove ${item.name}`}
-                        className="grid h-9 w-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                      {canGiveFree && item.price > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleFree(idx)}
-                          disabled={offline}
-                          aria-pressed={Boolean(item.is_free)}
-                          title={
-                            offlineTitle ??
-                            (item.is_free ? "Charge for this item again" : "Give this item free")
-                          }
-                          className={`flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                            item.is_free
-                              ? "border-success bg-success text-white"
-                              : "border-success/40 bg-success/10 text-success hover:bg-success/20"
-                          }`}
-                        >
-                          <Gift className="h-3.5 w-3.5" />
-                          <span>{item.is_free ? "Free ✓" : "Free"}</span>
-                        </button>
-                      )}
-                      {fulfillmentType === "dine-in" && !item.is_custom && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedMinusStockItem({
-                              name: item.name,
-                              menu_item_id: item.menu_item_id,
-                              quantity: item.quantity,
-                            });
-                            setShowMinusStock(true);
-                          }}
-                          disabled={offline}
-                          title={offlineTitle ?? "Minus stock for this item"}
-                          className="flex h-9 items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-2.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <PackageMinus className="h-3.5 w-3.5" />
-                          <span>Minus Stock</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {editingLine && editingMenuItem && (
-        <ProductDetailSheet
-          open
-          item={editingMenuItem}
-          currencySymbol={currencySymbol}
-          resetKey={editingLine.key}
-          initialQty={editingLine.quantity}
-          initialSelections={editingLine.selections}
-          initialInstructions={editingLine.special_instructions}
-          submitLabel="Update item"
-          onClose={() => setEditingKey(null)}
-          onAdd={handleEditLine}
-        />
-      )}
-
-      {editingLine?.is_custom && (
-        <CustomItemSheet
-          key={editingLine.key}
-          open
-          currencySymbol={currencySymbol}
-          submitLabel="Update item"
-          initial={{
-            name: editingLine.name,
-            price: editingLine.price,
-            quantity: editingLine.quantity,
-            special_instructions: editingLine.special_instructions,
-          }}
-          onClose={() => setEditingKey(null)}
-          onSubmit={handleEditCustom}
-        />
-      )}
-
-      {showCustomSheet && (
-        <CustomItemSheet
-          open
-          currencySymbol={currencySymbol}
-          onClose={() => setShowCustomSheet(false)}
-          onSubmit={handleAddCustom}
-        />
-      )}
-
-      {/* ── Notes ── */}
-      {!isEmpty && (
-        <div className="shrink-0 px-5 py-3">
-          <button
-            onClick={() => setShowNotes(!showNotes)}
-            className="flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            {showNotes ? "Hide note" : "Add a note to order"}
-          </button>
-          {showNotes && (
-            <textarea
-              value={cartNotes}
-              onChange={(e) => setCartNotes(e.target.value)}
-              placeholder="No sugar, extra hot..."
-              rows={2}
-              className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-ember focus:outline-none focus:ring-1 focus:ring-ember"
-            />
-          )}
-        </div>
-      )}
-
-      {/* ── Pricing summary ── */}
-      <div className="shrink-0 space-y-2 border-t border-border bg-card px-5 py-4">
-        <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-          <span>Subtotal</span>
-          <span className="numeric font-medium text-foreground">
-            {formatCurrency(subtotal, currencySymbol)}
-          </span>
-        </div>
-        {pendingOffer && (
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <Ticket className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                {pendingOffer.customerFirstName
-                  ? `${pendingOffer.customerFirstName}'s offer`
-                  : "Offer"}
-                : {pendingOffer.summary}
               </span>
-              <button
-                onClick={() => setPendingOffer(null)}
-                className="shrink-0 text-[11px] font-medium text-ember hover:underline"
-              >
-                Remove
-              </button>
-            </span>
-            <span className="numeric shrink-0 font-medium text-success">
-              -{formatCurrency(pricing.discountValue, currencySymbol)}
-            </span>
-          </div>
-        )}
-        {pendingOffer ? null : pendingDiscount ? (
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <Percent className="h-3.5 w-3.5" />
-              {discountLabel}
-              <button
-                onClick={() => setPendingDiscount(null)}
-                className="text-[11px] font-medium text-ember hover:underline"
-              >
-                Remove
-              </button>
-            </span>
-            <span className="numeric font-medium text-success">
-              -{formatCurrency(pricing.discountValue, currencySymbol)}
-            </span>
-          </div>
-        ) : canApplyDiscount ? (
-          <button
-            onClick={onDiscount}
-            disabled={offline}
-            title={offlineTitle}
-            className="flex w-full items-center justify-between rounded-lg px-1 py-0.5 text-[13px] text-muted-foreground transition-colors hover:text-ember disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted-foreground"
-          >
-            <span className="flex items-center gap-1.5">
-              <Percent className="h-3.5 w-3.5" />
-              Discount
-            </span>
-            <span className="font-medium text-ember">Add</span>
-          </button>
-        ) : null}
-        {pricing.charges.map((charge) => (
-          <div
-            key={charge.kind}
-            className="flex items-center justify-between text-[13px] text-muted-foreground"
-          >
-            <span>{charge.label}</span>
-            <span className="numeric font-medium text-foreground">
-              {formatCurrency(charge.amount, currencySymbol)}
-            </span>
-          </div>
-        ))}
-        {taxBreakdown.map((item, i) => (
-          <div
-            key={i}
-            className="flex items-center justify-between text-[13px] text-muted-foreground"
-          >
-            <span>
-              {item.name} ({item.rate}%){pricing.pricesIncludeTax ? " incl." : ""}
-            </span>
-            <span className="numeric font-medium text-foreground">
-              {formatCurrency(item.amount, currencySymbol)}
-            </span>
-          </div>
-        ))}
-        <div className="flex items-end justify-between border-t border-border pt-2">
-          <span className="text-sm font-semibold text-foreground">Total</span>
-          <span className="numeric text-2xl font-bold tracking-tight text-foreground">
-            {formatCurrency(total, currencySymbol)}
-          </span>
-        </div>
-      </div>
-
-      {/* ── Checkout actions ── */}
-      <div className="sticky bottom-0 shrink-0 space-y-2 border-t border-border bg-background/95 backdrop-blur px-5 py-3">
-        <div className="grid grid-cols-2 gap-2">
-          {canAddCustom && (
-            <button
-              onClick={() => setShowCustomSheet(true)}
-              title="Add a one-off item with your own price"
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Add Custom Item
-            </button>
+              <span className="numeric shrink-0 font-medium text-success">
+                -{formatCurrency(pricing.discountValue, currencySymbol)}
+              </span>
+            </div>
           )}
-          {!isEmpty && posSettings?.receipt_printing_enabled && (
-            <button
-              onClick={handlePrintBill}
-              disabled={printingBill}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              {printingBill ? "Printing..." : "Print Bill"}
-            </button>
-          )}
-          {posSettings?.discounts_enabled && canApplyDiscount && (
+          {pendingOffer ? null : pendingDiscount ? (
+            <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Percent className="h-3.5 w-3.5" />
+                {discountLabel}
+                <button
+                  onClick={() => setPendingDiscount(null)}
+                  className="text-[11px] font-medium text-ember hover:underline"
+                >
+                  Remove
+                </button>
+              </span>
+              <span className="numeric font-medium text-success">
+                -{formatCurrency(pricing.discountValue, currencySymbol)}
+              </span>
+            </div>
+          ) : canApplyDiscount ? (
             <button
               onClick={onDiscount}
               disabled={offline}
               title={offlineTitle}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex min-h-[44px] w-full items-center justify-between rounded-lg text-[13px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <Percent className="h-3.5 w-3.5" />
-              Apply Discount
+              <span className="flex items-center gap-1.5">
+                <Percent className="h-3.5 w-3.5" />
+                Discount
+              </span>
+              <span className="font-bold text-primary">Add</span>
             </button>
-          )}
-          {canManageRewards && (
-            <button
-              onClick={onRedeemOffer}
-              disabled={offline}
-              title={offlineTitle}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          ) : null}
+          {pricing.charges.map((charge) => (
+            <div
+              key={charge.kind}
+              className="flex items-center justify-between text-[13px] text-muted-foreground"
             >
-              <Ticket className="h-3.5 w-3.5" />
-              Redeem
-            </button>
-          )}
-          {!isEmpty && canCreateOrders && canGiveFree && (
-            <button
-              onClick={() => setShowFreeConfirm(true)}
-              disabled={offline}
-              title={offlineTitle}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-success/40 bg-success/10 px-2 text-xs font-medium text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
+              <span>{charge.label}</span>
+              <span className="numeric font-medium text-foreground">
+                {formatCurrency(charge.amount, currencySymbol)}
+              </span>
+            </div>
+          ))}
+          {taxBreakdown.map((item, i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between text-[13px] text-muted-foreground"
             >
-              <Gift className="h-3.5 w-3.5" />
-              Staff Free
-            </button>
+              <span>
+                {item.name} ({item.rate}%){pricing.pricesIncludeTax ? " incl." : ""}
+              </span>
+              <span className="numeric font-medium text-foreground">
+                {formatCurrency(item.amount, currencySymbol)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* Order tools stay scrollable so only checkout needs to be pinned. */}
+        <div className="border-t border-border px-4 py-3 sm:px-5">
+          {(canAddCustom ||
+            (!isEmpty && posSettings?.receipt_printing_enabled) ||
+            (posSettings?.discounts_enabled && canApplyDiscount) ||
+            canManageRewards ||
+            (!isEmpty && canCreateOrders && canGiveFree) ||
+            fulfillmentType === "dine-in") && (
+            <h3 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              Order actions
+            </h3>
           )}
-          {fulfillmentType === "dine-in" && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedMinusStockItem(null);
-                setShowMinusStock(true);
-              }}
-              disabled={offline}
-              title={offlineTitle}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20 shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <PackageMinus className="h-3.5 w-3.5" />
-              Minus Stock
-            </button>
-          )}
+          <div className="grid grid-cols-2 gap-2">
+            {canAddCustom && (
+              <button
+                onClick={() => setShowCustomSheet(true)}
+                title="Add a one-off item with your own price"
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Add Custom Item
+              </button>
+            )}
+            {!isEmpty && posSettings?.receipt_printing_enabled && (
+              <button
+                onClick={handlePrintBill}
+                disabled={printingBill}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                {printingBill ? "Printing..." : "Print Bill"}
+              </button>
+            )}
+            {posSettings?.discounts_enabled && canApplyDiscount && (
+              <button
+                onClick={onDiscount}
+                disabled={offline}
+                title={offlineTitle}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Percent className="h-3.5 w-3.5" />
+                Apply Discount
+              </button>
+            )}
+            {canManageRewards && (
+              <button
+                onClick={onRedeemOffer}
+                disabled={offline}
+                title={offlineTitle}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Ticket className="h-3.5 w-3.5" />
+                Redeem
+              </button>
+            )}
+            {!isEmpty && canCreateOrders && canGiveFree && (
+              <button
+                onClick={() => setShowFreeConfirm(true)}
+                disabled={offline}
+                title={offlineTitle}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-success/40 bg-success/10 px-2 text-xs font-medium text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Gift className="h-3.5 w-3.5" />
+                Staff Free
+              </button>
+            )}
+            {fulfillmentType === "dine-in" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMinusStockItem(null);
+                  setShowMinusStock(true);
+                }}
+                disabled={offline}
+                title={offlineTitle}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20 shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <PackageMinus className="h-3.5 w-3.5" />
+                Minus Stock
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <footer className="shrink-0 space-y-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            Order total
+          </span>
+          <span className="numeric [overflow-wrap:anywhere] text-right text-2xl font-extrabold tracking-tight text-foreground">
+            {formatCurrency(total, currencySymbol)}
+          </span>
         </div>
         <button
           onClick={onCheckout}
           disabled={isEmpty || !canCreateOrders}
           title={!canCreateOrders ? "No permission to create orders" : undefined}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ember text-base font-bold text-white shadow-[var(--shadow-ember)] transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
         >
           <Check className="h-5 w-5" strokeWidth={2.5} />
-          {!canCreateOrders ? (
-            "No permission to create orders"
-          ) : isEmpty ? (
-            "Add items to place order"
-          ) : (
-            <>
-              Place Order
-              <span className="font-extrabold">— {formatCurrency(total, currencySymbol)}</span>
-            </>
-          )}
+          {!canCreateOrders
+            ? "No permission to create orders"
+            : isEmpty
+              ? "Add items to place order"
+              : "Place order"}
         </button>
-      </div>
+      </footer>
 
       {/* ── Staff Free Order Confirmation ── */}
       {showFreeConfirm && (
@@ -1063,6 +1080,6 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

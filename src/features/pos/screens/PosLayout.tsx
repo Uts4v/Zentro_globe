@@ -1,10 +1,4 @@
-import {
-  Link,
-  Outlet,
-  useNavigate,
-  useRouter,
-  useRouterState,
-} from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { usePosStore } from "../store";
 import { posWorkerLogout } from "../api";
 import WorkerPinPad from "./WorkerPinPad";
@@ -36,11 +30,11 @@ import {
   AlertTriangle,
   RefreshCw,
   ChevronDown,
-  ChevronUp,
 } from "lucide-react";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ThemeCycleButton } from "@/components/ThemeCycleButton";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 const NEEDS_CONNECTION = "Needs a connection — not available offline";
 
@@ -81,17 +75,19 @@ function NavItem({
   disabled?: boolean;
   disabledReason?: string;
 }) {
-  const shell = `flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm ${
+  const shell = `flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-sm ${
     disabled
       ? "cursor-not-allowed text-muted-foreground/40"
       : active
-        ? "bg-ember-soft font-semibold text-ember transition-colors"
+        ? "bg-primary font-bold text-primary-foreground transition-colors"
         : "font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
   }`;
 
   const badgeNode =
     badge !== undefined && badge > 0 ? (
-      <span className="ml-auto rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-white">
+      <span
+        className={`numeric ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${active ? "bg-primary-foreground/15 text-primary-foreground" : "bg-muted text-foreground"}`}
+      >
         {badge}
       </span>
     ) : null;
@@ -109,7 +105,13 @@ function NavItem({
   }
 
   return (
-    <Link to={to as any} onClick={onClick} className={shell}>
+    <Link
+      to={to as never}
+      activeOptions={{ exact: to === "/pos", includeSearch: false }}
+      aria-current={active ? "page" : undefined}
+      onClick={onClick}
+      className={shell}
+    >
       <Icon className="h-4 w-4" />
       <span>{label}</span>
       {badgeNode}
@@ -117,14 +119,25 @@ function NavItem({
   );
 }
 
-function NavSection({ title, children }: { title: string; children: React.ReactNode }) {
+function TerminalTools({ offline, children }: { offline: boolean; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <p className="px-4 pb-1 pt-2.5 first:pt-1 text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground/70">
-        {title}
-      </p>
-      {children}
-    </div>
+    <details className="group shrink-0 border-t border-border bg-card">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
+        {offline ? (
+          <WifiOff className="h-4 w-4 text-warning" aria-hidden="true" />
+        ) : (
+          <Wifi className="h-4 w-4 text-success" aria-hidden="true" />
+        )}
+        {offline ? "Terminal tools · Offline" : "Terminal tools"}
+        <ChevronDown
+          className="ml-auto h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="max-h-[40dvh] space-y-2 overflow-y-auto overscroll-contain border-t border-border p-3">
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -143,31 +156,53 @@ function PosNav({
   activePath: string;
   onNavigate?: () => void;
 }) {
+  const isCurrent = (to: string) =>
+    to === "/pos"
+      ? activePath === "/pos" || activePath === "/pos/"
+      : activePath === to || activePath.startsWith(`${to}/`);
+
   return (
     <>
       {POS_NAV_SECTIONS.map((section) => {
         const visibleItems = section.items.filter((item) => hasRoutePermission(item.to));
         if (visibleItems.length === 0) return null;
 
+        const items = visibleItems.map((item) => (
+          <NavItem
+            key={item.to}
+            to={item.to}
+            label={item.label}
+            icon={item.icon}
+            badge={item.to === "/pos" ? cartCount : item.badge}
+            active={isCurrent(item.to)}
+            onClick={onNavigate}
+            disabled={!isOnline && !isPosPathOfflineSafe(item.to)}
+            disabledReason="Needs an internet connection. Available again once the POS is back online."
+          />
+        ));
+        if (section.title === "Operations") {
+          return (
+            <div key={section.title} className="space-y-1">
+              {items}
+            </div>
+          );
+        }
+
         return (
-          <NavSection key={section.title} title={section.title}>
-            {visibleItems.map((item) => {
-              const active = activePath === item.to || activePath === `${item.to}/`;
-              return (
-                <NavItem
-                  key={item.to}
-                  to={item.to}
-                  label={item.label}
-                  icon={item.icon}
-                  badge={item.to === "/pos" ? cartCount : item.badge}
-                  active={active}
-                  onClick={onNavigate}
-                  disabled={!isOnline && !isPosPathOfflineSafe(item.to)}
-                  disabledReason="Needs an internet connection. Available again once the POS is back online."
-                />
-              );
-            })}
-          </NavSection>
+          <details
+            key={section.title}
+            open={visibleItems.some((item) => isCurrent(item.to))}
+            className="group border-t border-border"
+          >
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 text-sm font-semibold hover:bg-muted [&::-webkit-details-marker]:hidden">
+              {section.title}
+              <ChevronDown
+                className="h-4 w-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="space-y-1 pb-1 pl-2">{items}</div>
+          </details>
         );
       })}
     </>
@@ -236,86 +271,6 @@ export default function PosLayout() {
   const workers = usePosStore((s) => s.workers);
   const bootstrap = usePosStore((s) => s.bootstrap);
   const isOnline = useOnlineStatus();
-
-  // Draggable sidebar footer state (desktop)
-  const [footerCollapsed, setFooterCollapsed] = useState(false);
-  const [footerDragY, setFooterDragY] = useState(0);
-  const [footerDragging, setFooterDragging] = useState(false);
-  const footerDragStartRef = useRef<number | null>(null);
-
-  const handleFooterPointerDown = (e: React.PointerEvent) => {
-    footerDragStartRef.current = e.clientY;
-    setFooterDragging(true);
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {}
-  };
-
-  const handleFooterPointerMove = (e: React.PointerEvent) => {
-    if (!footerDragging || footerDragStartRef.current === null) return;
-    const delta = e.clientY - footerDragStartRef.current;
-    if (footerCollapsed) {
-      setFooterDragY(Math.min(0, Math.max(-80, delta)));
-    } else {
-      setFooterDragY(Math.max(0, Math.min(100, delta)));
-    }
-  };
-
-  const handleFooterPointerUp = (e: React.PointerEvent) => {
-    if (footerDragStartRef.current !== null) {
-      const delta = e.clientY - footerDragStartRef.current;
-      if (Math.abs(delta) < 6) {
-        setFooterCollapsed((prev) => !prev);
-      } else if (delta > 25) {
-        setFooterCollapsed(true);
-      } else if (delta < -25) {
-        setFooterCollapsed(false);
-      }
-    }
-    setFooterDragging(false);
-    setFooterDragY(0);
-    footerDragStartRef.current = null;
-  };
-
-  // Draggable sidebar footer state (mobile)
-  const [mobileFooterCollapsed, setMobileFooterCollapsed] = useState(false);
-  const [mobileFooterDragY, setMobileFooterDragY] = useState(0);
-  const [mobileFooterDragging, setMobileFooterDragging] = useState(false);
-  const mobileFooterDragStartRef = useRef<number | null>(null);
-
-  const handleMobileFooterPointerDown = (e: React.PointerEvent) => {
-    mobileFooterDragStartRef.current = e.clientY;
-    setMobileFooterDragging(true);
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {}
-  };
-
-  const handleMobileFooterPointerMove = (e: React.PointerEvent) => {
-    if (!mobileFooterDragging || mobileFooterDragStartRef.current === null) return;
-    const delta = e.clientY - mobileFooterDragStartRef.current;
-    if (mobileFooterCollapsed) {
-      setMobileFooterDragY(Math.min(0, Math.max(-80, delta)));
-    } else {
-      setMobileFooterDragY(Math.max(0, Math.min(100, delta)));
-    }
-  };
-
-  const handleMobileFooterPointerUp = (e: React.PointerEvent) => {
-    if (mobileFooterDragStartRef.current !== null) {
-      const delta = e.clientY - mobileFooterDragStartRef.current;
-      if (Math.abs(delta) < 6) {
-        setMobileFooterCollapsed((prev) => !prev);
-      } else if (delta > 25) {
-        setMobileFooterCollapsed(true);
-      } else if (delta < -25) {
-        setMobileFooterCollapsed(false);
-      }
-    }
-    setMobileFooterDragging(false);
-    setMobileFooterDragY(0);
-    mobileFooterDragStartRef.current = null;
-  };
 
   // Initialize POS, then keep it current. A terminal left open all day must
   // show a dish added in the merchant dashboard an hour ago, not the menu as it
@@ -521,10 +476,7 @@ export default function PosLayout() {
       return <Outlet />;
     }
     return (
-      <WorkerPinPad
-        onLoggedIn={(worker) => setCurrentWorker(worker)}
-        onRegistered={retryInit}
-      />
+      <WorkerPinPad onLoggedIn={(worker) => setCurrentWorker(worker)} onRegistered={retryInit} />
     );
   }
 
@@ -558,9 +510,9 @@ export default function PosLayout() {
       <PosRealtimeBridge />
       <NotificationSoundSync />
       {/* ── Sidebar ── */}
-      <aside className="hidden w-64 shrink-0 flex-col h-screen border-r border-border bg-background lg:flex overflow-hidden">
+      <aside className="hidden h-dvh w-52 shrink-0 flex-col overflow-hidden border-r border-border bg-card lg:flex xl:w-56">
         {/* Logo + notification */}
-        <div className="flex shrink-0 items-center justify-between px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2">
             <Link
               to="/"
@@ -569,7 +521,7 @@ export default function PosLayout() {
             >
               <ZentroLogo className="h-6 w-auto" title="" />
             </Link>
-            <span className="rounded-md bg-ember-soft px-1.5 py-0.5 text-xs font-bold uppercase text-ember">
+            <span className="rounded-md border border-gold/35 bg-secondary px-1.5 py-0.5 text-xs font-bold tracking-wide text-secondary-foreground">
               POS
             </span>
           </div>
@@ -577,9 +529,9 @@ export default function PosLayout() {
         </div>
 
         {/* User / staff info */}
-        <div className="shrink-0 border-y border-border px-5 py-3.5">
+        <div className="shrink-0 border-y border-border bg-muted/35 px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-sm font-semibold text-white">
+            <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
               {(currentWorker?.display_name ?? "?").charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
@@ -599,7 +551,7 @@ export default function PosLayout() {
           <button
             type="button"
             onClick={handleSwitchStaff}
-            className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card py-1.5 text-xs font-semibold text-foreground transition hover:bg-muted active:scale-[0.98]"
+            className="mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-border bg-card text-xs font-semibold text-foreground transition-colors hover:bg-muted"
             title="Switch Staff / Lock Terminal"
           >
             <UserCheck className="h-3.5 w-3.5 text-primary" />
@@ -607,340 +559,238 @@ export default function PosLayout() {
           </button>
           {/* Shift status */}
           {activeShift ? (
-            <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
-              </span>
+            <div className="mt-2.5 flex items-center gap-2 px-1 text-xs font-semibold text-foreground">
+              <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
               Shift active — {activeShift.total_orders} orders
             </div>
           ) : (
-            <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
-              <span className="h-2 w-2 rounded-full bg-amber-500" />
+            <div className="mt-2.5 flex items-center gap-2 px-1 text-xs font-semibold text-foreground">
+              <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden="true" />
               No active shift
             </div>
           )}
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 min-h-[160px] space-y-1 overflow-y-auto px-3 py-2 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/60">
+        <nav
+          aria-label="POS navigation"
+          className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-2"
+        >
           <PosNav isOnline={isOnline} cartCount={cartCount} activePath={pathname} />
         </nav>
 
-        {/* Footer (Draggable / Collapsible) */}
-        <div
-          className="shrink-0 mt-auto flex flex-col border-t border-border bg-card/30 transition-transform duration-150 ease-out"
-          style={footerDragging && footerDragY !== 0 ? { transform: `translateY(${footerDragY}px)` } : undefined}
-        >
-          {/* Drag Handle Bar (Drag down to collapse, drag up or tap to expand) */}
-          <div
-            role="button"
-            tabIndex={0}
-            onPointerDown={handleFooterPointerDown}
-            onPointerMove={handleFooterPointerMove}
-            onPointerUp={handleFooterPointerUp}
-            onPointerCancel={() => {
-              setFooterDragging(false);
-              setFooterDragY(0);
-              footerDragStartRef.current = null;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setFooterCollapsed((prev) => !prev);
-              }
-            }}
-            title={footerCollapsed ? "Drag up or tap to expand footer" : "Drag down or tap to collapse footer"}
-            aria-expanded={!footerCollapsed}
-            aria-label="Toggle terminal status and footer panel"
-            className="group flex cursor-grab active:cursor-grabbing select-none flex-col items-center justify-center px-4 py-2 hover:bg-muted/50 transition-colors touch-none"
-          >
-            {/* Grab pill */}
-            <div className="h-1.5 w-10 rounded-full bg-border group-hover:bg-muted-foreground/40 transition-colors" />
-
-            <div className="mt-1 flex w-full items-center justify-between text-xs text-muted-foreground">
-              <div className="flex items-center gap-1.5 font-medium">
-                {!isOnline ? (
-                  <>
-                    <WifiOff className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                    <span className="text-amber-600 font-semibold truncate">Offline Status</span>
-                  </>
-                ) : (
-                  <>
-                    <Wifi className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                    <span className="truncate">System & Sync</span>
-                  </>
-                )}
-              </div>
-              <div className="flex items-center gap-1 text-[11px] text-muted-foreground/70 font-normal">
-                <span>{footerCollapsed ? "Expand" : "Drag down"}</span>
-                {footerCollapsed ? (
-                  <ChevronUp className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5" />
-                )}
-              </div>
-            </div>
+        <TerminalTools offline={offline}>
+          <div className="px-1">
+            <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Theme
+            </p>
+            <ThemeToggle />
           </div>
-
-          {/* Collapsible Content */}
-          <div
-            className={`transition-[max-height,opacity] duration-200 ease-in-out ${
-              footerCollapsed
-                ? "max-h-0 opacity-0 overflow-hidden"
-                : "max-h-[46vh] opacity-100 overflow-y-auto space-y-2 border-t border-border/50 px-3 py-3 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/60"
-            }`}
-          >
-            <div className="px-1">
-              <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Theme
-              </p>
-              <ThemeToggle />
-            </div>
-            <div className="px-1">
-              <SyncStatusBar />
-            </div>
-            <div className="px-1">
-              <PendingOfflineKOTs />
-            </div>
-            {/* Close / Open shift */}
-            {activeShift ? (
+          <div className="px-1">
+            <SyncStatusBar />
+          </div>
+          <div className="px-1">
+            <PendingOfflineKOTs />
+          </div>
+          {/* Close / Open shift */}
+          {activeShift ? (
+            <button
+              onClick={() => setShowShiftClose(true)}
+              disabled={!isOnline}
+              title={
+                isOnline
+                  ? undefined
+                  : "Closing a shift needs an internet connection. Close it once you are back online."
+              }
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-amber-600 hover:bg-amber-50 disabled:cursor-not-allowed disabled:text-muted-foreground/40 disabled:hover:bg-transparent"
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Close Shift</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => navigate({ to: "/pos" })}
+              disabled={!isOnline}
+              title={isOnline ? undefined : "Opening a shift needs an internet connection."}
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-green-600 hover:bg-green-50 disabled:cursor-not-allowed disabled:text-muted-foreground/40 disabled:hover:bg-transparent"
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Open Shift</span>
+            </button>
+          )}
+          {/* Connection state */}
+          <div className="space-y-1 px-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              {isOnline ? (
+                <>
+                  <Wifi className="h-3.5 w-3.5 text-green-500" />
+                  <span>Online</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="h-3.5 w-3.5 text-amber-500" />
+                  <span className="text-amber-600">Offline</span>
+                </>
+              )}
               <button
-                onClick={() => setShowShiftClose(true)}
-                disabled={!isOnline}
+                type="button"
+                onClick={() => refreshFromServer()}
+                disabled={!isOnline || refreshing}
                 title={
                   isOnline
-                    ? undefined
-                    : "Closing a shift needs an internet connection. Close it once you are back online."
+                    ? "Fetch the latest menu, tables and staff from the server"
+                    : "Needs an internet connection"
                 }
-                className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-amber-600 hover:bg-amber-50 disabled:cursor-not-allowed disabled:text-muted-foreground/40 disabled:hover:bg-transparent"
+                className="ml-auto inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Wallet className="h-4 w-4" />
-                <span>Close Shift</span>
+                <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
+                Refresh
               </button>
-            ) : (
-              <button
-                onClick={() => navigate({ to: "/pos" })}
-                disabled={!isOnline}
-                title={isOnline ? undefined : "Opening a shift needs an internet connection."}
-                className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-green-600 hover:bg-green-50 disabled:cursor-not-allowed disabled:text-muted-foreground/40 disabled:hover:bg-transparent"
-              >
-                <Wallet className="h-4 w-4" />
-                <span>Open Shift</span>
-              </button>
-            )}
-            {/* Connection state */}
-            <div className="space-y-1 px-4 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2">
-                {isOnline ? (
-                  <>
-                    <Wifi className="h-3.5 w-3.5 text-green-500" />
-                    <span>Online</span>
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="h-3.5 w-3.5 text-amber-500" />
-                    <span className="text-amber-600">Offline</span>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => refreshFromServer()}
-                  disabled={!isOnline || refreshing}
-                  title={
-                    isOnline
-                      ? "Fetch the latest menu, tables and staff from the server"
-                      : "Needs an internet connection"
-                  }
-                  className="ml-auto inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
-                  Refresh
-                </button>
-              </div>
-              {savedDataFrom ? (
-                <p className="text-amber-700">Menu saved {savedLabel(savedDataFrom)}</p>
-              ) : lastSyncedAt ? (
-                <p>Menu updated {savedLabel(lastSyncedAt)}</p>
-              ) : null}
-              {offlineCacheUnavailable && (
-                <p className="text-rose-600">
-                  No offline copy saved — no menu if the connection drops.
-                </p>
-              )}
             </div>
-            <button
-              onClick={handleSignOut}
-              disabled={offline}
-              title={offline ? NEEDS_CONNECTION : undefined}
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Sign out</span>
-            </button>
+            {savedDataFrom ? (
+              <p className="text-amber-700">Menu saved {savedLabel(savedDataFrom)}</p>
+            ) : lastSyncedAt ? (
+              <p>Menu updated {savedLabel(lastSyncedAt)}</p>
+            ) : null}
+            {offlineCacheUnavailable && (
+              <p className="text-rose-600">
+                No offline copy saved — no menu if the connection drops.
+              </p>
+            )}
           </div>
-        </div>
+          <button
+            onClick={handleSignOut}
+            disabled={offline}
+            title={offline ? NEEDS_CONNECTION : undefined}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Sign out</span>
+          </button>
+        </TerminalTools>
       </aside>
 
       {/* ── Main content ── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile header */}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-background px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3 lg:hidden">
-          <button
-            onClick={() => setMobileNavOpen(true)}
-            className="rounded-xl p-2 text-muted-foreground hover:bg-muted"
-            aria-label="Open POS navigation"
+        <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+          {/* Mobile header */}
+          <header className="sticky top-0 z-30 flex shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 py-1 sm:gap-3 sm:px-4 sm:py-2 lg:hidden">
+            <SheetTrigger
+              className="grid size-[44px] shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted"
+              aria-label="Open POS navigation"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </SheetTrigger>
+            <Link
+              to="/"
+              className="inline-flex items-center text-foreground"
+              aria-label="Zentro home"
+            >
+              <ZentroLogo className="h-6 w-auto" title="" />
+            </Link>
+            <span className="rounded-md border border-gold/35 bg-secondary px-1.5 py-0.5 text-xs font-bold tracking-wide text-secondary-foreground">
+              POS
+            </span>
+            <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+              <PosNotifications offline={offline} />
+              <ThemeCycleButton />
+              {isOnline ? (
+                <Wifi className="h-4 w-4 text-green-500" />
+              ) : (
+                <WifiOff className="h-4 w-4 text-amber-500" />
+              )}
+              {activeShift && (
+                <button
+                  onClick={() => setShowShiftClose(true)}
+                  disabled={!isOnline}
+                  title={isOnline ? undefined : "Closing a shift needs an internet connection."}
+                  className="hidden rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-700 disabled:cursor-not-allowed disabled:opacity-40 sm:block"
+                >
+                  CLOSE SHIFT
+                </button>
+              )}
+              {!activeShift && (
+                <button
+                  onClick={() => navigate({ to: "/pos" })}
+                  disabled={!isOnline}
+                  title={isOnline ? undefined : "Opening a shift needs an internet connection."}
+                  className="hidden rounded-lg bg-green-100 px-2 py-1 text-xs font-bold text-green-700 disabled:cursor-not-allowed disabled:opacity-40 sm:block"
+                >
+                  OPEN SHIFT
+                </button>
+              )}
+              {currentWorker && (
+                <button
+                  type="button"
+                  onClick={handleSwitchStaff}
+                  className="flex min-h-[44px] min-w-0 items-center gap-1.5 rounded-lg border border-border bg-card px-1.5 text-xs font-semibold text-foreground hover:bg-muted sm:px-2"
+                  title="Switch Staff / Lock Terminal"
+                  aria-label="Switch Staff / Lock Terminal"
+                >
+                  <div className="grid size-6 shrink-0 place-items-center rounded-md bg-primary/10 text-xs font-bold text-primary">
+                    {currentWorker.display_name.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="hidden truncate sm:inline">{currentWorker.display_name}</span>
+                  <UserCheck className="h-3.5 w-3.5 text-primary" />
+                </button>
+              )}
+            </div>
+          </header>
+
+          <SheetContent
+            side="left"
+            aria-describedby={undefined}
+            className="flex w-[min(20rem,90vw)] flex-col gap-0 overflow-hidden p-0"
           >
-            <Menu className="h-5 w-5" />
-          </button>
-          <Link
-            to="/"
-            className="inline-flex items-center text-foreground"
-            aria-label="Zentro home"
-          >
-            <ZentroLogo className="h-6 w-auto" title="" />
-          </Link>
-          <span className="rounded-md bg-ink/10 px-1.5 py-0.5 text-xs font-bold uppercase text-ink">
-            POS
-          </span>
-          <div className="ml-auto flex items-center gap-2">
-            <PosNotifications offline={offline} />
-            <ThemeCycleButton />
-            {isOnline ? (
-              <Wifi className="h-4 w-4 text-green-500" />
-            ) : (
-              <WifiOff className="h-4 w-4 text-amber-500" />
-            )}
-            {activeShift && (
-              <button
-                onClick={() => setShowShiftClose(true)}
-                disabled={!isOnline}
-                title={isOnline ? undefined : "Closing a shift needs an internet connection."}
-                className="hidden rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-700 disabled:cursor-not-allowed disabled:opacity-40 sm:block"
-              >
-                CLOSE SHIFT
-              </button>
-            )}
-            {!activeShift && (
-              <button
-                onClick={() => navigate({ to: "/pos" })}
-                disabled={!isOnline}
-                title={isOnline ? undefined : "Opening a shift needs an internet connection."}
-                className="hidden rounded-lg bg-green-100 px-2 py-1 text-xs font-bold text-green-700 disabled:cursor-not-allowed disabled:opacity-40 sm:block"
-              >
-                OPEN SHIFT
-              </button>
-            )}
-            {currentWorker && (
+            <SheetTitle className="shrink-0 border-b border-border px-5 py-4">
+              POS navigation
+            </SheetTitle>
+            <nav
+              aria-label="POS navigation"
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-2"
+            >
+              <PosNav
+                isOnline={isOnline}
+                cartCount={cartCount}
+                activePath={pathname}
+                onNavigate={() => setMobileNavOpen(false)}
+              />
+            </nav>
+
+            <TerminalTools offline={offline}>
+              <SyncStatusBar />
+              <PendingOfflineKOTs />
               <button
                 type="button"
-                onClick={handleSwitchStaff}
-                className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-1 text-xs font-semibold text-foreground hover:bg-muted"
-                title="Switch Staff / Lock Terminal"
+                disabled={offline}
+                title={offline ? NEEDS_CONNECTION : undefined}
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  if (activeShift) setShowShiftClose(true);
+                  else void navigate({ to: "/pos" });
+                }}
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 sm:hidden"
               >
-                <div className="grid h-6 w-6 place-items-center rounded-full bg-ink text-[10px] font-medium text-white">
-                  {currentWorker.display_name.charAt(0).toUpperCase()}
-                </div>
-                <span className="hidden sm:inline">{currentWorker.display_name}</span>
-                <UserCheck className="h-3.5 w-3.5 text-primary" />
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+                {activeShift ? "Close Shift" : "Open Shift"}
               </button>
-            )}
-          </div>
-        </header>
-
-        {mobileNavOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <button
-              onClick={() => setMobileNavOpen(false)}
-              className="absolute inset-0 bg-black/40"
-              aria-label="Close POS navigation"
-            />
-            <aside className="relative flex h-full w-[min(20rem,85vw)] flex-col bg-background shadow-2xl overflow-hidden">
-              <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-4">
-                <div className="flex items-center gap-2">
-                  <ZentroLogo className="h-6 w-auto" title="" />
-                  <span className="rounded-md bg-ember-soft px-1.5 py-0.5 text-xs font-bold uppercase text-ember">
-                    POS
-                  </span>
-                </div>
-                <PosNotifications offline={offline} />
-              </div>
-              <nav className="flex-1 min-h-[160px] space-y-1 overflow-y-auto px-3 pt-2 pb-4 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/60">
-                <PosNav
-                  isOnline={isOnline}
-                  cartCount={cartCount}
-                  activePath={pathname}
-                  onNavigate={() => setMobileNavOpen(false)}
-                />
-              </nav>
-
-              {/* Mobile Footer (Draggable / Collapsible) */}
-              <div
-                className="shrink-0 mt-auto flex flex-col border-t border-border bg-card/30 transition-transform duration-150 ease-out"
-                style={mobileFooterDragging && mobileFooterDragY !== 0 ? { transform: `translateY(${mobileFooterDragY}px)` } : undefined}
+              <button
+                onClick={handleSignOut}
+                disabled={offline}
+                title={offline ? NEEDS_CONNECTION : undefined}
+                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
               >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onPointerDown={handleMobileFooterPointerDown}
-                  onPointerMove={handleMobileFooterPointerMove}
-                  onPointerUp={handleMobileFooterPointerUp}
-                  onPointerCancel={() => {
-                    setMobileFooterDragging(false);
-                    setMobileFooterDragY(0);
-                    mobileFooterDragStartRef.current = null;
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setMobileFooterCollapsed((prev) => !prev);
-                    }
-                  }}
-                  title={mobileFooterCollapsed ? "Drag up or tap to expand status" : "Drag down or tap to collapse status"}
-                  aria-expanded={!mobileFooterCollapsed}
-                  aria-label="Toggle mobile footer status"
-                  className="group flex cursor-grab active:cursor-grabbing select-none flex-col items-center justify-center px-4 py-2 hover:bg-muted/50 transition-colors touch-none"
-                >
-                  <div className="h-1.5 w-10 rounded-full bg-border group-hover:bg-muted-foreground/40 transition-colors" />
-                  <div className="mt-1 flex w-full items-center justify-between text-xs text-muted-foreground">
-                    <span className="font-medium">
-                      {!isOnline ? <span className="text-amber-600 font-semibold">Offline Status</span> : "System & Sync"}
-                    </span>
-                    <span className="flex items-center gap-1 text-[11px] text-muted-foreground/70">
-                      <span>{mobileFooterCollapsed ? "Expand" : "Drag down"}</span>
-                      {mobileFooterCollapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`transition-[max-height,opacity] duration-200 ease-in-out ${
-                    mobileFooterCollapsed
-                      ? "max-h-0 opacity-0 overflow-hidden"
-                      : "max-h-[45vh] opacity-100 overflow-y-auto space-y-2 border-t border-border/50 p-3 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/60"
-                  }`}
-                >
-                  <SyncStatusBar />
-                  <PendingOfflineKOTs />
-                  <button
-                    onClick={handleSignOut}
-                    disabled={offline}
-                    title={offline ? NEEDS_CONNECTION : undefined}
-                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>Sign out</span>
-                  </button>
-                  <ClearCacheNavButton
-                    disabled={!isOnline}
-                    disabledReason="Needs an internet connection to clear cache safely"
-                    className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-                  />
-                </div>
-              </div>
-            </aside>
-          </div>
-        )}
+                <LogOut className="h-4 w-4" />
+                <span>Sign out</span>
+              </button>
+              <ClearCacheNavButton
+                disabled={!isOnline}
+                disabledReason="Needs an internet connection to clear cache safely"
+                className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+              />
+            </TerminalTools>
+          </SheetContent>
+        </Sheet>
 
         {/* Offline notice */}
         {!isOnline && (

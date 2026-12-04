@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePosStore } from "../store";
 import { loadPosBootstrap } from "../offline/loader";
 import { formatCurrency } from "@/lib/currency";
@@ -10,7 +10,7 @@ import DiscountModal from "./DiscountModal";
 import LoyaltyRedeemModal from "./LoyaltyRedeemModal";
 import IncomingOrdersPanel from "./IncomingOrdersPanel";
 import WaiterCallPanel from "./WaiterCallPanel";
-import { Loader2, AlertTriangle, Armchair, ArrowLeft, ShoppingBag } from "lucide-react";
+import { Loader2, AlertTriangle, ArrowLeft, ChevronRight, ShoppingBag } from "lucide-react";
 
 export default function PosOrderScreen() {
   const bootstrap = usePosStore((s) => s.bootstrap);
@@ -51,7 +51,7 @@ export default function PosOrderScreen() {
     return (
       <div className="flex h-full items-center justify-center">
         <div className="text-center">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-ink" />
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
           <p className="mt-3 text-sm text-muted-foreground">Initializing POS...</p>
         </div>
       </div>
@@ -67,7 +67,7 @@ export default function PosOrderScreen() {
           <p className="mt-2 text-sm text-muted-foreground">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="mt-4 rounded-xl bg-ink px-6 py-2.5 text-sm font-medium text-white hover:opacity-90"
+            className="mt-4 min-h-[44px] rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
           >
             Retry
           </button>
@@ -77,10 +77,10 @@ export default function PosOrderScreen() {
   }
 
   return (
-    <div className="flex h-full">
+    <div className="flex h-full min-h-0 flex-col bg-background min-[820px]:flex-row">
       {/* Center: menu workspace */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="shrink-0 px-5 pt-4">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="max-h-[22dvh] shrink-0 overflow-y-auto px-4 empty:hidden sm:px-6">
           <WaiterCallPanel />
           <IncomingOrdersPanel />
         </div>
@@ -90,13 +90,16 @@ export default function PosOrderScreen() {
       </div>
 
       {/* Right: current order panel */}
-      <div className="hidden w-[380px] shrink-0 xl:block xl:w-[460px]">
+      <aside
+        aria-label="Order ticket"
+        className="hidden w-[clamp(20rem,34vw,27rem)] shrink-0 border-l border-border min-[820px]:block"
+      >
         <CartPanel
           onCheckout={() => setShowPayment(true)}
           onDiscount={() => setShowDiscount(true)}
           onRedeemOffer={() => setShowRedeem(true)}
         />
-      </div>
+      </aside>
 
       {/* Mobile cart drawer toggle */}
       <MobileCartButton
@@ -131,7 +134,7 @@ export default function PosOrderScreen() {
   );
 }
 
-// ── Mobile cart floating button ──────────────────────────────────────────────
+// ── Mobile order bar and drawer ──────────────────────────────────────────────
 function MobileCartButton({
   onCheckout,
   onDiscount,
@@ -144,6 +147,8 @@ function MobileCartButton({
   const cart = usePosStore((s) => s.cart);
   const posSettings = usePosStore((s) => s.posSettings);
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const currencySymbol = posSettings?.currency_symbol || "Rs";
 
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -154,57 +159,93 @@ function MobileCartButton({
   const pickTable = fulfillmentType === "dine-in" && tables.length > 0;
   const tableName = tables.find((t) => t.id === selectedTableId)?.name;
 
+  useEffect(() => {
+    if (open) backRef.current?.focus();
+  }, [open]);
+
+  function returnToMenu() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
   return (
     <>
-      {/* Floating button — on tablets and phones the order panel (order type,
-          table, cart) lives in a drawer. It is always reachable, even with an
-          empty cart, so a table can be chosen before adding items. */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={
-          count > 0 ? "Open current order" : pickTable ? "Choose table" : "Open current order"
-        }
-        className="fixed bottom-6 right-6 z-40 flex min-h-[48px] items-center gap-3 rounded-full bg-ink px-5 py-3 text-white shadow-2xl xl:hidden"
-      >
-        {count > 0 ? (
-          <>
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-primary-foreground/20 text-xs font-bold">
-              {count}
+      {/* Keep table selection reachable before the first item is added. */}
+      <div className="shrink-0 border-t border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] min-[820px]:hidden">
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={
+            count === 0 && pickTable && !tableName ? "Choose table" : "Open current order"
+          }
+          className="flex min-h-[52px] w-full items-center gap-3 rounded-xl bg-primary px-4 py-2 text-left text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <ShoppingBag className="size-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold">
+              View order{count > 0 ? ` · ${count}` : ""}
             </span>
-            <span className="text-sm font-bold">{formatCurrency(grandTotal, currencySymbol)}</span>
-          </>
-        ) : (
-          !pickTable && (
-            <>
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              <span className="text-sm font-bold">Order</span>
-            </>
-          )
-        )}
-        {pickTable && (
-          <span className="flex items-center gap-1.5 text-sm font-bold">
-            <Armchair className="h-4 w-4" aria-hidden="true" />
-            {tableName ?? "Choose table"}
+            {pickTable && (
+              <span className="block truncate text-xs">{tableName ?? "Choose table"}</span>
+            )}
           </span>
-        )}
-      </button>
+          {count > 0 && (
+            <span className="numeric shrink-0 text-sm font-bold">
+              {formatCurrency(grandTotal, currencySymbol)}
+            </span>
+          )}
+          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+        </button>
+      </div>
 
       {/* Mobile cart drawer */}
       {open && (
-        <div className="fixed inset-0 z-50 xl:hidden">
-          <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setOpen(false)}
-          />
+        <div className="fixed inset-0 z-50 min-[820px]:hidden">
+          <div className="absolute inset-0 bg-black/50" />
           <div className="absolute bottom-0 left-0 right-0 top-0 flex">
-            <div className="flex-1" onClick={() => setOpen(false)} />
-            <div className="flex h-full min-h-0 w-[26rem] max-w-full flex-col bg-background">
+            <div className="flex-1" onClick={returnToMenu} />
+            <div
+              role="dialog"
+              aria-label="Order ticket"
+              className="flex h-full min-h-0 w-[26rem] max-w-full flex-col bg-card shadow-xl"
+              onKeyDown={(event) => {
+                if (event.key !== "Escape" && event.key !== "Tab") return;
+                const ticket = event.currentTarget;
+                // Product and customer dialogs can open from the ticket, some through a portal.
+                const childDialog = [...document.querySelectorAll('[role="dialog"]')].some(
+                  (dialog) => dialog !== ticket && dialog.getClientRects().length > 0,
+                );
+                if (childDialog) return;
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  returnToMenu();
+                } else {
+                  const controls = [
+                    ...ticket.querySelectorAll<HTMLElement>(
+                      'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
+                    ),
+                  ].filter((control) => control.getClientRects().length > 0);
+                  const first = controls[0];
+                  const last = controls.at(-1);
+                  if (
+                    (event.shiftKey && event.target === first) ||
+                    (!event.shiftKey && event.target === last)
+                  ) {
+                    event.preventDefault();
+                    (event.shiftKey ? last : first)?.focus();
+                  }
+                }
+              }}
+            >
               {/* On a phone the drawer fills the screen, so it needs its own way back. */}
               <button
+                ref={backRef}
                 type="button"
-                onClick={() => setOpen(false)}
-                className="flex min-h-[48px] shrink-0 items-center gap-2 border-b border-l border-border px-4 text-sm font-semibold text-foreground hover:bg-mist"
+                onClick={returnToMenu}
+                className="flex min-h-[48px] shrink-0 items-center gap-2 border-b border-border px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Back to menu

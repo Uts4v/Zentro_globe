@@ -1,97 +1,44 @@
-// src/components/home/QuickActions.tsx
-// Two minimalist action tiles matching clean design system: Scan QR + Transfer Points
 import { Link } from "@tanstack/react-router";
-import { ScanLine, ArrowLeftRight, ArrowRight, TicketPercent } from "lucide-react";
+import { ScanLine, ArrowLeftRight, ChevronDown, ChevronRight, TicketPercent } from "lucide-react";
 
 interface QuickActionsProps {
   onScanQR: () => void;
   onTransfer: () => void;
-  availablePoints: number;
-  merchantColor?: string;
+  transferOpen: boolean;
 }
 
-export function QuickActions({ onScanQR, onTransfer, availablePoints }: QuickActionsProps) {
+export function QuickActions({ onScanQR, onTransfer, transferOpen }: QuickActionsProps) {
   return (
-    <section className="px-5">
-      <div className="grid grid-cols-2 gap-3">
-        {/* Scan to Order (Clean Minimal White Tile) */}
+    <section aria-label="Quick actions" className="px-5">
+      <button
+        type="button"
+        onClick={onScanQR}
+        className="flex min-h-[54px] w-full items-center gap-3 rounded-xl bg-primary px-4 py-2.5 text-left text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+      >
+        <ScanLine className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className="flex-1">Scan table QR to order</span>
+        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </button>
+      <div className="mt-2 flex flex-wrap gap-2">
         <button
-          onClick={onScanQR}
-          className="group animate-card-enter relative overflow-hidden bg-card p-4.5 pb-12 text-left transition-all active:scale-[0.97]"
-          style={{
-            borderRadius: 28,
-            boxShadow: "var(--shadow-card)",
-            border: "1px solid var(--border)",
-            animationDelay: "0.1s",
-          }}
-        >
-          <div className="relative mb-3.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-ember-soft text-ember transition-transform duration-300 group-active:scale-95">
-            <ScanLine className="h-5.5 w-5.5" strokeWidth={2} />
-          </div>
-
-          <p className="relative text-[15px] font-extrabold text-foreground">Scan QR</p>
-          <p className="relative mt-0.5 text-[11px] font-medium leading-snug text-muted-foreground">
-            Scan table QR to order
-          </p>
-
-          <span className="absolute bottom-4 right-4 flex h-7 w-7 items-center justify-center rounded-full bg-muted text-foreground transition-all group-hover:translate-x-0.5">
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.5} />
-          </span>
-        </button>
-
-        {/* Transfer Points (Clean Minimal White Tile) */}
-        <button
+          type="button"
           onClick={onTransfer}
-          className="group animate-card-enter relative overflow-hidden bg-card p-4.5 pb-12 text-left transition-all active:scale-[0.97]"
-          style={{
-            borderRadius: 28,
-            boxShadow: "var(--shadow-card)",
-            border: "1px solid var(--border)",
-            animationDelay: "0.2s",
-          }}
+          aria-expanded={transferOpen}
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
         >
-          {/* Points Balance Badge */}
-          <span className="absolute top-4 right-4 rounded-full bg-foreground px-2.5 py-0.5 text-[10px] font-extrabold text-background shadow-xs">
-            {availablePoints} pts
-          </span>
-
-          <div className="relative mb-3.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-foreground transition-transform duration-300 group-active:scale-95">
-            <ArrowLeftRight className="h-5.5 w-5.5" strokeWidth={2} />
-          </div>
-
-          <p className="relative text-[15px] font-extrabold text-foreground">Transfer Points</p>
-          <p className="relative mt-0.5 text-[11px] font-medium leading-snug text-muted-foreground">
-            Send or receive points
-          </p>
-
-          <span className="absolute bottom-4 right-4 flex h-7 w-7 items-center justify-center rounded-full bg-muted text-foreground transition-all group-hover:translate-x-0.5">
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.5} />
-          </span>
+          <ArrowLeftRight className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          Transfer points
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 ${transferOpen ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
         </button>
-
-        {/* Zentro Offers: discover and claim deals from all stores */}
         <Link
           to="/offers"
-          className="group animate-card-enter relative col-span-2 flex items-center gap-3.5 overflow-hidden bg-card p-4 text-left transition-all active:scale-[0.98]"
-          style={{
-            borderRadius: 28,
-            boxShadow: "var(--shadow-card)",
-            border: "1px solid var(--border)",
-            animationDelay: "0.3s",
-          }}
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ember-soft text-ember">
-            <TicketPercent className="h-5.5 w-5.5" strokeWidth={2} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-extrabold text-foreground">Offers</p>
-            <p className="mt-0.5 text-[11px] font-medium leading-snug text-muted-foreground">
-              Discover deals near you and save them to My Offers
-            </p>
-          </div>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-all group-hover:translate-x-0.5">
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.5} />
-          </span>
+          <TicketPercent className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          Browse offers
         </Link>
       </div>
     </section>

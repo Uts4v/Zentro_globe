@@ -276,12 +276,13 @@ export function MerchantAnalyticsPage() {
   return (
     <div className="space-y-8">
       {/* Header + date range */}
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="workspace-heading">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="workspace-kicker">Performance</p>
+          <h1 className="workspace-title">Analytics</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             {dateRange.dateFrom} → {dateRange.dateTo}
           </p>
-          <h1 className="font-display mt-1 text-3xl text-foreground sm:text-4xl">Analytics</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <button

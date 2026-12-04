@@ -1,5 +1,7 @@
 ﻿// routes/auth.tsx - Customer auth selector page
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { AuthScreen, authLink } from "@/components/auth/AuthScreen";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [{ title: "Sign In · Zentro" }] }),
@@ -14,68 +16,47 @@ function Auth() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[580px] flex-col px-5 pb-10 pt-10">
-      <div className="text-center">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-          Welcome to Zentro
-        </p>
-        <h1 className="font-display mt-4 text-5xl leading-[1.05] text-ink">
-          Choose your account type
-        </h1>
-        <p className="mt-3 max-w-[380px] mx-auto text-sm text-muted-foreground">
-          Sign in or sign up as a customer, or switch to merchant auth for business access.
-        </p>
+    <AuthScreen
+      context="Zentro accounts"
+      title="Choose your account"
+      description="Use a customer account for rewards, or a merchant account to manage your store."
+    >
+      <div className="grid gap-5">
+        <section aria-labelledby="account-customer">
+          <h2 id="account-customer" className="font-editorial text-3xl leading-tight text-primary">
+            Customer
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Button asChild className="min-h-[46px] rounded-lg shadow-none">
+              <Link to="/auth/login" search={{ redirect: undefined }}>
+                Customer sign in
+              </Link>
+            </Button>
+            <Link to="/auth/signup" search={{ redirect: undefined }} className={authLink}>
+              Create an account
+            </Link>
+          </div>
+        </section>
+        <section aria-labelledby="account-merchant" className="border-t border-border pt-4">
+          <h2 id="account-merchant" className="font-editorial text-3xl leading-tight text-primary">
+            Merchant
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-[46px] rounded-lg bg-surface shadow-none"
+            >
+              <Link to="/auth/merchant/login" search={{ redirect: undefined }}>
+                Merchant sign in
+              </Link>
+            </Button>
+            <Link to="/auth/merchant/signup" search={{ redirect: undefined }} className={authLink}>
+              Register your business
+            </Link>
+          </div>
+        </section>
       </div>
-
-      <div className="mt-12 grid gap-4 sm:grid-cols-2">
-        <Link
-          to="/auth/login"
-          search={{ redirect: undefined }}
-          className="rounded-[2rem] border border-border bg-background px-6 py-8 text-left shadow-sm transition hover:border-ink/20 hover:shadow-md"
-        >
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Customer</p>
-          <h2 className="mt-3 text-2xl font-semibold text-ink">Sign in</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Access rewards, points, and your customer loyalty profile.
-          </p>
-        </Link>
-
-        <Link
-          to="/auth/signup"
-          search={{ redirect: undefined }}
-          className="rounded-[2rem] border border-border bg-background px-6 py-8 text-left shadow-sm transition hover:border-ink/20 hover:shadow-md"
-        >
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Customer</p>
-          <h2 className="mt-3 text-2xl font-semibold text-ink">Sign up</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Create your customer account and start earning loyalty rewards.
-          </p>
-        </Link>
-      </div>
-
-      <div className="mt-10 rounded-[2rem] border border-border bg-background px-6 py-8 shadow-sm">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Merchant</p>
-        <h2 className="mt-3 text-3xl font-semibold text-ink">Business access</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Manage your store, orders, and merchant loyalty settings.
-        </p>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Link
-            to="/auth/merchant/login"
-            search={{ redirect: undefined }}
-            className="rounded-2xl bg-ink px-5 py-3 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-          >
-            Merchant sign in
-          </Link>
-          <Link
-            to="/auth/merchant/signup"
-            search={{ redirect: undefined }}
-            className="rounded-2xl border border-border px-5 py-3 text-sm font-medium text-ink transition hover:bg-mist"
-          >
-            Merchant sign up
-          </Link>
-        </div>
-      </div>
-    </div>
+    </AuthScreen>
   );
 }

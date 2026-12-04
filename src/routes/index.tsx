@@ -105,16 +105,12 @@ function CustomerDashboard() {
   const [merchantThemeColor, setMerchantThemeColor] = useState("");
   const [merchantBusinessType, setMerchantBusinessType] = useState<string | null>(null);
   const [currencySymbol, setCurrencySymbol] = useState("Rs");
-  const [cardTextColor, setCardTextColor] = useState("");
-  const [cardBackgroundImage, setCardBackgroundImage] = useState("");
   const [cardDesign, setCardDesign] = useState<MembershipCardDesign | null>(null);
-  const [joinedAt, setJoinedAt] = useState<string | null>(null);
   const [points, setPoints] = useState(0);
   const [streak, setStreak] = useState(0);
   const [ordersCount, setOrdersCount] = useState(0);
   const [tier, setTier] = useState("bronze");
-  const [memberName, setMemberName] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
+
   const [freeRewards, setFreeRewards] = useState(0);
   const [loading, setLoading] = useState(true);
   const [todaySpecials, setTodaySpecials] = useState<TodaySpecial[]>([]);
@@ -193,81 +189,91 @@ function CustomerDashboard() {
       setLoading(false);
       setJoined(false);
       setMissions([]);
+      setMerchantName("");
+      setMerchantSlug(null);
       return;
     }
     setLoading(true);
     setJoined(false);
     setMissions([]);
 
-    let resolvedSlug: string | null = null;
+    setCardDesign(null);
+    let cancelled = false;
+    const merchantRequest = merchantApi.get(selectedMerchantId);
 
     Promise.all([
-      merchantApi
-        .get(selectedMerchantId)
+      merchantRequest
         .then((m) => {
-          resolvedSlug = m.slug ?? null;
+          if (cancelled) return;
           setMerchantName(m.business_name);
-          setMerchantSlug(resolvedSlug);
+          setMerchantSlug(m.slug ?? null);
           setMerchantLogo(m.logo_url ?? null);
           setMerchantThemeColor(m.store_theme_color || "");
           setMerchantCategory(m.business_type ?? null);
           setMerchantLocation(m.address ?? null);
           setMerchantBusinessType(m.business_type ?? null);
           setCurrencySymbol(m.currency_symbol || "Rs");
-          setCardTextColor(m.card_text_color || "");
-          setCardBackgroundImage(m.card_background_image || "");
         })
-        .catch(() => setSelectedMerchant(null)),
+        .catch(() => {
+          if (!cancelled) setSelectedMerchant(null);
+        }),
       customerApi
         .getWallet(selectedMerchantId)
         .then((w) => {
+          if (cancelled) return;
           setPoints(w?.points_balance ?? 0);
           setStreak(w?.streak_days ?? 0);
           setOrdersCount(w?.order_count ?? 0);
           setTier(w?.tier_level ?? "bronze");
           setJoined(true);
         })
-        .catch(() => setJoined(false)),
+        .catch(() => {
+          if (!cancelled) setJoined(false);
+        }),
       punchCardApi
         .customerList(selectedMerchantId)
         .then((data) => {
+          if (cancelled) return;
           setPunchCards(data);
           setFreeRewards(data.completed.length);
         })
-        .catch(() => setPunchCards({ active: [], completed: [] })),
+        .catch(() => {
+          if (!cancelled) {
+            setPunchCards({ active: [], completed: [] });
+            setFreeRewards(0);
+          }
+        }),
       missionApi
         .myMissions(selectedMerchantId)
-        .then((m) => setMissions(m))
-        .catch(() => setMissions([])),
+        .then((m) => {
+          if (!cancelled) setMissions(m);
+        })
+        .catch(() => {}),
       rewardApi
         .list(selectedMerchantId)
-        .then((r) => setRewards(r.filter((item) => item.is_active)))
-        .catch(() => setRewards([])),
-      membershipCardApi
-        .list()
-        .then((cards) => {
-          const card = cards.find((c) => c.merchant.slug === resolvedSlug);
+        .then((r) => {
+          if (!cancelled) setRewards(r.filter((item) => item.is_active));
+        })
+        .catch(() => {
+          if (!cancelled) setRewards([]);
+        }),
+      Promise.all([merchantRequest, membershipCardApi.list()])
+        .then(([merchant, cards]) => {
+          if (cancelled) return;
+          const card = cards.find((c) => c.merchant.slug === merchant.slug);
           if (card) {
             setCardDesign(card.card_design ?? null);
-            setJoinedAt(card.membership.joined_at ?? null);
-            setCardNumber(card.membership.membership_number_masked);
             setTier(card.wallet?.tier ?? "bronze");
           }
         })
         .catch(() => {}),
-    ]).finally(() => setLoading(false));
-  }, [selectedMerchantId]);
-
-  // Load customer profile
-  useEffect(() => {
-    if (!selectedMerchantId || !joined) return;
-    customerApi
-      .profile()
-      .then((p) => {
-        if (p?.full_name) setMemberName(p.full_name);
-      })
-      .catch(() => {});
-  }, [selectedMerchantId, joined]);
+    ]).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMerchantId, setSelectedMerchant]);
 
   // Load today's specials
   useEffect(() => {
@@ -396,8 +402,6 @@ function CustomerDashboard() {
     };
   }, [themePreset, merchantThemeColor]);
 
-  const merchantColor = themePreset?.primary || merchantThemeColor || undefined;
-
   return (
     <MobileShell>
       <TopBar />
@@ -415,30 +419,45 @@ function CustomerDashboard() {
         />
       )}
 
-      <div className="relative flex min-w-0 flex-col gap-3 overflow-x-hidden pb-6 pt-1">
+      <div className="relative flex min-w-0 flex-col gap-5 pb-6 pt-3">
         {/* Café Quick Switcher Bar */}
-        <section className="mx-auto w-[100%] max-w-[550px] px-3 flex items-center justify-between">
+        <section
+          aria-label="Café selection"
+          className="flex items-center justify-between gap-2 px-5"
+        >
           <button
             type="button"
             onClick={() => setShowStoreSwitcher(true)}
-            className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-background/90 px-3.5 py-1.5 text-xs font-semibold text-foreground backdrop-blur-md shadow-sm hover:bg-background active:scale-95 transition-all"
+            className="inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
           >
-            <Store className="h-3.5 w-3.5 text-ember" />
-            <span className="max-w-[170px] truncate">{merchantName || "Select Café"}</span>
-            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+            <Store className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{merchantName || "Choose a café"}</span>
+            <ChevronDown
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </button>
           <Link
             to="/stores"
-            className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline"
           >
             All cafés <ArrowRight className="h-3 w-3" />
           </Link>
         </section>
 
         {/* Hero Loyalty Card */}
-        <section className="mx-auto w-[100%] max-w-[550px] px-2">
+        <div className="px-5">
           {loading ? (
             <MainPageLoyaltyCardSkeleton />
+          ) : !merchantSlug ? (
+            <section className="rounded-[24px] border border-border bg-card p-5">
+              <h2 className="font-editorial text-[31px] leading-none text-foreground">
+                Find your café
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Choose a café to see its membership, points, and rewards.
+              </p>
+            </section>
           ) : (
             <MainPageLoyaltyCard
               merchantName={merchantName || "Select a store"}
@@ -468,37 +487,15 @@ function CustomerDashboard() {
                         : "";
                 return next ? Math.max(0, (tierThresholds[next] ?? 5000) - points) : 0;
               })()}
-              memberName={memberName}
-              cardNumber={cardNumber}
               theme={themePreset}
               themeColor={merchantThemeColor}
               cardDesign={cardDesign}
               joined={joined}
-              joinedAt={joinedAt}
               onJoin={handleJoin}
               joining={joining}
             />
           )}
-        </section>
-
-        {/* Punch Cards (Original Interactive Stamp Punch Cards) */}
-        {selectedMerchantId && allPunchCards.length > 0 && (
-          <section className="px-5">
-            <p className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
-              Punch Cards
-            </p>
-            <div className="space-y-3">
-              {allPunchCards.map((card) => (
-                <PremiumPunchCard
-                  key={card.id}
-                  card={card}
-                  onRedeem={handleRedeemPunch}
-                  redeeming={punchRedeeming === card.id}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+        </div>
 
         {/* Active Table Dine-In Indicator */}
         {activeTable && (
@@ -544,9 +541,8 @@ function CustomerDashboard() {
         {joined && (
           <QuickActions
             onScanQR={() => setShowTableScanner(true)}
-            onTransfer={() => setShowTransfer(true)}
-            availablePoints={points}
-            merchantColor={merchantColor}
+            onTransfer={() => setShowTransfer((open) => !open)}
+            transferOpen={showTransfer}
           />
         )}
 
@@ -620,13 +616,31 @@ function CustomerDashboard() {
           </section>
         )}
 
+        {selectedMerchantId && allPunchCards.length > 0 && (
+          <section className="px-5">
+            <h2 className="mb-3 font-editorial text-[27px] leading-none text-foreground">
+              Punch cards
+            </h2>
+            <div className="space-y-3">
+              {allPunchCards.map((card) => (
+                <PremiumPunchCard
+                  key={card.id}
+                  card={card}
+                  onRedeem={handleRedeemPunch}
+                  redeeming={punchRedeeming === card.id}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Today's Special Carousel */}
         {selectedMerchantId && todaySpecials.length > 0 && (
           <section className="px-5">
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
+              <h2 className="font-editorial text-[27px] leading-none text-foreground">
                 Today's Special{todaySpecials.length > 1 ? "s" : ""}
-              </p>
+              </h2>
               {todaySpecials.length > 1 && (
                 <span className="text-[11px] text-muted-foreground">Swipe to see more</span>
               )}
@@ -740,9 +754,9 @@ function CustomerDashboard() {
         {selectedMerchantId && joined && missions.length > 0 && (
           <section className="px-5">
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
-                Active Missions
-              </p>
+              <h2 className="font-editorial text-[27px] leading-none text-foreground">
+                Active missions
+              </h2>
               <Link
                 to="/missions"
                 className="text-[11px] font-extrabold text-primary hover:underline"
@@ -812,42 +826,34 @@ function CustomerDashboard() {
           </section>
         )}
 
-        {/* Real Rewards Section (Ultra-Premium Modern Style) */}
+        {/* Redeemable rewards */}
         {selectedMerchantId && joined && rewards.length > 0 && (
           <section className="px-5">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
-                Available Rewards
-              </p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="font-editorial text-[27px] leading-none text-foreground">
+                Available rewards
+              </h2>
               <Link
                 to="/rewards"
-                className="text-[11px] font-extrabold text-primary hover:underline"
+                className="inline-flex min-h-[44px] shrink-0 items-center text-[12px] font-semibold text-primary hover:underline"
               >
                 Explore all
               </Link>
             </div>
-            <div className="space-y-3">
+            <div className="divide-y divide-border rounded-2xl border border-border bg-card">
               {rewards.map((r) => (
-                <div
-                  key={r.id}
-                  className="flex items-center justify-between rounded-[26px] bg-card p-4 transition-all"
-                  style={{
-                    boxShadow: "var(--shadow-card)",
-                    border: "1px solid var(--border)",
-                  }}
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-3">
-                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-mist text-2xl">
-                      <span style={{ filter: "grayscale(1) brightness(0)" }}>
-                        {r.emoji || "🎁"}
-                      </span>
-                    </div>
+                <div key={r.id} className="flex items-center justify-between gap-2 p-3 sm:p-4">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-lg"
+                    >
+                      {r.emoji || "🎁"}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-extrabold text-foreground">
-                        {r.name}
-                      </p>
+                      <p className="break-words text-[14px] font-bold text-foreground">{r.name}</p>
                       {r.description && (
-                        <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
+                        <p className="mt-0.5 break-words text-[12px] text-muted-foreground">
                           {r.description}
                         </p>
                       )}
@@ -860,9 +866,9 @@ function CustomerDashboard() {
                     type="button"
                     onClick={() => handleRedeemReward(r)}
                     disabled={redeemingRewardId === r.id || points < r.points_cost}
-                    className={`shrink-0 rounded-full px-4 py-2 text-[11px] font-extrabold transition-all active:scale-95 ${
+                    className={`min-h-[44px] shrink-0 rounded-lg px-3 text-[12px] font-semibold transition-colors ${
                       points >= r.points_cost
-                        ? "bg-primary text-primary-foreground shadow-md hover:opacity-90"
+                        ? "bg-primary text-primary-foreground hover:bg-primary/90"
                         : "bg-muted text-muted-foreground cursor-not-allowed"
                     }`}
                   >

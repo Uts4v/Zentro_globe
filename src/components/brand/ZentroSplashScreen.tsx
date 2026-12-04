@@ -26,7 +26,7 @@ export interface ZentroSplashScreenProps {
   autoUnmount?: boolean;
   /** Background color. Defaults to the brand cream. */
   backgroundColor?: string;
-  /** Logo ink color. Defaults to the brand deep teal. */
+  /** Logo ink color. Defaults to the current theme's primary color. */
   inkColor?: string;
 }
 
@@ -89,19 +89,12 @@ const REDUCED_TOTAL = 1900;
 export function ZentroSplashScreen({
   onFinish,
   autoUnmount = true,
-  backgroundColor = "#FAF9F5",
-  inkColor = "#073F4B",
+  backgroundColor = "var(--background)",
+  inkColor = "var(--primary)",
 }: ZentroSplashScreenProps) {
   const [visible, setVisible] = useState(true);
   const [dismissed, setDismissed] = useState(false);
   const finishedRef = useRef(false);
-
-  const reducedMotion = useMemo(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
-    [],
-  );
 
   useEffect(() => {
     // If already marked as seen by the inline head script (e.g. page reload or prior visit),
@@ -120,7 +113,9 @@ export function ZentroSplashScreen({
       // ignore storage errors
     }
 
-    const total = reducedMotion ? REDUCED_TOTAL : TRANSITION_END;
+    const total = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? REDUCED_TOTAL
+      : TRANSITION_END;
     const timer = setTimeout(() => {
       if (!finishedRef.current) {
         finishedRef.current = true;
@@ -129,7 +124,7 @@ export function ZentroSplashScreen({
       }
     }, total);
     return () => clearTimeout(timer);
-  }, [reducedMotion, onFinish, autoUnmount]);
+  }, [onFinish, autoUnmount]);
 
   const handleDismiss = () => {
     if (finishedRef.current) return;
@@ -143,19 +138,6 @@ export function ZentroSplashScreen({
 
   // Scoped stylesheet: per-letter draw + stroke→fill crossfade, glow, fade-out.
   const css = useMemo(() => {
-    if (reducedMotion) {
-      return `
-        .zentro-stroke {
-          fill: ${inkColor};
-          stroke: none;
-          stroke-dasharray: 1;
-          stroke-dashoffset: 0;
-        }
-        html.dark .zentro-stroke {
-          fill: #f7efe2;
-        }
-      `;
-    }
     const perLetter = LETTERS.map(({ id, start, end }) => {
       const dur = end - start;
       return `
@@ -177,10 +159,10 @@ export function ZentroSplashScreen({
       #zentro-splash-root {
         background-color: ${backgroundColor};
         color: ${inkColor};
+        animation: zs-fadeout 500ms ease ${TRANSITION_START}ms forwards;
       }
-      html.dark #zentro-splash-root {
-        background-color: #122122;
-        color: #f7efe2;
+      .zentro-splash-mark {
+        animation: zs-glow 900ms ease-in-out ${HOLD_END}ms 1;
       }
       .zentro-stroke {
         fill: ${inkColor};
@@ -195,10 +177,6 @@ export function ZentroSplashScreen({
         stroke-dashoffset: 1;
         paint-order: stroke fill;
       }
-      html.dark .zentro-stroke {
-        fill: #f7efe2;
-        stroke: #f7efe2;
-      }
       ${perLetter}
       @keyframes zs-glow {
         0%   { filter: drop-shadow(0 0 0 rgba(7,63,75,0)); }
@@ -208,8 +186,18 @@ export function ZentroSplashScreen({
       @keyframes zs-fadeout {
         to { opacity: 0; visibility: hidden; pointer-events: none; }
       }
+      @media (prefers-reduced-motion: reduce) {
+        #zentro-splash-root { animation: zs-fadeout 0ms step-end ${REDUCED_TOTAL}ms forwards; }
+        .zentro-splash-mark { animation: none; }
+        #zentro-splash-root .zentro-stroke {
+          animation: none;
+          fill-opacity: 1;
+          stroke: none;
+          stroke-dashoffset: 0;
+        }
+      }
     `;
-  }, [reducedMotion, inkColor, backgroundColor]);
+  }, [inkColor, backgroundColor]);
 
   if (!visible) return null;
 
@@ -224,26 +212,22 @@ export function ZentroSplashScreen({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: backgroundColor,
+
         zIndex: 9999,
         pointerEvents: dismissed ? "none" : "auto",
         cursor: "pointer",
         opacity: dismissed ? 0 : undefined,
         transition: dismissed ? "opacity 250ms ease-out" : undefined,
-        animation: dismissed
-          ? "none"
-          : reducedMotion
-            ? `zs-fadeout 400ms ease 1400ms forwards`
-            : `zs-fadeout 500ms ease ${TRANSITION_START}ms forwards`,
+        animation: dismissed ? "none" : undefined,
       }}
     >
       <style>{css}</style>
       <div
+        className="zentro-splash-mark"
         style={{
           width: "min(62vw, 620px)",
           maxWidth: 680,
           minWidth: 220,
-          animation: reducedMotion ? "none" : `zs-glow 900ms ease-in-out ${HOLD_END}ms 1`,
         }}
       >
         <svg

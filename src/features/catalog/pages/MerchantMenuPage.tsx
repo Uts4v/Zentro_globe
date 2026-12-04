@@ -4,18 +4,16 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Eye,
-  EyeOff,
-  Star,
   X,
   Check,
   Loader2,
   ImageIcon,
-  Upload,
+  ChevronDown,
+  SlidersHorizontal,
   FileType,
-  ArrowRight,
   Layers,
   ScanLine,
+  Search,
 } from "lucide-react";
 import {
   menuApi,
@@ -27,11 +25,16 @@ import {
 import { optimizeImage } from "@/lib/image-optimize";
 import { uploadImage } from "@/lib/image-upload";
 import { usePreparationAreas, usePreparationSettings } from "@/features/preparation/hooks";
-import { OptionGroupsEditor } from "@/features/catalog/components/OptionGroupsEditor";
 import { MenuScannerDialog } from "@/features/catalog/components/MenuScannerDialog";
+import { MenuCatalogList } from "@/features/catalog/components/MenuCatalogList";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
-import { formatCurrency } from "@/lib/currency";
+import { menuItemStatus } from "@/lib/menu-utils";
+
+const PAGE_SIZE = 20;
 
 const EMPTY_FORM = {
   name: "",
@@ -67,25 +70,11 @@ type ImgStatus =
   | { status: "done"; previewUrl: string }
   | { status: "error"; error: string };
 
-const CAT_COLOURS: Record<string, string> = {
-  Coffee: "bg-amber-100 text-amber-800",
-  Tea: "bg-emerald-100 text-emerald-800",
-  Food: "bg-rose-100 text-rose-800",
-  Snacks: "bg-orange-100 text-orange-800",
-  Drinks: "bg-sky-100 text-sky-800",
-};
-
-function catClass(cat: string) {
-  return CAT_COLOURS[cat] ?? "bg-mist text-foreground";
-}
-
 function errMessage(e: unknown): string {
   return (e as { message?: string }).message || "Something went wrong.";
 }
 
 export function MerchantMenuPage() {
-  const isClient = typeof window !== "undefined";
-
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,15 +86,21 @@ export function MerchantMenuPage() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
-  const [filterCat, setFilterCat] = useState("All");
+  const [filterCat, setFilterCat] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [categories, setCategories] = useState<MenuCategory[]>([]);
 
-  const [optionItem, setOptionItem] = useState<MenuItem | null>(null);
+  const [createdItem, setCreatedItem] = useState<MenuItem | null>(null);
+  const [customSection, setCustomSection] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const savingRef = useRef(false);
   const [showScanner, setShowScanner] = useState(false);
 
   const [imgState, setImgState] = useState<ImgStatus>({ status: "idle" });
   const imgInputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const itemTrigger = useRef<HTMLElement | null>(null);
 
   const { data: prepSettings } = usePreparationSettings();
   const { data: prepAreas = [] } = usePreparationAreas();
@@ -137,6 +132,10 @@ export function MerchantMenuPage() {
   }
 
   function openCreate() {
+    itemTrigger.current = document.activeElement as HTMLElement | null;
+    setSaveError("");
+    setCreatedItem(null);
+    setCustomSection(false);
     setEditing(null);
     setForm(EMPTY_FORM);
     setImgState({ status: "idle" });
@@ -144,6 +143,10 @@ export function MerchantMenuPage() {
   }
 
   function openEdit(item: MenuItem) {
+    itemTrigger.current = document.activeElement as HTMLElement | null;
+    setSaveError("");
+    setCreatedItem(null);
+    setCustomSection(Boolean(item.category && item.category_ref == null));
     setEditing(item);
     setForm({
       name: item.name,
@@ -177,6 +180,7 @@ export function MerchantMenuPage() {
 
   function closeForm() {
     setShowForm(false);
+    setCreatedItem(null);
     setEditing(null);
     setForm(EMPTY_FORM);
     setImgState({ status: "idle" });
@@ -195,15 +199,6 @@ export function MerchantMenuPage() {
   }
 
   const sortedCats = [...categories].sort((a, b) => a.display_order - b.display_order);
-
-  useEffect(() => {
-    if (!showForm) return;
-    const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeForm();
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [showForm]);
 
   useEffect(() => {
     if (!showLayout) return;
@@ -257,7 +252,7 @@ export function MerchantMenuPage() {
   }
 
   async function handleImageFile(file: File) {
-    if (!merchantId) return;
+    if (!merchantId || imgUploading || savingRef.current) return;
     setImgState({ status: "processing" });
     let optimized;
     try {
@@ -300,11 +295,10 @@ export function MerchantMenuPage() {
   }
 
   async function handleSave() {
-    if (!form.name.trim() || !form.price) return;
-    const imgUploading = imgState.status === "uploading" || imgState.status === "processing";
-    if (imgUploading) return;
+    if (savingRef.current || imgUploading || !form.name.trim() || !form.price) return;
+    savingRef.current = true;
     setSaving(true);
-    setError("");
+    setSaveError("");
     try {
       const payload: Partial<MenuItemInput> = {
         ...form,
@@ -330,15 +324,24 @@ export function MerchantMenuPage() {
           form.discount_type === "none" || !form.discount_value ? null : form.discount_value,
       };
       if (editing) {
-        await menuApi.update(editing.id, payload);
+        const updated = await menuApi.update(editing.id, payload);
+        setItems((list) => list.map((item) => (item.id === editing.id ? updated : item)));
+        closeForm();
       } else {
-        await menuApi.create(payload);
+        const created = await menuApi.create(payload);
+        setItems((list) => [...list, created]);
+        setCreatedItem(created);
       }
-      await loadAll();
-      closeForm();
+      if (customSection) {
+        void menuApi
+          .categories()
+          .then(setCategories)
+          .catch(() => {});
+      }
     } catch (e: unknown) {
-      setError(errMessage(e));
+      setSaveError(errMessage(e));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -368,19 +371,34 @@ export function MerchantMenuPage() {
     }
   }
 
-  const catFilters = ["All", ...Array.from(new Set(items.map((i) => i.category).filter(Boolean)))];
-  const visible = filterCat === "All" ? items : items.filter((i) => i.category === filterCat);
-
-  const grouped = Array.from(
-    visible
-      .reduce((map, item) => {
-        const key = item.category || "Uncategorized";
-        if (!map.has(key)) map.set(key, []);
-        map.get(key)!.push(item);
-        return map;
-      }, new Map<string, MenuItem[]>())
-      .entries(),
+  const sectionNames = [...new Set(items.map((item) => item.category || ""))].sort((a, b) =>
+    a.localeCompare(b),
   );
+  // A section can disappear after moving or deleting its last item.
+  const sections =
+    filterCat != null && !sectionNames.includes(filterCat)
+      ? [...sectionNames, filterCat]
+      : sectionNames;
+  const search = query.trim().toLocaleLowerCase();
+  const visible = items.filter(
+    (item) =>
+      (filterCat === null || (item.category || "") === filterCat) &&
+      (!filterStatus || menuItemStatus(item) === filterStatus) &&
+      (!search ||
+        [item.name, item.category].some((value) => value?.toLocaleLowerCase().includes(search))),
+  );
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const firstIndex = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = visible.slice(firstIndex, firstIndex + PAGE_SIZE);
+  const hasFilters = Boolean(search || filterCat !== null || filterStatus);
+
+  function clearFilters() {
+    setQuery("");
+    setFilterCat(null);
+    setFilterStatus("");
+    setPage(1);
+  }
 
   const imgUploading = imgState.status === "processing" || imgState.status === "uploading";
   const imgPreviewUrl =
@@ -388,14 +406,15 @@ export function MerchantMenuPage() {
       ? imgState.previewUrl
       : form.image_url || null;
 
-  if (!isClient) return null;
-
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Manage</p>
-          <h1 className="font-display mt-1 text-3xl sm:text-4xl text-foreground">Menu</h1>
+    <div className="space-y-5">
+      <div className="workspace-heading">
+        <div className="min-w-0">
+          <p className="workspace-kicker">Catalog</p>
+          <h1 className="workspace-title">Menu</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage items, prices, and availability.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -410,9 +429,9 @@ export function MerchantMenuPage() {
             onClick={() => setShowScanner(true)}
             className="h-11 rounded-2xl"
           >
-            <ScanLine className="h-4 w-4" /> AI Menu Scanner
+            <ScanLine className="h-4 w-4" /> Scan menu
           </Button>
-          <Button onClick={openCreate} className="h-11 rounded-2xl px-5">
+          <Button onClick={openCreate}>
             <Plus className="h-4 w-4" /> Add item
           </Button>
         </div>
@@ -427,665 +446,652 @@ export function MerchantMenuPage() {
         </div>
       )}
 
-      <Link
-        to="/merchant/pdf-menu"
-        className="group flex items-center gap-3 rounded-2xl border border-border bg-gradient-to-r from-ember/10 via-ember/5 to-transparent px-4 py-3 transition-colors hover:border-ember/30"
+      <section
+        aria-label="Menu filters"
+        className="space-y-2 rounded-xl border border-border bg-card p-3 sm:p-4"
       >
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ember/15 text-ember">
-          <FileType className="h-4.5 w-4.5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">Give customers your menu as a PDF</p>
-          <p className="text-xs text-muted-foreground">
-            Upload a PDF and get a QR code your customers can scan — no app needed.
-          </p>
-        </div>
-        <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-      </Link>
-
-      {catFilters.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist">
-          {catFilters.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setFilterCat(cat)}
-              role="tab"
-              aria-selected={filterCat === cat}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                filterCat === cat
-                  ? "bg-ink text-primary-foreground"
-                  : "bg-mist text-foreground hover:bg-ink/10"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: "Total items", value: items.length },
-          { label: "Available", value: items.filter((i) => i.is_available).length },
-          { label: "Featured", value: items.filter((i) => i.is_featured).length },
-        ].map(({ label, value }) => (
-          <div key={label} className="glass rounded-2xl p-4 text-center">
-            <p className="font-display text-3xl text-foreground">{value}</p>
-            <p className="mt-1 text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="relative col-span-2 min-w-0 sm:col-span-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+              aria-label="Search menu items"
+              placeholder="Search items or sections"
+              className="pl-9"
+            />
           </div>
-        ))}
-      </div>
+          <select
+            aria-label="Menu section filter"
+            value={filterCat === null ? "" : `section:${filterCat}`}
+            onChange={(event) => {
+              setFilterCat(event.target.value ? event.target.value.slice("section:".length) : null);
+              setPage(1);
+            }}
+            className="h-[44px] min-w-0 w-full rounded-lg border border-input bg-card px-2 text-sm"
+          >
+            <option value="">All sections</option>
+            {sections.map((section) => (
+              <option key={section} value={`section:${section}`}>
+                {section || "No section"}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Item status filter"
+            value={filterStatus}
+            onChange={(event) => {
+              setFilterStatus(event.target.value);
+              setPage(1);
+            }}
+            className="h-[44px] min-w-0 w-full rounded-lg border border-input bg-card px-2 text-sm"
+          >
+            <option value="">All statuses</option>
+            <option>Available</option>
+            <option>Unavailable</option>
+            <option>Draft</option>
+            <option>Archived</option>
+          </select>
+        </div>
+        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+          <div className="flex flex-wrap items-center gap-x-2">
+            {!loading && (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {pageItems.length
+                  ? `Showing ${firstIndex + 1}–${firstIndex + pageItems.length} of ${visible.length} ${hasFilters ? "matching items" : "items"}`
+                  : "0 items"}
+              </p>
+            )}
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={clearFilters}
+                className="px-2 text-xs text-primary"
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+          <Button asChild variant="ghost" className="px-2 text-xs text-primary">
+            <Link to="/merchant/pdf-menu">
+              <FileType aria-hidden="true" /> PDF menu
+            </Link>
+          </Button>
+        </div>
+      </section>
 
       {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <div role="status" aria-label="Loading menu items" className="flex justify-center py-16">
+          <Loader2 className="size-8 animate-spin text-muted-foreground" />
         </div>
       ) : visible.length === 0 ? (
-        <div className="glass rounded-3xl py-16 text-center">
-          <p className="text-4xl">🍵</p>
-          <p className="mt-3 text-sm text-muted-foreground">
-            {filterCat === "All"
-              ? "No items yet — add your first one."
-              : `No items in "${filterCat}".`}
+        <div className="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center">
+          <h2 className="text-lg font-bold text-foreground">
+            {items.length === 0 ? "Your menu is empty" : "No matching items"}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {items.length === 0
+              ? "Add your first item to start building the menu."
+              : "Try a different search, section, or status."}
           </p>
         </div>
       ) : (
-        <div className="space-y-10">
-          {filterCat === "All" ? (
-            grouped.map(([cat, catItems]) => (
-              <section key={cat}>
-                <div className="mb-4 flex items-center gap-2">
-                  <h2 className="font-display text-2xl text-foreground">{cat}</h2>
-                  <span className="rounded-full bg-mist px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                    {catItems.length}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase tracking-wider ${catClass(cat)}`}
-                  >
-                    {cat}
-                  </span>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {catItems.map((item) => (
-                    <ItemCard
-                      key={item.id}
-                      item={item}
-                      onEdit={() => openEdit(item)}
-                      onDelete={() => handleDelete(item.id)}
-                      onToggle={() => handleToggle(item.id)}
-                      onOptions={() => setOptionItem(item)}
-                      deleting={deleting === item.id}
-                      toggling={toggling === item.id}
-                      catClass={catClass(item.category)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visible.map((item) => (
-                <ItemCard
-                  key={item.id}
-                  item={item}
-                  onEdit={() => openEdit(item)}
-                  onDelete={() => handleDelete(item.id)}
-                  onToggle={() => handleToggle(item.id)}
-                  onOptions={() => setOptionItem(item)}
-                  deleting={deleting === item.id}
-                  toggling={toggling === item.id}
-                  catClass={catClass(item.category)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        <MenuCatalogList
+          items={pageItems}
+          currencySymbol={currencySymbol}
+          page={currentPage}
+          pageCount={pageCount}
+          onPageChange={setPage}
+          onEdit={openEdit}
+          onDelete={handleDelete}
+          onToggle={handleToggle}
+          deleting={deleting}
+          toggling={toggling}
+        />
       )}
 
-      {/* Form modal */}
-      {showForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
-          onClick={(e) => e.target === e.currentTarget && closeForm()}
+      <Dialog
+        open={showForm}
+        onOpenChange={(open) => {
+          if (!open && !saving && !imgUploading) closeForm();
+        }}
+      >
+        <DialogContent
+          className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-[580px] flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0"
+          onCloseAutoFocus={(event) => {
+            if (itemTrigger.current?.isConnected) {
+              event.preventDefault();
+              itemTrigger.current.focus();
+            }
+          }}
         >
-          <div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="menu-item-dialog-title"
-            className="glass-strong w-full max-w-lg rounded-t-3xl p-6 sm:rounded-3xl"
-          >
-            <div className="mb-6 flex items-center justify-between">
-              <h2 id="menu-item-dialog-title" className="font-display text-2xl text-foreground">
-                {editing ? "Edit item" : "New item"}
-              </h2>
-              <button
-                onClick={closeForm}
-                aria-label="Close dialog"
-                className="grid h-10 w-10 place-items-center rounded-full bg-mist text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
+          <div className="shrink-0 border-b border-border bg-accent/55 px-4 py-4 pr-12 sm:px-6 sm:pr-12">
+            <p className="workspace-kicker">Menu / Item details</p>
+            <DialogTitle className="break-words text-2xl font-bold">
+              {createdItem ? "Item added" : editing ? "Edit item" : "New item"}
+            </DialogTitle>
+            <DialogDescription className="mt-1">
+              {createdItem
+                ? `“${createdItem.name}” is saved.`
+                : "Start with the basics. Customize the rest only if you need to."}
+            </DialogDescription>
+          </div>
+          {createdItem ? (
+            <div className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
+              <p className="text-sm text-muted-foreground">
+                Does this item come in different sizes or have extras? Set them up separately, or
+                finish now.
+              </p>
+              <ItemOptionLinks item={createdItem} />
+              <Button type="button" onClick={closeForm} className="mt-4 w-full">
+                Done
+              </Button>
             </div>
-
-            <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
-              {/* Product image upload */}
-              <div>
-                <p className="mb-1.5 text-xs uppercase tracking-widest text-muted-foreground">
-                  Product image
-                </p>
-                <input
-                  ref={imgInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  onChange={handleImgInputChange}
-                  disabled={imgUploading}
-                />
-                {/* Drop zone — square */}
+          ) : (
+            <form
+              className="flex min-h-0 flex-col"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSave();
+              }}
+            >
+              <div className="min-h-0 space-y-3.5 overflow-y-auto px-4 py-4 sm:px-6">
+                <label className="block space-y-1.5 text-sm font-semibold">
+                  <span>Item name</span>
+                  <Input
+                    required
+                    maxLength={255}
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="e.g. Flat white"
+                  />
+                </label>
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-3">
+                  <label className="min-w-0 space-y-1.5 text-sm font-semibold">
+                    <span>Base price ({currencySymbol})</span>
+                    <Input
+                      required
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={form.price}
+                      onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </label>
+                  <div className="min-w-0 space-y-1.5 text-sm font-semibold">
+                    <label htmlFor="menu-item-section" className="block">
+                      Menu section
+                    </label>
+                    <select
+                      id="menu-item-section"
+                      value={customSection ? "__new" : form.category_ref}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const category = categories.find((c) => String(c.id) === value);
+                        setCustomSection(value === "__new");
+                        setForm((f) => ({
+                          ...f,
+                          category_ref: category ? String(category.id) : "",
+                          category: category?.name ?? "",
+                        }));
+                      }}
+                      className="h-[44px] w-full rounded-lg border border-input bg-card px-2 text-sm font-normal"
+                    >
+                      <option value="">No section</option>
+                      {form.category_ref &&
+                        !categories.some((c) => String(c.id) === form.category_ref) && (
+                          <option value={form.category_ref}>{form.category}</option>
+                        )}
+                      {sortedCats.map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </option>
+                      ))}
+                      <option value="__new">Type a new section…</option>
+                    </select>
+                  </div>
+                </div>
+                {customSection && (
+                  <label className="block space-y-1.5 text-sm font-semibold">
+                    <span>New section name</span>
+                    <Input
+                      maxLength={100}
+                      value={form.category}
+                      onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                      placeholder="e.g. Pastries"
+                    />
+                  </label>
+                )}
+                <label className="block space-y-1.5 text-sm font-semibold">
+                  <span>
+                    Description{" "}
+                    <span className="font-normal text-muted-foreground">· Optional</span>
+                  </span>
+                  <Textarea
+                    rows={2}
+                    value={form.description}
+                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                    placeholder="What makes it special?"
+                    className="min-h-16 resize-y font-normal"
+                  />
+                </label>
                 <div
-                  className={`relative aspect-square w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition-colors
-                    ${imgUploading ? "cursor-wait" : "hover:border-ink/40"}
-                    ${imgState.status === "error" ? "border-rose-400" : ""}
-                    ${imgState.status === "done" ? "border-emerald-400" : "border-border"}
-                  `}
-                  onClick={() => !imgUploading && imgInputRef.current?.click()}
+                  className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-2.5"
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={handleImgDrop}
                 >
-                  {imgPreviewUrl ? (
-                    <img src={imgPreviewUrl} alt="Preview" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 bg-mist">
-                      <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
-                      <p className="text-xs text-muted-foreground">Click or drag image here</p>
-                      <p className="text-xs text-muted-foreground/60">
-                        JPG · PNG · WebP · max 5 MB
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Processing / uploading overlay */}
-                  {imgUploading && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50">
-                      <Loader2 className="h-8 w-8 animate-spin text-white" />
-                      <p className="text-xs font-medium text-white">
-                        {imgState.status === "processing" ? "Optimising…" : "Uploading…"}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Done badge */}
-                  {imgState.status === "done" && (
-                    <div className="absolute bottom-2 right-2">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 shadow">
-                        <Check className="h-4 w-4 text-white" />
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Clear ✕ */}
-                  {imgPreviewUrl && !imgUploading && (
-                    <button
-                      type="button"
-                      aria-label="Remove image"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        clearImage();
-                      }}
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Status + change button */}
-                <div className="mt-1.5 flex min-h-[18px] items-center justify-between">
-                  {imgState.status === "error" && (
-                    <p className="text-xs text-rose-500">{imgState.error}</p>
-                  )}
-                  {imgState.status === "done" && (
-                    <p className="text-xs text-emerald-600">Image saved ✓</p>
-                  )}
-                  {imgPreviewUrl && !imgUploading && (
-                    <button
-                      type="button"
-                      onClick={() => imgInputRef.current?.click()}
-                      className="ml-auto inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:border-ink hover:text-foreground"
-                    >
-                      <Upload className="h-3 w-3" /> Change
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Emoji + Name */}
-              <div className="flex gap-3">
-                <div className="shrink-0">
-                  <label
-                    htmlFor="menu-item-emoji"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Emoji
-                  </label>
-                  <input
-                    id="menu-item-emoji"
-                    value={form.emoji}
-                    onChange={(e) => setForm((f) => ({ ...f, emoji: e.target.value }))}
-                    className="h-11 w-16 rounded-xl border border-border bg-muted text-center text-xl focus:outline-none focus:ring-2 focus:ring-ink/20"
-                    maxLength={2}
-                  />
-                </div>
-                <div className="flex-1">
-                  <label
-                    htmlFor="menu-item-name"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Name *
-                  </label>
-                  <input
-                    id="menu-item-name"
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Flat white"
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  />
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label
-                  htmlFor="menu-item-description"
-                  className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                >
-                  Description
-                </label>
-                <textarea
-                  id="menu-item-description"
-                  value={form.description}
-                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                  placeholder="A short description…"
-                  rows={2}
-                  className="w-full resize-none rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                />
-              </div>
-
-              {/* Short description (menu cards) */}
-              <div>
-                <label
-                  htmlFor="menu-item-short-description"
-                  className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                >
-                  Menu card blurb (optional)
-                </label>
-                <textarea
-                  id="menu-item-short-description"
-                  value={form.short_description}
-                  onChange={(e) => setForm((f) => ({ ...f, short_description: e.target.value }))}
-                  placeholder="One line for the menu grid, e.g. “Double ristretto over silky milk.”"
-                  rows={1}
-                  maxLength={200}
-                  className="w-full resize-none rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                />
-              </div>
-
-              {/* Price + Category */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="menu-item-price"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Price ({currencySymbol}) *
-                  </label>
-                  <input
-                    id="menu-item-price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.price}
-                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                    placeholder="350.00"
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Set to 0 for free / comp items (e.g. staff food)
-                  </p>
-                </div>
-                <div>
-                  <label
-                    htmlFor="menu-item-section"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Section
-                  </label>
-                  <select
-                    id="menu-item-section"
-                    value={form.category_ref || "__new"}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v === "__new") return;
-                      const cat = categories.find((c) => String(c.id) === v);
-                      setForm((f) => ({
-                        ...f,
-                        category_ref: v,
-                        category: cat ? cat.name : f.category,
-                      }));
-                    }}
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={String(c.id)}>
-                        {c.emoji} {c.name}
-                      </option>
-                    ))}
-                    <option value="__new">New section…</option>
-                  </select>
-                  {!form.category_ref && (
-                    <input
-                      value={form.category}
-                      onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                      placeholder="New section name (Coffee, Tea…)"
-                      aria-label="New section name"
-                      className="mt-1.5 h-9 w-full rounded-xl border border-border bg-muted px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                    />
-                  )}
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Pick a section or type a new one.
-                  </p>
-                </div>
-              </div>
-
-              {/* Discount */}
-              <div>
-                <label
-                  htmlFor="menu-item-discount-type"
-                  className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                >
-                  Discount
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <select
-                    id="menu-item-discount-type"
-                    value={form.discount_type}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        discount_type: e.target.value as FormState["discount_type"],
-                        discount_value: e.target.value === "none" ? "" : f.discount_value,
-                      }))
-                    }
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  >
-                    <option value="none">No discount</option>
-                    <option value="percentage">Percentage (%)</option>
-                    <option value="fixed">Fixed amount ({currencySymbol})</option>
-                  </select>
-                  <input
-                    id="menu-item-discount-value"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    disabled={form.discount_type === "none"}
-                    value={form.discount_value}
-                    onChange={(e) => setForm((f) => ({ ...f, discount_value: e.target.value }))}
-                    placeholder={form.discount_type === "percentage" ? "10" : "50.00"}
-                    aria-label="Discount value"
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20 disabled:opacity-40"
-                  />
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {form.discount_source === "special"
-                    ? "Managed by an active Today's Special — editing it will switch to a manual discount."
-                    : "Applies to the base price; variants keep their own price."}
-                </p>
-              </div>
-
-              {/* Dietary + allergens */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="menu-item-dietary"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Dietary tags
-                  </label>
-                  <input
-                    id="menu-item-dietary"
-                    value={form.dietary_tags}
-                    onChange={(e) => setForm((f) => ({ ...f, dietary_tags: e.target.value }))}
-                    placeholder="Vegan, Gluten-free…"
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">Comma separated</p>
-                </div>
-                <div>
-                  <label
-                    htmlFor="menu-item-allergens"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Allergens
-                  </label>
-                  <input
-                    id="menu-item-allergens"
-                    value={form.allergens}
-                    onChange={(e) => setForm((f) => ({ ...f, allergens: e.target.value }))}
-                    placeholder="Milk, Nuts…"
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">Comma separated</p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <div className="w-40">
-                  <label
-                    htmlFor="menu-item-calories"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Calories (kCal)
-                  </label>
-                  <input
-                    id="menu-item-calories"
-                    type="number"
-                    min={0}
-                    step={1}
-                    inputMode="numeric"
-                    value={form.calories}
-                    onChange={(e) => setForm((f) => ({ ...f, calories: e.target.value }))}
-                    placeholder="Optional"
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  />
-                </div>
-                <div className="w-48">
-                  <label
-                    htmlFor="menu-item-tax-class"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Tax
-                  </label>
-                  <select
-                    id="menu-item-tax-class"
-                    value={form.tax_class}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        tax_class: e.target.value as FormState["tax_class"],
-                      }))
-                    }
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  >
-                    <option value="standard">Taxed (standard)</option>
-                    <option value="exempt">Tax exempt</option>
-                    <option value="zero_rated">Zero-rated</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Points */}
-              <div className="flex flex-wrap gap-3">
-                <div className="min-w-[10rem] flex-1">
-                  <label
-                    htmlFor="menu-item-points"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Points per item
-                  </label>
-                  <input
-                    id="menu-item-points"
-                    type="number"
-                    min="0"
-                    value={form.points_per_item}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, points_per_item: Number(e.target.value) }))
-                    }
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  />
-                </div>
-                <div className="min-w-[10rem] flex-1">
-                  <label
-                    htmlFor="menu-item-status"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Status
-                  </label>
-                  <select
-                    id="menu-item-status"
-                    value={form.status}
-                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  >
-                    <option value="active">Active</option>
-                    <option value="draft">Draft</option>
-                    <option value="archived">Archived</option>
-                  </select>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Draft hides from customers; archived hides everywhere.
-                  </p>
-                </div>
-              </div>
-
-              {/* Preparation Area (only shown when routing is enabled) */}
-              {showPrepFields && (
-                <div className="space-y-2">
-                  <label
-                    htmlFor="menu-item-prep-area"
-                    className="mb-1.5 block text-xs uppercase tracking-widest text-muted-foreground"
-                  >
-                    Preparation Area
-                  </label>
-                  <select
-                    id="menu-item-prep-area"
-                    value={form.preparation_area}
-                    onChange={(e) => setForm((f) => ({ ...f, preparation_area: e.target.value }))}
-                    className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
-                  >
-                    <option value="">No specific area</option>
-                    {prepAreas
-                      .filter((a) => a.is_active)
-                      .map((area) => (
-                        <option key={area.id} value={String(area.id)}>
-                          {area.name}
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={form.requires_preparation}
-                    onClick={() =>
-                      setForm((f) => ({ ...f, requires_preparation: !f.requires_preparation }))
-                    }
-                    className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
-                      form.requires_preparation
-                        ? "border-ink bg-ink text-primary-foreground"
-                        : "border-border bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {form.requires_preparation ? (
-                      <Check className="h-3.5 w-3.5" />
+                  <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-primary">
+                    {imgPreviewUrl ? (
+                      <img
+                        src={imgPreviewUrl}
+                        alt="Item preview"
+                        className="size-full object-cover"
+                      />
                     ) : (
-                      <X className="h-3.5 w-3.5" />
+                      <ImageIcon className="size-5" aria-hidden="true" />
                     )}
-                    Requires preparation
-                  </button>
-                </div>
-              )}
-
-              {/* Toggles */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {(
-                  [
-                    ["loyalty_reward", "Earns points"],
-                    ["is_available", "Available"],
-                    ["is_featured", "Featured"],
-                  ] as [
-                    keyof FormState & ("loyalty_reward" | "is_available" | "is_featured"),
-                    string,
-                  ][]
-                ).map(([key, label]) => {
-                  const on = Boolean(form[key]);
-                  return (
-                    <button
-                      key={key}
+                  </div>
+                  <div className="min-w-0 grow basis-28">
+                    <p className="text-sm font-semibold">Item photo</p>
+                    <p role="status" className="text-xs text-muted-foreground">
+                      {imgUploading ? "Preparing photo…" : "Optional · JPG, PNG or WebP"}
+                    </p>
+                    {imgState.status === "error" && (
+                      <p role="alert" className="break-words text-xs text-destructive">
+                        {imgState.error}
+                      </p>
+                    )}
+                  </div>
+                  <input
+                    ref={imgInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                    onChange={handleImgInputChange}
+                    disabled={imgUploading || saving}
+                  />
+                  <div className="flex gap-1">
+                    <Button
                       type="button"
-                      role="switch"
-                      aria-checked={on}
-                      aria-label={label}
-                      onClick={() => setForm((f) => ({ ...f, [key]: !f[key] }))}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-medium transition-colors ${
-                        on
-                          ? "border-ink bg-ink text-primary-foreground"
-                          : "border-border bg-muted text-muted-foreground"
-                      }`}
+                      variant="outline"
+                      className="px-2 text-xs"
+                      disabled={!merchantId || imgUploading || saving}
+                      onClick={() => imgInputRef.current?.click()}
                     >
-                      {on ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      {imgPreviewUrl ? "Change photo" : "Add photo"}
+                    </Button>
+                    {imgPreviewUrl && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Remove photo"
+                        disabled={imgUploading || saving}
+                        onClick={clearImage}
+                      >
+                        <X />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <details
+                  className="group rounded-xl border border-border"
+                  onInvalidCapture={(event) => {
+                    event.currentTarget.open = true;
+                  }}
+                >
+                  <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 rounded-xl px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                    <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" /> More
+                    settings
+                    <ChevronDown
+                      className="ml-auto size-4 text-muted-foreground group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="space-y-4 border-t border-border px-3 py-4">
+                    <p className="text-xs text-muted-foreground">
+                      Appearance, discounts, dietary information, tax and availability.
+                    </p>
+                    <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                      Emoji fallback
+                      <Input
+                        value={form.emoji}
+                        maxLength={2}
+                        onChange={(e) => setForm((f) => ({ ...f, emoji: e.target.value }))}
+                        className="w-16 text-center"
+                      />
+                    </label>
+                    {/* Short description (menu cards) */}
+                    <div>
+                      <label
+                        htmlFor="menu-item-short-description"
+                        className="mb-1.5 block text-sm font-medium text-foreground"
+                      >
+                        Menu card blurb (optional)
+                      </label>
+                      <textarea
+                        id="menu-item-short-description"
+                        value={form.short_description}
+                        onChange={(e) =>
+                          setForm((f) => ({ ...f, short_description: e.target.value }))
+                        }
+                        placeholder="One line for the menu grid, e.g. “Double ristretto over silky milk.”"
+                        rows={1}
+                        maxLength={200}
+                        className="w-full resize-none rounded-xl border border-border bg-muted px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                      />
+                    </div>
 
-            {/* Actions */}
-            <div className="mt-6 flex gap-3">
-              <Button
-                variant="outline"
-                onClick={closeForm}
-                className="h-11 flex-1 rounded-2xl text-muted-foreground"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleSave}
-                disabled={saving || imgUploading || !form.name.trim() || !form.price}
-                className="h-11 flex-1 rounded-2xl"
-              >
-                {(saving || imgUploading) && <Loader2 className="h-4 w-4 animate-spin" />}
-                {imgUploading
-                  ? "Uploading image…"
-                  : saving
-                    ? "Saving…"
-                    : editing
-                      ? "Save changes"
-                      : "Add item"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Option groups editor */}
-      {optionItem && (
-        <OptionGroupsEditor
-          itemId={optionItem.id}
-          itemName={optionItem.name}
-          currencySymbol={currencySymbol}
-          onClose={() => setOptionItem(null)}
-          onChanged={() => loadAll()}
-        />
-      )}
+                    {/* Discount */}
+                    <div>
+                      <label
+                        htmlFor="menu-item-discount-type"
+                        className="mb-1.5 block text-sm font-medium text-foreground"
+                      >
+                        Discount
+                      </label>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <select
+                          id="menu-item-discount-type"
+                          value={form.discount_type}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              discount_type: e.target.value as FormState["discount_type"],
+                              discount_value: e.target.value === "none" ? "" : f.discount_value,
+                            }))
+                          }
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        >
+                          <option value="none">No discount</option>
+                          <option value="percentage">Percentage (%)</option>
+                          <option value="fixed">Fixed amount ({currencySymbol})</option>
+                        </select>
+                        <input
+                          id="menu-item-discount-value"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          disabled={form.discount_type === "none"}
+                          value={form.discount_value}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, discount_value: e.target.value }))
+                          }
+                          placeholder={form.discount_type === "percentage" ? "10" : "50.00"}
+                          aria-label="Discount value"
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20 disabled:opacity-40"
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {form.discount_source === "special"
+                          ? "Managed by an active Today's Special — editing it will switch to a manual discount."
+                          : "Applies to the base price; variants keep their own price."}
+                      </p>
+                    </div>
+
+                    {/* Dietary + allergens */}
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="menu-item-dietary"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Dietary tags
+                        </label>
+                        <input
+                          id="menu-item-dietary"
+                          value={form.dietary_tags}
+                          onChange={(e) => setForm((f) => ({ ...f, dietary_tags: e.target.value }))}
+                          placeholder="Vegan, Gluten-free…"
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">Comma separated</p>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="menu-item-allergens"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Allergens
+                        </label>
+                        <input
+                          id="menu-item-allergens"
+                          value={form.allergens}
+                          onChange={(e) => setForm((f) => ({ ...f, allergens: e.target.value }))}
+                          placeholder="Milk, Nuts…"
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">Comma separated</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                      <div className="w-40">
+                        <label
+                          htmlFor="menu-item-calories"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Calories (kCal)
+                        </label>
+                        <input
+                          id="menu-item-calories"
+                          type="number"
+                          min={0}
+                          step={1}
+                          inputMode="numeric"
+                          value={form.calories}
+                          onChange={(e) => setForm((f) => ({ ...f, calories: e.target.value }))}
+                          placeholder="Optional"
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        />
+                      </div>
+                      <div className="w-48">
+                        <label
+                          htmlFor="menu-item-tax-class"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Tax
+                        </label>
+                        <select
+                          id="menu-item-tax-class"
+                          value={form.tax_class}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              tax_class: e.target.value as FormState["tax_class"],
+                            }))
+                          }
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        >
+                          <option value="standard">Taxed (standard)</option>
+                          <option value="exempt">Tax exempt</option>
+                          <option value="zero_rated">Zero-rated</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Points */}
+                    <div className="flex flex-wrap gap-3">
+                      <div className="min-w-0 basis-40 flex-1">
+                        <label
+                          htmlFor="menu-item-points"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Points per item
+                        </label>
+                        <input
+                          id="menu-item-points"
+                          type="number"
+                          min="0"
+                          value={form.points_per_item}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, points_per_item: Number(e.target.value) }))
+                          }
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        />
+                      </div>
+                      <div className="min-w-0 basis-40 flex-1">
+                        <label
+                          htmlFor="menu-item-status"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Status
+                        </label>
+                        <select
+                          id="menu-item-status"
+                          value={form.status}
+                          onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        >
+                          <option value="active">Active</option>
+                          <option value="draft">Draft</option>
+                          <option value="archived">Archived</option>
+                        </select>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Draft hides from customers; archived hides everywhere.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Preparation Area (only shown when routing is enabled) */}
+                    {showPrepFields && (
+                      <div className="space-y-2">
+                        <label
+                          htmlFor="menu-item-prep-area"
+                          className="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                          Preparation Area
+                        </label>
+                        <select
+                          id="menu-item-prep-area"
+                          value={form.preparation_area}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, preparation_area: e.target.value }))
+                          }
+                          className="h-11 w-full rounded-xl border border-border bg-muted px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ink/20"
+                        >
+                          <option value="">No specific area</option>
+                          {prepAreas
+                            .filter((a) => a.is_active)
+                            .map((area) => (
+                              <option key={area.id} value={String(area.id)}>
+                                {area.name}
+                              </option>
+                            ))}
+                        </select>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={form.requires_preparation}
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              requires_preparation: !f.requires_preparation,
+                            }))
+                          }
+                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                            form.requires_preparation
+                              ? "border-ink bg-ink text-primary-foreground"
+                              : "border-border bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {form.requires_preparation ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <X className="h-3.5 w-3.5" />
+                          )}
+                          Requires preparation
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Toggles */}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {(
+                        [
+                          ["loyalty_reward", "Earns points"],
+                          ["is_available", "Available"],
+                          ["is_featured", "Featured"],
+                        ] as [
+                          keyof FormState & ("loyalty_reward" | "is_available" | "is_featured"),
+                          string,
+                        ][]
+                      ).map(([key, label]) => {
+                        const on = Boolean(form[key]);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            role="switch"
+                            aria-checked={on}
+                            aria-label={label}
+                            onClick={() => setForm((f) => ({ ...f, [key]: !f[key] }))}
+                            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-medium transition-colors ${
+                              on
+                                ? "border-ink bg-ink text-primary-foreground"
+                                : "border-border bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {on ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </details>
+              </div>
+              <div className="shrink-0 space-y-2 border-t border-border bg-card px-4 py-3 sm:px-6">
+                {saveError && (
+                  <p role="alert" className="break-words text-sm text-destructive">
+                    {saveError}
+                  </p>
+                )}
+                {!editing && (
+                  <p className="text-xs text-muted-foreground">
+                    Variants and add-ons can be set up after saving.
+                  </p>
+                )}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={closeForm}
+                    disabled={saving || imgUploading}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={saving || imgUploading || !form.name.trim() || !form.price}
+                  >
+                    {(saving || imgUploading) && (
+                      <Loader2 className="animate-spin" aria-hidden="true" />
+                    )}
+                    {imgUploading
+                      ? "Uploading photo…"
+                      : saving
+                        ? "Saving…"
+                        : editing
+                          ? "Save changes"
+                          : "Save item"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <MenuScannerDialog
         open={showScanner}
@@ -1209,142 +1215,25 @@ export function MerchantMenuPage() {
   );
 }
 
-function ItemCard({
-  item,
-  onEdit,
-  onDelete,
-  onToggle,
-  onOptions,
-  deleting,
-  toggling,
-  catClass,
-}: {
-  item: MenuItem;
-  onEdit: () => void;
-  onDelete: () => void;
-  onToggle: () => void;
-  onOptions: () => void;
-  deleting: boolean;
-  toggling: boolean;
-  catClass: string;
-}) {
-  const { merchantProfile } = useAuth();
-  const currencySymbol = merchantProfile?.currency_symbol || "Rs";
+function ItemOptionLinks({ item }: { item: MenuItem }) {
+  const variants = item.groups?.filter((group) => group.kind === "variant").length ?? 0;
+  const addOns = item.groups?.filter((group) => group.kind === "modifier").length ?? 0;
   return (
-    <article
-      className={`glass-strong cv-auto overflow-hidden rounded-3xl transition-opacity ${!item.is_available ? "opacity-60" : ""}`}
+    <div
+      role="group"
+      aria-label={`Customize ${item.name}`}
+      className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3"
     >
-      {item.image_url ? (
-        <div className="h-40 w-full overflow-hidden">
-          <img
-            src={item.image_url}
-            alt={item.name}
-            className="h-full w-full object-cover"
-            loading="lazy"
-          />
-        </div>
-      ) : (
-        <div className="flex h-40 w-full items-center justify-center bg-mist text-5xl">
-          {item.emoji}
-        </div>
-      )}
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            {item.image_url && <span className="text-xl">{item.emoji}</span>}
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="font-display text-lg leading-tight text-foreground">{item.name}</h3>
-                {item.is_featured && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />}
-              </div>
-              {item.category && (
-                <span
-                  className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium uppercase tracking-wider ${catClass}`}
-                >
-                  {item.category}
-                </span>
-              )}
-            </div>
-          </div>
-          <p className="font-display shrink-0 text-xl text-foreground">
-            {Number(item.price) === 0 ? (
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-700">
-                FREE
-              </span>
-            ) : (
-              formatCurrency(item.price, currencySymbol)
-            )}
-          </p>
-        </div>
-        {item.description && (
-          <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {item.description}
-          </p>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          {item.discount_type && item.discount_type !== "none" && (
-            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700">
-              {item.discount_type === "percentage"
-                ? `-${Number(item.discount_value)}%`
-                : `-${formatCurrency(item.discount_value ?? 0, currencySymbol)}`}
-              {item.discount_source === "special" ? " · Special" : ""}
-            </span>
-          )}
-          <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${item.loyalty_reward ? "bg-emerald-100 text-emerald-700" : "bg-mist text-muted-foreground"}`}
-          >
-            {item.loyalty_reward ? `+${item.points_per_item} pts` : "No points"}
-          </span>
-          {(item.groups?.length ?? 0) > 0 && (
-            <span className="rounded-full bg-teal-100 px-2.5 py-1 text-xs font-medium text-teal-700">
-              {(item.groups ?? []).map((g) => g.options.length).reduce((a, b) => a + b, 0)} options
-            </span>
-          )}
-          <span className="ml-auto" />
-          <button
-            onClick={onOptions}
-            title="Variants & modifiers"
-            aria-label="Variants & modifiers"
-            className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-teal-700 transition-colors hover:bg-teal-100"
-          >
-            <Layers className="h-4 w-4" />
-          </button>
-          <button
-            onClick={onToggle}
-            disabled={toggling}
-            title={item.is_available ? "Mark unavailable" : "Mark available"}
-            aria-label={item.is_available ? "Mark unavailable" : "Mark available"}
-            className="grid h-10 w-10 place-items-center rounded-xl bg-mist text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-          >
-            {toggling ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : item.is_available ? (
-              <Eye className="h-4 w-4" />
-            ) : (
-              <EyeOff className="h-4 w-4" />
-            )}
-          </button>
-          <button
-            onClick={onEdit}
-            aria-label="Edit item"
-            className="grid h-10 w-10 place-items-center rounded-xl bg-mist text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            onClick={onDelete}
-            disabled={deleting}
-            aria-label="Delete item"
-            className="grid h-10 w-10 place-items-center rounded-xl bg-destructive/10 text-destructive transition-colors hover:bg-destructive/20 disabled:opacity-50"
-          >
-            {deleting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Trash2 className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-      </div>
-    </article>
+      <Button asChild variant="outline" className="min-w-0 px-2 text-xs">
+        <Link to="/merchant/menu/$itemId/variants" params={{ itemId: String(item.id) }}>
+          Variants{variants > 0 && ` (${variants})`}
+        </Link>
+      </Button>
+      <Button asChild variant="outline" className="min-w-0 px-2 text-xs">
+        <Link to="/merchant/menu/$itemId/add-ons" params={{ itemId: String(item.id) }}>
+          Add-ons{addOns > 0 && ` (${addOns})`}
+        </Link>
+      </Button>
+    </div>
   );
 }

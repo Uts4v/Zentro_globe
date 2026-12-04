@@ -1,15 +1,30 @@
-// routes/menu.tsx — Premium menu browsing page (spec 1-21)
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useStore, cartTotals, cartCount, type CartItem } from "@/lib/store";
-import { menuApi, merchantApi, specialApi } from "@/lib/api";
-import type { MenuCatalog, MenuItem, TodaySpecial } from "@/lib/api";
+import { useStore, cartTotals, cartCount } from "@/lib/store";
+import {
+  menuApi,
+  merchantApi,
+  specialApi,
+  type MenuCatalog,
+  type MenuItem,
+  type TodaySpecial,
+} from "@/lib/api";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
 import { MobileShell, TopBar } from "@/components/MobileShell";
-import { Plus, ShoppingBag, ArrowRight, Loader2, Search, X, Store } from "lucide-react";
+import {
+  ArrowRight,
+  Coffee,
+  Loader2,
+  Plus,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  X,
+} from "lucide-react";
 import { requireAuth } from "@/lib/auth-guard";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { formatCurrency } from "@/lib/currency";
 import { fromPrice, baseDiscount } from "@/lib/menu-utils";
 
@@ -24,6 +39,10 @@ export const Route = createFileRoute("/menu")({
   component: MenuPage,
 });
 
+function menuPrice(amount: number, symbol: string) {
+  return formatCurrency(amount, symbol, Number.isInteger(amount) ? 0 : 2);
+}
+
 function MenuItemCard({
   item,
   currencySymbol,
@@ -33,68 +52,97 @@ function MenuItemCard({
   currencySymbol: string;
   onTap: () => void;
 }) {
-  const [imgError, setImgError] = useState(false);
-  const hasImage = !!item.image_url && !imgError;
+  const [failedImage, setFailedImage] = useState<string>();
+  const hasImage = item.image_url && failedImage !== item.image_url;
   const soldOut = !item.is_available;
   const price = fromPrice(item);
   const discount = baseDiscount(item);
+  const hasPricedVariant = item.groups
+    ?.find((g) => g.kind === "variant")
+    ?.options.some((o) => Number.isFinite(parseFloat(o.price ?? "")));
+  const description = item.short_description || item.description;
 
   return (
-    <article
+    <button
+      type="button"
       onClick={onTap}
-      className="group relative cursor-pointer overflow-hidden rounded-[20px] bg-mist transition-transform active:scale-[0.97]"
+      aria-label={`View ${item.name}${soldOut ? " (sold out)" : ""}`}
+      className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      {hasImage ? (
-        <div className="relative aspect-[4/3] overflow-hidden">
+      <span className="relative block aspect-[16/10] w-full overflow-hidden bg-muted">
+        {hasImage ? (
           <img
-            src={item.image_url ?? undefined}
-            alt={item.name}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            onError={() => setImgError(true)}
+            src={item.image_url}
+            alt=""
+            className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+            onError={() => setFailedImage(item.image_url)}
             loading="lazy"
           />
-        </div>
-      ) : (
-        <div className="relative grid aspect-[4/3] place-items-center text-6xl">
-          {item.emoji || "☕"}
-        </div>
-      )}
-      <div className="flex flex-col p-3">
-        <h3 className="line-clamp-1 text-[13px] font-semibold text-foreground">{item.name}</h3>
-        <div className="mt-0.5 flex items-center justify-between">
-          <span className="flex items-baseline gap-1.5">
-            <span className="font-display text-[15px] text-foreground">
-              {formatCurrency(price, currencySymbol, 0)}
+        ) : (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_center,var(--card),transparent_75%)] text-4xl sm:text-5xl"
+          >
+            <span className="absolute size-20 rounded-full border border-primary/10 ring-8 ring-primary/5 sm:size-24" />
+            <span className="relative">
+              {item.emoji || <Coffee className="size-9 text-primary/70" strokeWidth={1.2} />}
+            </span>
+          </span>
+        )}
+        <span className="absolute inset-x-2 top-2 flex flex-wrap gap-1 sm:inset-x-3 sm:top-3">
+          {soldOut || item.status === "archived" ? (
+            <span className="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-foreground">
+              {item.status === "archived" ? "Archived" : "Sold out"}
+            </span>
+          ) : item.is_featured ? (
+            <span className="rounded-full border border-gold/30 bg-card px-2 py-1 text-[11px] font-bold text-foreground">
+              Featured
+            </span>
+          ) : null}
+          {discount?.percentLabel && (
+            <span className="rounded-full bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">
+              {discount.percentLabel}
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="flex w-full flex-1 flex-col px-3 pb-3 pt-2.5 sm:p-4">
+        {item.category && (
+          <span className="mb-1 line-clamp-1 text-[10px] font-bold uppercase tracking-[0.13em] text-muted-foreground">
+            {item.category}
+          </span>
+        )}
+        <span className="break-words font-editorial text-[23px] leading-none text-card-foreground sm:text-[27px]">
+          {item.name}
+        </span>
+        {description && (
+          <span className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+            {description}
+          </span>
+        )}
+        <span className="mt-auto flex flex-wrap items-end justify-between gap-x-1 gap-y-1 pt-3">
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 self-center">
+            {hasPricedVariant && <span className="text-[11px] text-muted-foreground">From</span>}
+            <span className="text-[15px] font-extrabold tabular-nums text-card-foreground">
+              {menuPrice(price, currencySymbol)}
             </span>
             {discount && (
-              <span className="text-[11px] text-muted-foreground line-through">
-                {formatCurrency(discount.original, currencySymbol, 0)}
+              <span className="text-[11px] tabular-nums text-muted-foreground line-through">
+                {menuPrice(discount.original, currencySymbol)}
               </span>
             )}
           </span>
-          {soldOut ? (
-            <span className="rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-bold text-white">
-              Sold out
-            </span>
-          ) : (
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-foreground text-background">
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
+          {!soldOut && (
+            <span
+              aria-hidden="true"
+              className="ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+            >
+              <Plus className="size-4" />
             </span>
           )}
-        </div>
-      </div>
-      {discount?.percentLabel && (
-        <span className="absolute right-2.5 top-2.5 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[9px] font-bold tracking-wide text-white shadow-sm">
-          {discount.percentLabel}
         </span>
-      )}
-      {(item.is_featured ||
-        (item.status && item.status !== "active" && item.status !== "draft")) && (
-        <span className="absolute left-2.5 top-2.5 rounded-full bg-[#E85D3A] px-2.5 py-0.5 text-[9px] font-bold tracking-wide text-white shadow-sm">
-          {item.status === "archived" ? "Archived" : "Featured"}
-        </span>
-      )}
-    </article>
+      </span>
+    </button>
   );
 }
 
@@ -105,173 +153,207 @@ function SpecialBanner({
 }: {
   special: TodaySpecial;
   currencySymbol: string;
-  onOrder: () => void;
+  onOrder?: () => void;
 }) {
-  const [imgError, setImgError] = useState(false);
-  const cta = special.cta_label || (special.linked_menu_item ? "Order now" : "View special");
-  const price = special.linked_menu_item_price ? parseFloat(special.linked_menu_item_price) : null;
+  const [failedImage, setFailedImage] = useState<string>();
+  const price = Number.parseFloat(special.linked_menu_item_price ?? "");
   const discounted =
-    !price || !special.discount_value
-      ? null
-      : special.discount_type === "percentage"
-        ? Math.max(0, price * (1 - special.discount_value / 100))
-        : Math.max(0, price - special.discount_value);
+    Number.isFinite(price) && special.discount_value && special.discount_type !== "none"
+      ? Math.max(
+          0,
+          special.discount_type === "percentage"
+            ? price * (1 - special.discount_value / 100)
+            : price - special.discount_value,
+        )
+      : null;
 
   return (
     <section
-      onClick={onOrder}
-      className="relative cursor-pointer overflow-hidden rounded-[24px]"
-      style={{ boxShadow: "var(--shadow-card)" }}
+      aria-label="Today's special"
+      className="grid min-w-0 grid-cols-[1fr_auto] items-stretch overflow-hidden rounded-2xl border border-gold/30 bg-card"
     >
-      {special.image_url && !imgError ? (
-        <img
-          src={special.image_url}
-          alt={special.title}
-          className="h-40 w-full object-cover"
-          onError={() => setImgError(true)}
-        />
-      ) : (
-        <div className="grid h-40 w-full place-items-center bg-gradient-to-br from-ember to-[#E85D3A] text-6xl">
-          {special.linked_menu_item_name ? "⭐" : "✨"}
-        </div>
-      )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-4">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
-          Today&apos;s special
+      <div className="min-w-0 self-center p-3.5 sm:p-5">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+          <Sparkles className="size-3.5" aria-hidden="true" /> Today&apos;s special
         </p>
-        <h2 className="font-display mt-1 text-2xl leading-tight text-white">{special.title}</h2>
+        <h2 className="mt-1 break-words font-editorial text-[28px] leading-none sm:text-4xl">
+          {special.title}
+        </h2>
         {special.description && (
-          <p className="mt-1 line-clamp-1 text-xs text-white/70">{special.description}</p>
+          <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
+            {special.description}
+          </p>
         )}
-        <div className="mt-2 flex items-center justify-between">
-          {price != null && (
-            <div className="flex items-baseline gap-2">
-              {discounted != null && (
-                <span className="text-lg font-bold text-emerald-300">
-                  {formatCurrency(discounted, currencySymbol, 0)}
-                </span>
-              )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {Number.isFinite(price) && (
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-bold tabular-nums">
+              {discounted != null && <span>{menuPrice(discounted, currencySymbol)}</span>}
               <span
                 className={
-                  discounted != null ? "text-xs text-white/60 line-through" : "text-sm text-white"
+                  discounted != null ? "text-xs text-muted-foreground line-through" : undefined
                 }
               >
-                {formatCurrency(price, currencySymbol, 0)}
+                {menuPrice(price, currencySymbol)}
               </span>
-            </div>
+            </p>
           )}
-          <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-black">
-            {cta} <ArrowRight className="h-3 w-3" />
-          </span>
+          {onOrder && (
+            <button
+              type="button"
+              onClick={onOrder}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-left text-sm font-bold text-primary underline-offset-4 hover:underline"
+            >
+              {special.cta_label || "Order special"}{" "}
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </button>
+          )}
         </div>
+      </div>
+      <div className="relative grid w-24 place-items-center overflow-hidden border-l border-gold/20 bg-muted sm:w-40 lg:w-52">
+        {special.image_url && failedImage !== special.image_url ? (
+          <img
+            src={special.image_url}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            onError={() => setFailedImage(special.image_url)}
+          />
+        ) : (
+          <Sparkles className="size-10 text-primary/60" strokeWidth={1.1} aria-hidden="true" />
+        )}
       </div>
     </section>
   );
 }
 
+function CatalogState({
+  title,
+  detail,
+  children,
+}: {
+  title: string;
+  detail: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="grid justify-items-center rounded-2xl border border-dashed border-border bg-card px-5 py-10 text-center sm:py-14">
+      <span className="grid size-12 place-items-center rounded-full bg-muted text-primary">
+        <Coffee className="size-5" aria-hidden="true" />
+      </span>
+      <h2 className="mt-3 font-editorial text-3xl leading-none">{title}</h2>
+      <p className="mt-2 max-w-sm text-sm text-muted-foreground">{detail}</p>
+      {children}
+    </div>
+  );
+}
+
+const stateAction =
+  "mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-primary/90";
+
 function MenuPage() {
-  const { cart, addLine, pruneCart } = useStore();
+  const { cart, addLine, pruneCart, selectedMerchantId, setSelectedMerchant } = useStore();
   const [catalog, setCatalog] = useState<MenuCatalog | null>(null);
-  const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
+  const [findingStore, setFindingStore] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [cat, setCat] = useState<string>("All");
+  const [attempt, setAttempt] = useState(0);
+  const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
   const [specials, setSpecials] = useState<TodaySpecial[]>([]);
 
   useEffect(() => {
-    const stored = useStore.getState().selectedMerchantId;
-    if (stored) {
-      setSelectedMerchantId(stored);
-    } else {
-      merchantApi
-        .list()
-        .then((merchants) => {
-          const list = Array.isArray(merchants) ? merchants : ((merchants as any).results ?? []);
-          if (list.length > 0) {
-            const latest = list[list.length - 1];
-            useStore.getState().setSelectedMerchant(String(latest.id));
-            setSelectedMerchantId(String(latest.id));
-          }
-        })
-        .catch(() => {});
-    }
-
-    const unsub = useStore.subscribe((s) => {
-      setSelectedMerchantId(s.selectedMerchantId);
-    });
-    return () => unsub();
-  }, []);
-
-  useEffect(() => {
-    if (!selectedMerchantId) {
-      setLoading(false);
+    if (useStore.getState().selectedMerchantId) {
+      setFindingStore(false);
       return;
     }
+    let cancelled = false;
+    merchantApi
+      .list()
+      .then((response) => {
+        const list = Array.isArray(response)
+          ? response
+          : ((response as { results?: typeof response }).results ?? []);
+        const latest = list[list.length - 1];
+        if (!cancelled && latest && !useStore.getState().selectedMerchantId) {
+          setSelectedMerchant(String(latest.id));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setFindingStore(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [setSelectedMerchant]);
+
+  useEffect(() => {
+    setCatalog(null);
+    setSpecials([]);
+    setActiveItem(null);
+    if (!selectedMerchantId) return;
+    let cancelled = false;
     setLoading(true);
-    Promise.all([
-      menuApi
-        .catalog(selectedMerchantId)
-        .then((c) => {
-          setCatalog(c);
-          // Drop persisted cart lines not on this merchant's menu so a stale
-          // cart can't produce a phantom badge/total.
-          pruneCart(new Set((c.items ?? []).map((i) => String(i.id))));
-        })
-        .catch(() => setCatalog(null)),
-      merchantApi
-        .get(selectedMerchantId)
-        .then((m) => {
-          if (m.slug)
-            specialApi
-              .forSlug(m.slug)
-              .then(setSpecials)
-              .catch(() => setSpecials([]));
-        })
-        .catch(() => {}),
-    ]).finally(() => setLoading(false));
-  }, [selectedMerchantId, pruneCart]);
+    menuApi
+      .catalog(selectedMerchantId)
+      .then((result) => {
+        if (cancelled) return;
+        setCatalog(result);
+        // Keep the persisted bag limited to items on the active café's menu.
+        pruneCart(new Set((result.items ?? []).map((i) => String(i.id))));
+      })
+      .catch(() => {
+        if (!cancelled) setCatalog(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    merchantApi
+      .get(selectedMerchantId)
+      .then((m) => {
+        if (!cancelled && m.slug)
+          return specialApi.forSlug(m.slug).then((data) => {
+            if (!cancelled) setSpecials(data);
+          });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMerchantId, attempt, pruneCart]);
 
   const merchant = catalog?.merchant;
   const items = useMemo(() => catalog?.items ?? [], [catalog]);
   const currencySymbol = merchant?.currency_symbol || "Rs";
-
-  const cats = useMemo(() => {
-    if (!catalog) return [{ name: "All", emoji: "✦" }];
-    const fromCategories = catalog.categories
-      .filter((c) => c.is_active !== false)
-      .map((c) => ({ name: c.name, emoji: c.emoji || "🍽️" }));
-    const names = new Set<string>();
-    for (const it of items) if (it.category) names.add(it.category);
-    const extra = Array.from(names)
-      .filter((n) => !fromCategories.some((c) => c.name === n))
-      .map((n) => ({ name: n, emoji: "🍽️" }));
-    return [{ name: "All", emoji: "✦" }, ...fromCategories, ...extra];
-  }, [catalog, items]);
-
+  const categories = useMemo(
+    () => [
+      ...new Set([
+        ...(catalog?.categories ?? []).filter((c) => c.is_active !== false).map((c) => c.name),
+        ...items.map((item) => item.category).filter(Boolean),
+      ]),
+    ],
+    [catalog, items],
+  );
+  const category = cat && categories.includes(cat) ? cat : null;
+  const query = search.trim();
   const filteredItems = useMemo(() => {
-    let result = cat === "All" ? items : items.filter((m) => m.category === cat);
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      result = result.filter(
-        (m) =>
-          m.name.toLowerCase().includes(q) ||
-          (m.description ?? "").toLowerCase().includes(q) ||
-          (m.short_description ?? "").toLowerCase().includes(q),
-      );
-    }
-    return result;
-  }, [items, cat, search]);
-
-  const merchantColor = merchant?.store_theme_color;
-
+    const q = query.toLowerCase();
+    return items.filter(
+      (item) =>
+        (!category || item.category === category) &&
+        (!q ||
+          [item.name, item.description, item.short_description].some((text) =>
+            text?.toLowerCase().includes(q),
+          )),
+    );
+  }, [items, category, query]);
+  const special = specials[0];
+  const linkedItem =
+    special?.linked_menu_item != null
+      ? items.find((item) => String(item.id) === String(special.linked_menu_item))
+      : undefined;
+  const busy = findingStore || Boolean(selectedMerchantId && loading);
   const count = cartCount(cart);
   const total = cartTotals(cart);
-
-  function openItem(item: MenuItem) {
-    setActiveItem(item);
-  }
 
   function handleAdd(draft: ProductDraft) {
     addLine({
@@ -284,154 +366,198 @@ function MenuPage() {
   }
 
   return (
-    <MobileShell>
-      <TopBar title="Menu" />
+    <MobileShell wide>
+      <TopBar compact />
+      <main className={`mx-5 pt-5 sm:mx-7 sm:pt-7 lg:mx-8 ${count > 0 ? "pb-24" : "pb-8"}`}>
+        <header className="relative isolate flex flex-wrap items-end justify-between gap-x-5 gap-y-3 overflow-hidden rounded-2xl bg-primary px-5 py-5 text-primary-foreground sm:px-7 sm:py-7">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-20 -z-10 grid size-64 rotate-[-17deg] place-items-center rounded-full border border-gold/30 ring-12 ring-primary-foreground/5 lg:right-20"
+          >
+            <Coffee className="mt-20 size-20 text-primary-foreground/15" strokeWidth={0.7} />
+          </div>
+          <div className="min-w-0 max-w-2xl">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em]">The café menu</p>
+            <h1 className="mt-1 break-words font-editorial text-[44px] leading-none sm:text-[60px]">
+              {merchant?.name || "Explore the menu"}
+            </h1>
+            <p className="mt-2 hidden text-sm leading-snug text-primary-foreground/85 sm:block">
+              Browse the menu and customize your order.
+            </p>
+          </div>
+          {selectedMerchantId && (
+            <Link
+              to="/stores"
+              className="relative inline-flex min-h-[44px] items-center gap-2 rounded-full border border-primary-foreground/30 bg-primary px-3 text-sm font-bold hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground sm:px-4"
+            >
+              <Store className="size-4" aria-hidden="true" /> Change café{" "}
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </header>
 
-      <div className="flex flex-col gap-4 pb-6">
-        {!selectedMerchantId ? (
-          <section className="px-5">
-            <div className="rounded-[24px] bg-mist p-8 text-center">
-              <p className="text-sm font-semibold text-foreground">No store selected</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Pick a store from the map to view its menu.
-              </p>
-              <Link
-                to="/map"
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-foreground px-6 text-xs font-medium text-background transition-all active:scale-95"
-              >
-                Discover stores
+        {busy ? (
+          <div
+            role="status"
+            className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-12 text-sm text-muted-foreground"
+          >
+            <Loader2 className="size-4 motion-safe:animate-spin" /> Loading menu…
+          </div>
+        ) : !selectedMerchantId ? (
+          <div className="mt-5">
+            <CatalogState
+              title="Choose a café"
+              detail="Find a café nearby to browse its menu and start an order."
+            >
+              <Link to="/map" className={stateAction}>
+                Discover cafés <ArrowRight className="size-4" />
               </Link>
-            </div>
-          </section>
+            </CatalogState>
+          </div>
+        ) : !catalog ? (
+          <div className="mt-5">
+            <CatalogState
+              title="Menu unavailable"
+              detail="We couldn’t load this café’s menu right now."
+            >
+              <button
+                type="button"
+                className={stateAction}
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                Try again
+              </button>
+            </CatalogState>
+          </div>
         ) : (
           <>
-            {/* Today's Special banner */}
-            {specials.length > 0 && (
-              <section className="px-5">
+            {special && (
+              <div className="mt-4 sm:mt-5">
                 <SpecialBanner
-                  special={specials[0]}
+                  key={special.id}
+                  special={special}
                   currencySymbol={currencySymbol}
-                  onOrder={() => {
-                    const linked = specials[0].linked_menu_item
-                      ? items.find((i) => String(i.id) === String(specials[0].linked_menu_item))
-                      : undefined;
-                    if (linked) openItem(linked);
-                  }}
+                  onOrder={linkedItem ? () => setActiveItem(linkedItem) : undefined}
                 />
-              </section>
+              </div>
             )}
-
-            {/* Active Store Indicator */}
-            {merchant && (
-              <section className="px-5 flex items-center justify-between">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="grid h-6 w-6 place-items-center rounded-lg bg-ember/15 text-xs text-ember">
-                    ☕
-                  </div>
-                  <p className="text-xs font-semibold text-foreground truncate">{merchant.name}</p>
-                </div>
-                <Link
-                  to="/stores"
-                  className="text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 shrink-0"
-                >
-                  Change café <ArrowRight className="h-3 w-3" />
-                </Link>
-              </section>
-            )}
-
-            {/* Search */}
-            <section className="px-5">
-              <div className="flex h-12 items-center gap-2 rounded-2xl bg-mist px-4">
-                <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <section className="mt-5 space-y-3 sm:mt-6" aria-label="Find menu items">
+              <div className="flex min-h-[48px] items-center gap-2 rounded-xl border border-border bg-card pl-3 pr-1 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary sm:max-w-xl sm:pl-4">
+                <Search className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <input
+                  type="text"
+                  inputMode="search"
+                  aria-label="Search menu"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={merchant ? `Search ${merchant.name}…` : "Search menu…"}
-                  className="h-full w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search the menu"
+                  className="min-w-0 flex-1 self-stretch bg-transparent text-[16px] text-foreground outline-none placeholder:text-muted-foreground"
                 />
                 {search && (
-                  <button onClick={() => setSearch("")} aria-label="Clear search">
-                    <X className="h-4 w-4 text-muted-foreground" />
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                    className="grid size-[44px] shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                  >
+                    <X className="size-4" />
                   </button>
                 )}
               </div>
+              <div
+                role="group"
+                aria-label="Menu categories"
+                className="flex gap-2 overflow-x-auto px-1 pb-2 pt-1 sm:flex-wrap"
+              >
+                {[null, ...categories].map((name) => (
+                  <button
+                    key={name ?? ""}
+                    type="button"
+                    aria-pressed={category === name}
+                    onClick={() => setCat(name)}
+                    className="min-h-[44px] shrink-0 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  >
+                    {name ?? "All items"}
+                  </button>
+                ))}
+              </div>
             </section>
-
-            {/* Category pills */}
-            <section className="flex gap-2 overflow-x-auto px-5 pb-1">
-              {cats.map((c) => (
-                <button
-                  key={c.name}
-                  onClick={() => setCat(c.name)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
-                    cat === c.name ? "text-background" : "bg-mist text-foreground"
-                  }`}
-                  style={
-                    cat === c.name
-                      ? { backgroundColor: merchantColor || "var(--foreground)" }
-                      : undefined
-                  }
+            <section
+              aria-labelledby="menu-results"
+              className="mt-4 border-t border-border pt-4 sm:mt-5"
+            >
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 sm:mb-4">
+                <h2
+                  id="menu-results"
+                  className="break-words font-editorial text-3xl leading-none sm:text-4xl"
                 >
-                  {c.emoji} {c.name}
-                </button>
-              ))}
-            </section>
-
-            {search && (
-              <p className="px-5 text-xs text-muted-foreground">
-                {filteredItems.length} result{filteredItems.length !== 1 ? "s" : ""} for &quot;
-                {search}&quot;
-              </p>
-            )}
-
-            <section className="px-5">
-              {loading && (
-                <div className="flex justify-center py-12">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              )}
-              {!loading && !catalog && (
-                <p className="py-12 text-center text-sm text-muted-foreground">
-                  Couldn&apos;t load this menu right now.
+                  {query ? "Search results" : (category ?? "All items")}
+                </h2>
+                <p role="status" className="min-w-0 break-words text-sm text-muted-foreground">
+                  {filteredItems.length} {filteredItems.length === 1 ? "item" : "items"}
+                  {query ? ` for “${query}”` : ""}
                 </p>
-              )}
-              {!loading && catalog && filteredItems.length === 0 && (
-                <p className="py-12 text-center text-sm text-muted-foreground">
-                  {search ? `No items match "${search}"` : "No menu items available."}
-                </p>
-              )}
-              {catalog && filteredItems.length > 0 && (
-                <div className="grid grid-cols-2 gap-3">
+              </div>
+              {filteredItems.length === 0 ? (
+                category || query ? (
+                  <CatalogState
+                    title="No matching items"
+                    detail="Try another search or browse the full menu."
+                  >
+                    <button
+                      type="button"
+                      className={stateAction}
+                      onClick={() => {
+                        setSearch("");
+                        setCat(null);
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  </CatalogState>
+                ) : (
+                  <CatalogState
+                    title="Nothing on the menu yet"
+                    detail="Try another café or check back later."
+                  >
+                    <Link to="/stores" className={stateAction}>
+                      Change café <ArrowRight className="size-4" />
+                    </Link>
+                  </CatalogState>
+                )
+              ) : (
+                <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 xl:gap-4">
                   {filteredItems.map((item) => (
-                    <MenuItemCard
-                      key={item.id}
-                      item={item}
-                      currencySymbol={currencySymbol}
-                      onTap={() => openItem(item)}
-                    />
+                    <li key={item.id} className="min-w-0">
+                      <MenuItemCard
+                        item={item}
+                        currencySymbol={currencySymbol}
+                        onTap={() => setActiveItem(item)}
+                      />
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </section>
           </>
         )}
-      </div>
+      </main>
 
-      {/* Sticky cart bar */}
       {count > 0 && (
         <Link
           to="/cart"
-          className="fixed inset-x-0 bottom-24 z-40 mx-auto flex max-w-[400px] items-center justify-between rounded-full px-5 py-3.5 text-background transition-colors"
-          style={{
-            backgroundColor: merchantColor || "var(--foreground)",
-            boxShadow: "0 8px 32px -4px rgba(0,0,0,0.25)",
-            width: "calc(100% - 40px)",
-          }}
+          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-[52px] w-[calc(100%-2.5rem)] max-w-[410px] items-center justify-between gap-2 rounded-full border border-primary-foreground/20 bg-primary px-4 py-2 text-primary-foreground shadow-lg hover:bg-primary/95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inset-x-auto lg:bottom-6 lg:right-8 lg:w-auto lg:gap-7"
         >
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <ShoppingBag className="h-4 w-4" /> {count} {count === 1 ? "item" : "items"}
+          <span className="flex items-center gap-2 text-sm font-bold">
+            <ShoppingBag className="size-4 shrink-0" aria-hidden="true" /> View bag{" "}
+            <span className="grid min-w-5 place-items-center rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-xs tabular-nums">
+              {count}
+            </span>
           </span>
-          <span className="font-display text-lg">{formatCurrency(total, currencySymbol, 0)} →</span>
+          <span className="flex items-center gap-2 text-sm font-bold tabular-nums">
+            {menuPrice(total, currencySymbol)}{" "}
+            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          </span>
         </Link>
       )}
 

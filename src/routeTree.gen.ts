@@ -82,6 +82,8 @@ import { Route as GuestMerchantSlugRouteImport } from './routes/guest.merchant.$
 import { Route as CustomerMerchantSlugRouteImport } from './routes/customer.merchant.$slug'
 import { Route as AuthMerchantSignupRouteImport } from './routes/auth.merchant.signup'
 import { Route as AuthMerchantLoginRouteImport } from './routes/auth.merchant.login'
+import { Route as MerchantMenuItemIdVariantsRouteImport } from './routes/merchant.menu_.$itemId.variants'
+import { Route as MerchantMenuItemIdAddOnsRouteImport } from './routes/merchant.menu_.$itemId.add-ons'
 import { Route as MSlugTableTokenRouteImport } from './routes/m.$slug.table.$token'
 import { Route as MSlugPdfMenuTokenRouteImport } from './routes/m.$slug.pdf-menu.$token'
 
@@ -450,6 +452,18 @@ const AuthMerchantLoginRoute = AuthMerchantLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AuthMerchantRoute,
 } as any)
+const MerchantMenuItemIdVariantsRoute =
+  MerchantMenuItemIdVariantsRouteImport.update({
+    id: '/menu_/$itemId/variants',
+    path: '/menu/$itemId/variants',
+    getParentRoute: () => MerchantRoute,
+  } as any)
+const MerchantMenuItemIdAddOnsRoute =
+  MerchantMenuItemIdAddOnsRouteImport.update({
+    id: '/menu_/$itemId/add-ons',
+    path: '/menu/$itemId/add-ons',
+    getParentRoute: () => MerchantRoute,
+  } as any)
 const MSlugTableTokenRoute = MSlugTableTokenRouteImport.update({
   id: '/table/$token',
   path: '/table/$token',
@@ -537,6 +551,8 @@ export interface FileRoutesByFullPath {
   '/table/$token/order': typeof TableTokenOrderRoute
   '/m/$slug/pdf-menu/$token': typeof MSlugPdfMenuTokenRoute
   '/m/$slug/table/$token': typeof MSlugTableTokenRoute
+  '/merchant/menu/$itemId/add-ons': typeof MerchantMenuItemIdAddOnsRoute
+  '/merchant/menu/$itemId/variants': typeof MerchantMenuItemIdVariantsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -612,6 +628,8 @@ export interface FileRoutesByTo {
   '/table/$token/order': typeof TableTokenOrderRoute
   '/m/$slug/pdf-menu/$token': typeof MSlugPdfMenuTokenRoute
   '/m/$slug/table/$token': typeof MSlugTableTokenRoute
+  '/merchant/menu/$itemId/add-ons': typeof MerchantMenuItemIdAddOnsRoute
+  '/merchant/menu/$itemId/variants': typeof MerchantMenuItemIdVariantsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -690,6 +708,8 @@ export interface FileRoutesById {
   '/table/$token/order': typeof TableTokenOrderRoute
   '/m/$slug/pdf-menu/$token': typeof MSlugPdfMenuTokenRoute
   '/m/$slug/table/$token': typeof MSlugTableTokenRoute
+  '/merchant/menu_/$itemId/add-ons': typeof MerchantMenuItemIdAddOnsRoute
+  '/merchant/menu_/$itemId/variants': typeof MerchantMenuItemIdVariantsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -769,6 +789,8 @@ export interface FileRouteTypes {
     | '/table/$token/order'
     | '/m/$slug/pdf-menu/$token'
     | '/m/$slug/table/$token'
+    | '/merchant/menu/$itemId/add-ons'
+    | '/merchant/menu/$itemId/variants'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -844,6 +866,8 @@ export interface FileRouteTypes {
     | '/table/$token/order'
     | '/m/$slug/pdf-menu/$token'
     | '/m/$slug/table/$token'
+    | '/merchant/menu/$itemId/add-ons'
+    | '/merchant/menu/$itemId/variants'
   id:
     | '__root__'
     | '/'
@@ -921,6 +945,8 @@ export interface FileRouteTypes {
     | '/table/$token/order'
     | '/m/$slug/pdf-menu/$token'
     | '/m/$slug/table/$token'
+    | '/merchant/menu_/$itemId/add-ons'
+    | '/merchant/menu_/$itemId/variants'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1469,6 +1495,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthMerchantLoginRouteImport
       parentRoute: typeof AuthMerchantRoute
     }
+    '/merchant/menu_/$itemId/variants': {
+      id: '/merchant/menu_/$itemId/variants'
+      path: '/menu/$itemId/variants'
+      fullPath: '/merchant/menu/$itemId/variants'
+      preLoaderRoute: typeof MerchantMenuItemIdVariantsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/menu_/$itemId/add-ons': {
+      id: '/merchant/menu_/$itemId/add-ons'
+      path: '/menu/$itemId/add-ons'
+      fullPath: '/merchant/menu/$itemId/add-ons'
+      preLoaderRoute: typeof MerchantMenuItemIdAddOnsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
     '/m/$slug/table/$token': {
       id: '/m/$slug/table/$token'
       path: '/table/$token'
@@ -1560,6 +1600,8 @@ interface MerchantRouteChildren {
   MerchantTablesRoute: typeof MerchantTablesRoute
   MerchantTeamRoute: typeof MerchantTeamRoute
   MerchantIndexRoute: typeof MerchantIndexRoute
+  MerchantMenuItemIdAddOnsRoute: typeof MerchantMenuItemIdAddOnsRoute
+  MerchantMenuItemIdVariantsRoute: typeof MerchantMenuItemIdVariantsRoute
 }
 
 const MerchantRouteChildren: MerchantRouteChildren = {
@@ -1583,6 +1625,8 @@ const MerchantRouteChildren: MerchantRouteChildren = {
   MerchantTablesRoute: MerchantTablesRoute,
   MerchantTeamRoute: MerchantTeamRoute,
   MerchantIndexRoute: MerchantIndexRoute,
+  MerchantMenuItemIdAddOnsRoute: MerchantMenuItemIdAddOnsRoute,
+  MerchantMenuItemIdVariantsRoute: MerchantMenuItemIdVariantsRoute,
 }
 
 const MerchantRouteWithChildren = MerchantRoute._addFileChildren(

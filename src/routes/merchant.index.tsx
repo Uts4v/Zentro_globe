@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TrendingUp, Users, Coffee, Loader2, Activity, ShoppingBag, RefreshCw, Clock, AlertCircle } from "lucide-react";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { Clock, Loader2, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { analyticsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { DashboardOrderChart } from "@/components/charts";
@@ -10,348 +10,206 @@ export const Route = createFileRoute("/merchant/")({
   component: Overview,
 });
 
-interface TopItem {
-  id: string;
-  name: string;
-  emoji: string;
-  sold: number;
-}
-
-interface OverviewStats {
-  trend: { date: string; count: number; revenue: number }[];
-  velocity_change: number;
-  active_members: number;
-  today: { orders: number; revenue: number };
-}
-
-interface AnalyticsDailyRow {
-  date: string;
-  revenue: number;
-  orders: number;
-}
-
-interface AnalyticsTopItem {
-  name: string;
-  total_qty: number;
-  total_revenue: number;
-}
-
 interface AnalyticsResponse {
-  daily_revenue?: AnalyticsDailyRow[];
+  daily_revenue?: { date: string; revenue: number; orders: number }[];
   today?: { orders: number; revenue: number };
   yesterday?: { orders: number; revenue: number };
   loyalty?: { active_members?: number };
   top_customers?: { name: string; order_count: number; total_spent: number }[];
-  top_items?: AnalyticsTopItem[];
+  top_items?: { name: string; total_qty: number; total_revenue: number }[];
 }
 
-// Build a today-centric OverviewStats from the Django analytics response.
-// The backend already returns a zero-filled daily series (in the merchant's
-// local timezone) plus explicit today/yesterday summaries.
-function buildOverviewStats(data: AnalyticsResponse): OverviewStats {
-  const daily = data.daily_revenue ?? [];
-
-  const trend = daily.slice(-12).map((d) => ({
-    date: d.date,
-    count: Number(d.orders ?? 0),
-    revenue: Number(d.revenue ?? 0),
-  }));
-
-  const todayRev = Number(data.today?.revenue ?? 0);
-  const yesterdayRev = Number(data.yesterday?.revenue ?? 0);
-  const velocityChange =
-    yesterdayRev > 0 ? Math.round(((todayRev - yesterdayRev) / yesterdayRev) * 100) : 0;
-
-  return {
-    trend,
-    velocity_change: velocityChange,
-    active_members: Number(data.loyalty?.active_members ?? data.top_customers?.length ?? 0),
-    today: {
-      orders: Number(data.today?.orders ?? 0),
-      revenue: todayRev,
-    },
-  };
-}
-
-function formatMoney(value: number | string | null | undefined, sym = "Rs") {
-  return `${sym} ${Number(value ?? 0).toLocaleString()}`;
-}
-
-function getGreeting() {
-  const hour = new Date().getHours();
-
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-
-  return "Good evening";
-}
+const formatMoney = (value: number, symbol: string) => `${symbol} ${value.toLocaleString()}`;
 
 function Overview() {
   const { merchantProfile } = useAuth();
-
-  const sym = merchantProfile?.currency_symbol || "Rs";
-
-  const [stats, setStats] = useState<OverviewStats | null>(null);
-  const [topItems, setTopItems] = useState<TopItem[]>([]);
+  const merchantId = merchantProfile?.id;
+  const symbol = merchantProfile?.currency_symbol || "Rs";
+  const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const loadOverview = useCallback(
-    async (isRefresh = false) => {
-      if (!merchantProfile?.id) return;
-
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setError("");
-
-      try {
-        const data = await analyticsApi.merchant(30);
-        setStats(buildOverviewStats(data));
-
-        // Top items from Django analytics
-        const rankedItems = (data.top_items ?? [])
-          .slice(0, 4)
-          .map((item: AnalyticsTopItem, index: number) => ({
-            id: `${index}-${item.name}`,
-            name: item.name,
-            emoji: "☕",
-            sold: item.total_qty ?? 0,
-          }));
-        setTopItems(rankedItems);
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load merchant overview");
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [merchantProfile?.id],
-  );
+  const loadOverview = useCallback(async () => {
+    if (!merchantId) return;
+    setLoading(true);
+    setError("");
+    try {
+      setData(await analyticsApi.merchant(30));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load merchant overview");
+    } finally {
+      setLoading(false);
+    }
+  }, [merchantId]);
 
   useEffect(() => {
-    loadOverview();
+    void loadOverview();
   }, [loadOverview]);
 
-  const today = stats?.today ?? {
-    orders: 0,
-    revenue: 0,
-  };
-
-  const activeMembers = stats?.active_members ?? 0;
-  const velocity = stats?.trend ?? [];
-  const velocityChange = stats?.velocity_change ?? 0;
-
-  const averageOrderValue = today.orders > 0 ? Number(today.revenue ?? 0) / today.orders : 0;
-
-  const maxVelocity = Math.max(...velocity.map((item) => item.count), 1);
-
-  const statCards = useMemo(
-    () => [
-      {
-        label: "Today's revenue",
-        value: formatMoney(today.revenue, sym),
-        icon: TrendingUp,
-      },
-      {
-        label: "Orders today",
-        value: String(today.orders),
-        icon: Coffee,
-      },
-      {
-        label: "Active members",
-        value: String(activeMembers),
-        icon: Users,
-      },
-      {
-        label: "Average order",
-        value: formatMoney(averageOrderValue, sym),
-        icon: ShoppingBag,
-      },
-    ],
-    [today.orders, today.revenue, activeMembers, averageOrderValue, sym],
-  );
-
-  if (!merchantProfile || loading) {
-    return (
-      <div className="flex justify-center py-24">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="rounded-3xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-        {error}
-      </div>
-    );
-  }
+  const orders = Number(data?.today?.orders ?? 0);
+  const revenue = Number(data?.today?.revenue ?? 0);
+  const previousRevenue = Number(data?.yesterday?.revenue ?? 0);
+  const revenueChange =
+    previousRevenue > 0 ? Math.round(((revenue - previousRevenue) / previousRevenue) * 100) : null;
+  const stats = [
+    { label: "Orders today", value: orders.toLocaleString() },
+    { label: "Average order", value: formatMoney(orders > 0 ? revenue / orders : 0, symbol) },
+    {
+      label: "Active members",
+      value: Number(
+        data?.loyalty?.active_members ?? data?.top_customers?.length ?? 0,
+      ).toLocaleString(),
+    },
+  ];
+  const trend = (data?.daily_revenue ?? []).slice(-12).map((day) => ({
+    date: day.date,
+    count: Number(day.orders ?? 0),
+    revenue: Number(day.revenue ?? 0),
+  }));
+  const topItems = (data?.top_items ?? []).slice(0, 4);
 
   return (
-    <div className="space-y-6">
-      {/* Onboarding Pending Admin Approval Banner */}
-      {merchantProfile && !merchantProfile.is_approved && (
-        <div className="rounded-3xl border border-amber-300/80 bg-gradient-to-r from-amber-50 to-orange-50/60 p-5 sm:p-6 shadow-sm">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-3.5">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-500/20 text-amber-700">
-                <Clock className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-bold text-amber-900">
-                    Store Under Review — Admin Approval Pending
-                  </h2>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-200/80 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-pulse" />
-                    Pending Approval
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-amber-800/90 max-w-2xl">
-                  Your store profile has been created and is currently awaiting administrator review. During this review period, public customer URLs (<code className="rounded bg-amber-200/50 px-1 py-0.5 font-mono text-[11px]">/m/{merchantProfile.slug}</code>) remain private.
-                </p>
-                <p className="mt-1.5 text-[11px] text-amber-700">
-                  ✅ <strong>What you can do right now:</strong> Configure your menu catalog, set up tables and QR codes, test the POS register, and train staff. Everything will immediately go live once approved!
-                </p>
-              </div>
-            </div>
-          </div>
+    <div className="mx-auto max-w-[1400px] space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border pb-4">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+            Store overview
+          </p>
+          <h1 className="mt-1 break-words font-editorial text-[clamp(2.5rem,5vw,4rem)] leading-none text-foreground">
+            {merchantProfile?.business_name || "Overview"}
+          </h1>
         </div>
+        <button
+          type="button"
+          onClick={() => void loadOverview()}
+          disabled={loading || !merchantId}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+        >
+          <RefreshCw
+            className={`h-4 w-4 ${loading ? "motion-safe:animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          {loading ? "Refreshing…" : "Refresh"}
+        </button>
+      </header>
+
+      {merchantProfile && !merchantProfile.is_approved && (
+        <aside className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning/10 p-4 text-sm text-foreground">
+          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <div>
+            <h2 className="font-bold">Store under review</h2>
+            <p className="mt-1 text-muted-foreground">
+              Your storefront is private until approved. You can still set up your menu, tables, and
+              POS.
+            </p>
+          </div>
+        </aside>
       )}
 
-      <section className="glass-strong rounded-[2rem] p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div>
-            <p
-              suppressHydrationWarning
-              className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground"
-            >
-              {new Date().toLocaleDateString("en-US", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-              })}
-            </p>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground"
+        >
+          {data
+            ? "Could not refresh. Showing the last loaded results. "
+            : "Could not load the overview. Use Refresh to try again. "}
+          {error}
+        </p>
+      )}
 
-            <h1
-              suppressHydrationWarning
-              className="font-display mt-3 text-4xl leading-tight text-ink sm:text-5xl"
-            >
-              {getGreeting()}, {(merchantProfile.business_name ?? "there").split(" ")[0]}.
-            </h1>
+      {!data && loading && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-[20px] border border-border bg-card px-5 py-8 text-sm text-muted-foreground"
+        >
+          <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" /> Loading
+          overview…
+        </p>
+      )}
 
-            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-              Your store has received <span className="font-medium text-ink">{today.orders}</span>{" "}
-              orders today with{" "}
-              <span className="font-medium text-ink">{formatMoney(today.revenue, sym)}</span> in
-              revenue.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => loadOverview(true)}
-              disabled={refreshing || loading}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-medium text-ink hover:bg-mist transition-colors disabled:opacity-50"
-              title="Refresh live metrics"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-ember" : ""}`} />
-              Refresh
-            </button>
-
-            <div className="inline-flex w-fit items-center gap-2 rounded-full bg-mist px-4 py-2">
-              <Activity className="h-4 w-4 text-ink" />
-              <span className="text-xs font-medium text-ink">
-                {velocityChange >= 0 ? "+" : ""}
-                {velocityChange}% order velocity
-              </span>
+      {data && (
+        <>
+          <section
+            aria-label="Sales snapshot"
+            className="grid overflow-hidden rounded-[22px] border border-border bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+          >
+            <div className="flex min-w-0 flex-col justify-center bg-[#123b37] px-5 py-5 text-[#fff9f0] sm:px-6">
+              <p className="text-sm font-semibold text-[#f3d98b]">Today’s revenue</p>
+              <p className="mt-1 [overflow-wrap:anywhere] text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-tight tracking-tight tabular-nums">
+                {formatMoney(revenue, symbol)}
+              </p>
+              {revenueChange !== null && (
+                <p className="mt-1 text-xs text-white/80">
+                  {revenueChange > 0 ? "+" : ""}
+                  {revenueChange}% vs. yesterday
+                </p>
+              )}
             </div>
-          </div>
-        </div>
-      </section>
+            <dl className="grid grid-cols-3 items-stretch divide-x divide-border">
+              {stats.map(({ label, value }) => (
+                <div
+                  key={label}
+                  className="flex min-w-0 flex-col justify-center gap-2 px-2.5 py-4 sm:px-4 lg:px-5"
+                >
+                  <dt className="text-[12px] font-medium leading-snug text-muted-foreground">
+                    {label}
+                  </dt>
+                  <dd className="[overflow-wrap:anywhere] text-[clamp(1.05rem,2.3vw,1.75rem)] font-bold leading-tight tracking-tight tabular-nums text-foreground">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {statCards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <div key={card.label} className="glass-strong rounded-3xl p-5">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-mist">
-                <Icon className="h-4 w-4 text-ink" />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <section className="min-w-0 space-y-4 rounded-[20px] border border-border bg-card p-4 sm:p-5">
+              <h2 className="font-editorial text-[30px] leading-none text-foreground">
+                Sales activity
+              </h2>
+              <DashboardOrderChart data={trend} currencySymbol={symbol} />
+            </section>
+            <section className="min-w-0 rounded-[20px] border border-border bg-card p-4 sm:p-5">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <h2 className="font-editorial text-[30px] leading-none text-foreground">
+                  Top sellers
+                </h2>
+                {topItems.length > 0 && (
+                  <span className="text-xs text-muted-foreground">Qty sold</span>
+                )}
               </div>
-
-              <p className="mt-5 text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                {card.label}
-              </p>
-
-              <p className="font-display mt-1 truncate text-2xl text-ink sm:text-3xl">
-                {card.value}
-              </p>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="grid gap-3 lg:grid-cols-3">
-        <div className="glass-strong rounded-3xl p-6 lg:col-span-2">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                Last 12 days
-              </p>
-              <h2 className="font-display mt-1 text-2xl text-ink">Order trend</h2>
-            </div>
-
-            <span
-              className={`font-display text-3xl ${
-                velocityChange >= 0 ? "text-ember" : "text-muted-foreground"
-              }`}
-            >
-              {velocityChange >= 0 ? "+" : ""}
-              {velocityChange}%
-            </span>
+              {topItems.length ? (
+                <ol className="divide-y divide-border">
+                  {topItems.map((item, index) => (
+                    <li
+                      key={`${item.name}-${index}`}
+                      className="flex items-baseline gap-3 py-3.5 text-sm"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-5 shrink-0 text-xs font-semibold text-primary tabular-nums"
+                      >
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="min-w-0 flex-1 break-words font-semibold text-foreground">
+                        {item.name}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                        {Number(item.total_qty ?? 0).toLocaleString()}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+                  No top sellers yet.
+                </p>
+              )}
+            </section>
           </div>
-
-          <div className="mt-4">
-            <DashboardOrderChart data={velocity} currencySymbol={sym} />
-          </div>
-        </div>
-
-        <div className="glass-strong rounded-3xl p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                Menu performance
-              </p>
-              <h2 className="font-display mt-1 text-2xl text-ink">Top sellers</h2>
-            </div>
-          </div>
-
-          <ul className="mt-5 space-y-3">
-            {topItems.map((item, index) => (
-              <li key={item.id} className="flex items-center gap-3">
-                <span className="font-display w-5 text-sm text-muted-foreground">{index + 1}</span>
-
-                <div className="grid h-10 w-10 place-items-center rounded-2xl bg-mist text-xl">
-                  {item.emoji}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{item.name}</p>
-                  <p className="text-xs text-muted-foreground">{item.sold} sold</p>
-                </div>
-              </li>
-            ))}
-
-            {topItems.length === 0 && (
-              <li className="rounded-3xl bg-mist/50 px-4 py-6 text-center text-sm text-muted-foreground">
-                No top sellers yet
-              </li>
-            )}
-          </ul>
-        </div>
-      </section>
+        </>
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { refreshMerchantNotificationSound } from "@/lib/notification-sound";
 import { requireMerchant } from "@/lib/merchant-auth-guard";
-import { ZentroLogo } from "@/components/brand/ZentroLogo";
+
 import {
   LayoutDashboard,
   TicketPercent,
@@ -22,10 +22,10 @@ import {
   BarChart3,
   Store,
   Menu,
+  ChevronRight,
   Sparkles,
   QrCode,
   Monitor,
-  LogOut,
   ChefHat,
   Bot,
   Users,
@@ -42,6 +42,7 @@ import { MerchantNav } from "@/components/merchant-nav";
 import { ThemeCycleButton } from "@/components/ThemeCycleButton";
 import { ChatWidget } from "@/features/ai/components/ChatWidget";
 import MerchantNotificationBell from "@/components/MerchantNotificationBell";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 export const Route = createFileRoute("/merchant")({
   beforeLoad: async ({ context, location }) => {
@@ -77,119 +78,118 @@ const navItems: {
   section: string;
   perm: Perm;
   disabled?: boolean;
-  badge?: string;
 }[] = [
   {
     to: "/merchant/",
     label: "Overview",
     icon: LayoutDashboard,
-    section: "Dashboard",
+    section: "Main",
     perm: "reports.view",
   },
   {
     to: "/merchant/analytics",
     label: "Analytics",
     icon: BarChart3,
-    section: "Dashboard",
+    section: "Reports & accounts",
     perm: "reports.view",
   },
   {
     to: "/merchant/reports",
     label: "Reports",
     icon: FileText,
-    section: "Dashboard",
+    section: "Reports & accounts",
     perm: "reports.view",
   },
   {
     to: "/merchant/accounts",
     label: "Accounts",
     icon: Wallet,
-    section: "Dashboard",
+    section: "Reports & accounts",
     perm: "accounts.view",
   },
   {
     to: "/merchant/orders",
     label: "Orders",
     icon: ShoppingBag,
-    section: "Operations",
+    section: "Main",
     perm: ["orders.create", "pos.access"],
   },
   {
     to: "/merchant/inventory",
     label: "Inventory",
     icon: Package,
-    section: "Operations",
+    section: "Main",
     perm: INVENTORY_PERMS,
   },
   {
     to: "/merchant/preparation",
     label: "Preparation",
     icon: ChefHat,
-    section: "Operations",
+    section: "Store tools",
     perm: "kds.access",
   },
   {
     to: "/merchant/tables",
     label: "Tables & Areas",
     icon: QrCode,
-    section: "Operations",
+    section: "Store tools",
     perm: ["tables.view", "tables.manage"],
   },
-  { to: "/pos", label: "POS Terminal", icon: Monitor, section: "Operations", perm: "pos.access" },
+  { to: "/pos", label: "POS Terminal", icon: Monitor, section: "Main", perm: "pos.access" },
   {
     to: "/merchant/menu",
     label: "Menu",
     icon: UtensilsCrossed,
-    section: "Products",
+    section: "Main",
     perm: "menu.manage",
   },
   {
     to: "/merchant/pdf-menu",
     label: "PDF Menu",
     icon: FileType,
-    section: "Products",
+    section: "Store tools",
     perm: "menu.manage",
   },
   {
     to: "/merchant/specials",
     label: "Today's Special",
     icon: Sparkles,
-    section: "Products",
+    section: "Store tools",
     perm: "menu.manage",
   },
   {
     to: "/merchant/customers",
     label: "Customers",
     icon: Users,
-    section: "Customers",
+    section: "Customers & loyalty",
     perm: "customers.manage",
   },
   {
     to: "/merchant/loyalty",
     label: "Loyalty",
     icon: Trophy,
-    section: "Customers",
+    section: "Customers & loyalty",
     perm: "customers.manage",
   },
   {
     to: "/merchant/offers",
     label: "Offers",
     icon: TicketPercent,
-    section: "Customers",
+    section: "Customers & loyalty",
     perm: "customers.manage",
   },
   {
     to: "/merchant/redeem",
     label: "Redeem Offer",
     icon: ScanLine,
-    section: "Customers",
+    section: "Customers & loyalty",
     perm: ["pos.access", "customers.manage"],
   },
   {
     to: "/merchant/team",
     label: "Team",
     icon: UsersRound,
-    section: "Team",
+    section: "Team & settings",
     perm: ["staff.manage", "roles.manage"],
   },
   {
@@ -199,20 +199,19 @@ const navItems: {
     section: "Tools",
     perm: "reports.view",
     disabled: true,
-    badge: "Soon",
   },
   {
     to: "/merchant/settings",
     label: "Settings",
     icon: Settings,
-    section: "Account",
+    section: "Team & settings",
     perm: "settings.manage",
   },
   {
     to: "/merchant/store",
     label: "Storefront",
     icon: Store,
-    section: "Account",
+    section: "Store tools",
     perm: "settings.manage",
   },
 ];
@@ -221,7 +220,7 @@ function matchNav(pathname: string) {
   const path = pathname.replace(/\/$/, "") || "/merchant";
   if (path === "/merchant") return navItems[0];
   return navItems
-    .filter((n) => n.to !== "/merchant/" && path.startsWith(n.to.replace(/\/$/, "")))
+    .filter((n) => n.to !== "/merchant/" && (path === n.to || path.startsWith(`${n.to}/`)))
     .sort((a, b) => b.to.length - a.to.length)[0];
 }
 
@@ -257,70 +256,72 @@ function MerchantLayout() {
   const visibleNav = access ? navItems.filter((n) => can(n.perm)) : isLoading ? [] : navItems;
   const current = matchNav(pathname);
   const blocked = Boolean(access && current && !can(current.perm));
+  const canOpenPos = visibleNav.some((item) => item.to === "/pos");
 
   async function handleSignOut() {
     await signOut();
-    navigate({ to: "/auth/merchant" as any, replace: true });
+    navigate({ to: "/auth/merchant", replace: true });
   }
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh bg-background text-foreground">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-hidden border-r border-border bg-background lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-hidden border-r border-border bg-card lg:flex">
         <MerchantNav
           navItems={visibleNav}
+          currentPath={current?.to}
           onSignOut={handleSignOut}
-          bell={<MerchantNotificationBell />}
+          businessName={merchantProfile?.business_name}
         />
       </aside>
 
-      {/* Mobile sidebar overlay */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMobileOpen(false)}>
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-          <aside
-            className="absolute bottom-0 left-0 top-0 flex w-64 flex-col overflow-hidden bg-background shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <MerchantNav
-              navItems={visibleNav}
-              onSignOut={handleSignOut}
-              onLinkClick={() => setMobileOpen(false)}
-            />
-          </aside>
-        </div>
-      )}
-
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background px-4 py-3 lg:hidden">
-          <button
-            onClick={() => setMobileOpen(true)}
-            className="grid h-9 w-9 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-muted"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
-          <Link
-            to="/"
-            className="inline-flex items-center text-foreground"
-            aria-label="Zentro home"
-          >
-            <ZentroLogo className="h-6 w-auto" title="" />
-          </Link>
-          <div className="ml-auto flex items-center gap-2">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-border bg-card px-3 sm:gap-3 sm:px-5 lg:px-8">
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger
+              aria-label="Open merchant navigation"
+              className="grid size-[44px] shrink-0 place-items-center rounded-lg border border-border text-foreground hover:bg-muted lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </SheetTrigger>
+            <SheetContent
+              side="left"
+              aria-describedby={undefined}
+              className="w-[min(20rem,90vw)] bg-card p-0"
+            >
+              <SheetTitle className="sr-only">Merchant navigation</SheetTitle>
+              <MerchantNav
+                navItems={visibleNav}
+                currentPath={current?.to}
+                businessName={merchantProfile?.business_name}
+                onSignOut={handleSignOut}
+                onLinkClick={() => setMobileOpen(false)}
+              />
+            </SheetContent>
+          </Sheet>
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+            <span className="hidden min-w-0 truncate text-muted-foreground lg:inline">
+              Merchant workspace
+            </span>
+            <ChevronRight
+              className="hidden size-3.5 shrink-0 text-muted-foreground lg:block"
+              aria-hidden="true"
+            />
+            <span className="truncate font-bold">{current?.label ?? "Merchant workspace"}</span>
+          </p>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            {canOpenPos && (
+              <Link
+                to="/pos"
+                className="hidden min-h-[44px] items-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground hover:bg-primary/85 sm:inline-flex"
+              >
+                <Monitor className="size-4" aria-hidden="true" />
+                Open POS
+              </Link>
+            )}
             <ThemeCycleButton />
             <MerchantNotificationBell />
-            <button
-              onClick={handleSignOut}
-              className="grid h-8 w-8 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              title="Sign out"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
-              {(merchantProfile?.business_name ?? "M").charAt(0).toUpperCase()}
-            </div>
           </div>
         </header>
 
@@ -334,7 +335,7 @@ function MerchantLayout() {
         )}
 
         {/* Page content */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
           {blocked ? (
             <NoAccess
               links={visibleNav

@@ -157,16 +157,21 @@ export function GoogleAuthButton({
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl">
+    <div className="relative w-full overflow-hidden rounded-lg focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
       {/* Custom stylized Zentro button (visible to user) */}
       <button
         type="button"
+        aria-label={label}
+        aria-busy={busy}
         disabled={busy}
         onClick={handleFallbackClick}
-        className={`grid h-14 w-full place-items-center gap-2.5 rounded-2xl border border-input bg-background text-sm font-medium text-ink transition-all hover:bg-mist/60 disabled:opacity-50 ${className}`}
+        className={`grid h-[46px] w-full cursor-pointer place-items-center gap-2.5 rounded-lg border border-input bg-surface text-sm font-semibold text-foreground transition-colors hover:bg-mist disabled:opacity-50 ${className}`}
       >
         {busy ? (
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <Loader2
+            className="h-5 w-5 text-muted-foreground motion-safe:animate-spin"
+            aria-hidden="true"
+          />
         ) : (
           <span aria-hidden="true" className="inline-flex items-center gap-2.5">
             <GoogleG />

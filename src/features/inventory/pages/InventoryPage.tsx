@@ -153,17 +153,18 @@ export function InventoryPage() {
   return (
     <InventoryProvider root={root} sym={sym} view={view} params={params} go={go}>
       <div className="space-y-6 pb-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <header className="workspace-heading">
           <div>
-            <p className="text-sm text-muted-foreground">{root.business_name}</p>
-            <h1 className="font-display text-3xl font-semibold text-foreground sm:text-4xl">
-              {copy.nav.title}
-            </h1>
+            <p className="workspace-kicker">Stock & purchasing</p>
+            <h1 className="workspace-title">{copy.nav.title}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Track stock, record changes, and manage suppliers.
+            </p>
           </div>
-        </div>
+        </header>
 
-        <nav aria-label={copy.nav.title} className="-mx-1 overflow-x-auto px-1">
-          <ul className="flex min-w-max gap-1.5 rounded-2xl border border-border bg-card p-1.5">
+        <nav aria-label={copy.nav.title}>
+          <ul className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card p-2">
             {nav.map((n) => {
               const isActive = n.view === active;
               return (
@@ -173,9 +174,9 @@ export function InventoryPage() {
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => go(n.view)}
                     className={cn(
-                      "flex h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors",
                       isActive
-                        ? "bg-primary text-primary-foreground shadow"
+                        ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >

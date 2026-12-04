@@ -9,7 +9,7 @@ import { Scan } from "lucide-react";
 
 export const Route = createFileRoute("/cards")({
   beforeLoad: requireCustomer,
-  head: () => ({ meta: [{ title: "My Cards · Zentro" }] }),
+  head: () => ({ meta: [{ title: "Wallet · Zentro" }] }),
   component: CardsPage,
 });
 
@@ -20,21 +20,23 @@ function CardsPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   return (
-    <MobileShell>
+    <MobileShell wide>
       <TopBar
+        compact
         right={
           <button
+            type="button"
             onClick={() => setScannerOpen(true)}
             aria-label="Scan QR"
-            className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground hover:bg-muted transition-colors"
+            className="grid size-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-primary transition-colors hover:bg-muted"
           >
             <Scan className="h-4 w-4" />
           </button>
         }
       />
-      <div className="h-dvh overflow-hidden overscroll-none px-5 pb-10 pt-2">
+      <main className="mx-5 pb-10 pt-5 sm:mx-7 sm:pt-7 lg:mx-8">
         {isIndex ? <MembershipCardStack /> : <Outlet />}
-      </div>
+      </main>
 
       <InstallBanner />
       <UpdateBanner />

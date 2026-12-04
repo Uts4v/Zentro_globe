@@ -1,5 +1,7 @@
 ﻿// routes/auth.merchant.tsx - Merchant auth selector page
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { AuthScreen, authLink } from "@/components/auth/AuthScreen";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/auth/merchant")({
   head: () => ({ meta: [{ title: "Merchant Auth · Zentro" }] }),
@@ -14,52 +16,32 @@ function MerchantAuth() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[580px] flex-col px-5 pb-10 pt-10">
-      <div className="text-center">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-          Business access
-        </p>
-        <h1 className="font-display mt-4 text-5xl leading-[1.05] text-ink">Merchant account</h1>
-        <p className="mt-3 max-w-[380px] mx-auto text-sm text-muted-foreground">
-          Sign in or sign up with merchant credentials to manage your store and loyalty operations.
-        </p>
-      </div>
-
-      <div className="mt-12 grid gap-4 sm:grid-cols-2">
-        <Link
-          to="/auth/merchant/login"
-          search={{ redirect: undefined }}
-          className="rounded-[2rem] border border-border bg-background px-6 py-8 text-left shadow-sm transition hover:border-ink/20 hover:shadow-md"
-        >
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Merchant</p>
-          <h2 className="mt-3 text-2xl font-semibold text-ink">Sign in</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Access your merchant dashboard, orders, and analytics.
-          </p>
-        </Link>
-
-        <Link
-          to="/auth/merchant/signup"
-          search={{ redirect: undefined }}
-          className="rounded-[2rem] border border-border bg-background px-6 py-8 text-left shadow-sm transition hover:border-ink/20 hover:shadow-md"
-        >
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Merchant</p>
-          <h2 className="mt-3 text-2xl font-semibold text-ink">Sign up</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Create your merchant account and start selling on Zentro.
-          </p>
-        </Link>
-      </div>
-
-      <div className="mt-10 text-center text-xs text-muted-foreground">
-        <Link
-          to="/auth/login"
-          search={{ redirect: undefined }}
-          className="font-medium text-ink underline-offset-4 hover:underline"
-        >
+    <AuthScreen
+      context="Merchant account"
+      title="Your merchant account"
+      description="Sign in to manage your store or register a new business."
+      footer={
+        <Link to="/auth/login" search={{ redirect: undefined }} className={authLink}>
           Customer sign in
         </Link>
+      }
+    >
+      <div className="flex flex-wrap gap-3">
+        <Button asChild className="min-h-[46px] rounded-lg shadow-none">
+          <Link to="/auth/merchant/login" search={{ redirect: undefined }}>
+            Merchant sign in
+          </Link>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          className="min-h-[46px] rounded-lg bg-surface shadow-none"
+        >
+          <Link to="/auth/merchant/signup" search={{ redirect: undefined }}>
+            Register your business
+          </Link>
+        </Button>
       </div>
-    </div>
+    </AuthScreen>
   );
 }

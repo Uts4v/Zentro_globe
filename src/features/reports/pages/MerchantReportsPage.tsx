@@ -128,12 +128,13 @@ export function MerchantReportsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="workspace-heading">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Reports</p>
-          <h1 className="font-display mt-1 text-3xl text-foreground sm:text-4xl">
-            Sales & Reports
-          </h1>
+          <p className="workspace-kicker">Business records</p>
+          <h1 className="workspace-title">Sales & reports</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review and export sales, payments, and tax.
+          </p>
         </div>
         <DateRangeSelector value={dateRange} onChange={setDateRange} />
       </div>

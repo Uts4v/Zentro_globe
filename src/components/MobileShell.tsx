@@ -1,6 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
+  Ellipsis,
   Gift,
   Home,
   Map,
@@ -17,92 +18,112 @@ import { useQuery } from "@tanstack/react-query";
 import { notificationApi } from "@/lib/api";
 import { useState, type ReactNode } from "react";
 import { ZentroLogo } from "@/components/brand/ZentroLogo";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 type NavItem = {
   to: "/" | "/map" | "/menu" | "/cards" | "/rewards" | "/leaderboard" | "/profile";
   label: string;
   icon: typeof Home;
-  center?: boolean;
+
   /** Other paths that belong to this tab (e.g. Offers lives under Discover). */
   also?: (path: string) => boolean;
 };
-const isMyOffers = (path: string) => path.startsWith("/offers/mine");
-const nav: NavItem[] = [
+const isUnder = (path: string, route: string) => path === route || path.startsWith(`${route}/`);
+const isMyOffers = (path: string) => isUnder(path, "/offers/mine");
+const primaryNav: NavItem[] = [
   { to: "/", label: "Home", icon: Home },
   {
     to: "/map",
     label: "Discover",
     icon: Map,
-    also: (path) => path.startsWith("/offers") && !isMyOffers(path),
+    also: (path) => isUnder(path, "/stores") || (isUnder(path, "/offers") && !isMyOffers(path)),
   },
-  { to: "/menu", label: "Menu", icon: UtensilsCrossed },
+  { to: "/menu", label: "Menu", icon: UtensilsCrossed, also: (path) => isUnder(path, "/cart") },
   // Saved membership cards and saved offers are both "Wallet".
-  { to: "/cards", label: "Wallet", icon: WalletCards, center: true, also: isMyOffers },
+  { to: "/cards", label: "Wallet", icon: WalletCards, also: isMyOffers },
+];
+const moreNav: NavItem[] = [
   { to: "/rewards", label: "Rewards", icon: Gift },
-  { to: "/leaderboard", label: "Ranks", icon: Trophy },
+  { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
 function isActive(item: NavItem, path: string) {
   if (item.to === "/") return path === "/";
-  return path.startsWith(item.to) || Boolean(item.also?.(path));
+  return isUnder(path, item.to) || Boolean(item.also?.(path));
 }
 
-/** Dark, icon-only floating capsule nav, modeled on the current Instagram tab bar. */
-function IgStyleNav({ path }: { path: string }) {
+const bottomItem =
+  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground data-[current=true]:bg-primary/10 data-[current=true]:text-primary focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
+const sidebarItem =
+  "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[current=true]:bg-primary/10 data-[current=true]:font-bold data-[current=true]:text-primary";
+
+function BottomNav({ path }: { path: string }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[460px]" aria-label="Primary">
-      <div className="mx-3 mb-[max(10px,env(safe-area-inset-bottom))]">
-        <div className="relative flex h-16 items-center justify-between rounded-[32px] bg-card px-2 shadow-elevated border border-border">
-          {nav.map((item) => {
-            const active = isActive(item, path);
-            const Icon = item.icon;
-
-            if (item.center) {
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-label={item.label}
-                  aria-current={active ? "page" : undefined}
-                  className="relative -mt-6 flex flex-col items-center"
-                >
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black text-white shadow-[0_10px_25px_rgba(0,0,0,0.3)] transition-transform active:scale-90">
-                    <Icon size={24} strokeWidth={2.2} />
-                  </span>
-                  <span className="mt-0.5 text-[9px] font-bold text-foreground">{item.label}</span>
-                </Link>
-              );
-            }
-
-            return (
-              <Link
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto grid max-w-[460px] grid-cols-5 gap-1 border-t border-border bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]"
+      aria-label="Customer navigation"
+    >
+      {primaryNav.map((item) => (
+        <CustomerNavLink key={item.to} item={item} path={path} className={bottomItem} />
+      ))}
+      <Sheet>
+        <SheetTrigger
+          className={bottomItem}
+          data-current={moreNav.some((item) => isActive(item, path))}
+        >
+          <Ellipsis size={20} aria-hidden="true" />
+          More
+        </SheetTrigger>
+        <SheetContent
+          side="bottom"
+          aria-describedby={undefined}
+          className="mx-auto max-h-[85dvh] max-w-[460px] overflow-y-auto rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        >
+          <SheetTitle className="mb-3 px-3">More</SheetTitle>
+          <div className="space-y-1">
+            {moreNav.map((item) => (
+              <CustomerNavLink
                 key={item.to}
-                to={item.to}
-                aria-label={item.label}
-                aria-current={active ? "page" : undefined}
-                className="relative flex flex-1 flex-col items-center justify-center py-1"
-              >
-                <Icon
-                  size={20}
-                  strokeWidth={active ? 2.2 : 1.6}
-                  className={active ? "text-foreground" : "text-muted-foreground"}
-                />
-                <span
-                  className={`mt-0.5 text-[9px] font-bold transition-colors ${
-                    active ? "text-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {item.label}
-                </span>
-                {active && <span className="mt-0.5 h-1 w-1 rounded-full bg-foreground" />}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
+                item={item}
+                path={path}
+                className={sidebarItem}
+                closeSheet
+              />
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
     </nav>
   );
+}
+
+function CustomerNavLink({
+  item,
+  path,
+  className,
+  closeSheet,
+}: {
+  item: NavItem;
+  path: string;
+  className: string;
+  closeSheet?: boolean;
+}) {
+  const active = isActive(item, path);
+  const Icon = item.icon;
+  const link = (
+    <Link
+      to={item.to}
+      activeOptions={{ exact: item.to === "/", includeSearch: false }}
+      aria-current={active ? "page" : undefined}
+      data-current={active}
+      className={className}
+    >
+      <Icon size={20} aria-hidden="true" />
+      {item.label}
+    </Link>
+  );
+  return closeSheet ? <SheetClose asChild>{link}</SheetClose> : link;
 }
 /** Desktop (lg+) navigation for pages that opt into the wide layout. */
 function DesktopSidebar({ path }: { path: string }) {
@@ -111,26 +132,16 @@ function DesktopSidebar({ path }: { path: string }) {
       <Link to="/" aria-label="Zentro home" className="mb-8 inline-flex px-3 text-foreground">
         <ZentroLogo className="h-7 w-auto" title="" />
       </Link>
-      <nav aria-label="Primary" className="flex flex-col gap-1">
-        {nav.map((item) => {
-          const active = isActive(item, path);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={active ? "page" : undefined}
-              className={`flex h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-200 ${
-                active
-                  ? "bg-primary/10 font-bold text-primary dark:bg-primary/15"
-                  : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
-              {item.label}
-            </Link>
-          );
-        })}
+      <nav aria-label="Customer navigation" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
+        {primaryNav.map((item) => (
+          <CustomerNavLink key={item.to} item={item} path={path} className={sidebarItem} />
+        ))}
+        <p className="mt-3 border-t border-border px-3 pt-3 text-xs font-semibold text-muted-foreground">
+          More
+        </p>
+        {moreNav.map((item) => (
+          <CustomerNavLink key={item.to} item={item} path={path} className={sidebarItem} />
+        ))}
       </nav>
     </aside>
   );
@@ -153,15 +164,15 @@ export function MobileShell({
 
   if (wide) {
     return (
-      <div className="zentro-wide min-h-dvh overflow-x-hidden bg-background">
+      <div className="zentro-wide min-h-dvh overflow-x-clip bg-background">
         <DesktopSidebar path={path} />
-        <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col pb-28 md:max-w-3xl lg:ml-60 lg:max-w-none lg:pb-16">
+        <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl lg:ml-60 lg:max-w-none lg:pb-16">
           <div className="mx-auto flex w-full flex-1 flex-col lg:max-w-[1240px] lg:px-4">
             {children}
           </div>
         </div>
         <div className="lg:hidden">
-          <IgStyleNav path={path} />
+          <BottomNav path={path} />
         </div>
       </div>
     );
@@ -169,17 +180,17 @@ export function MobileShell({
 
   if (homeMode) {
     return (
-      <div className="zh-shell">
+      <div className="zh-shell pb-[calc(5rem+env(safe-area-inset-bottom))]">
         {children}
-        <IgStyleNav path={path} />
+        <BottomNav path={path} />
       </div>
     );
   }
 
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col overflow-x-hidden bg-background pb-28">
+    <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col overflow-x-hidden bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]">
       <div className="relative z-10 flex min-h-dvh flex-col">{children}</div>
-      <IgStyleNav path={path} />
+      <BottomNav path={path} />
     </div>
   );
 }
@@ -196,14 +207,20 @@ function getInitial(name: string | null | undefined): string {
   return name.trim().charAt(0).toUpperCase();
 }
 
+const compactAction =
+  "relative grid size-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
 export function TopBar({
   title,
   right,
   homeMode = false,
+  compact = false,
 }: {
   title?: string;
   right?: ReactNode;
   homeMode?: boolean;
+  /** Use when the page supplies its own heading and introduction. */
+  compact?: boolean;
 }) {
   const { user, loading } = useAuth();
   const { data } = useQuery({
@@ -274,6 +291,47 @@ export function TopBar({
     );
   }
 
+  if (compact) {
+    return (
+      <header className="mx-5 flex items-center justify-between gap-2 border-b border-border pb-3 pt-[max(16px,env(safe-area-inset-top))] sm:mx-7 lg:mx-8">
+        <Link
+          to="/"
+          aria-label="Zentro home"
+          className="zentro-topbar-logo inline-flex min-h-[44px] min-w-0 items-center text-foreground"
+        >
+          <ZentroLogo className="h-5 max-w-full sm:h-6" title="" />
+        </Link>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {right}
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label="Change appearance"
+            className={compactAction}
+          >
+            {resolved === "dark" ? <Moon size={17} /> : <Sun size={17} />}
+          </button>
+          <Link to="/notifications" aria-label="Notifications" className={compactAction}>
+            <Bell size={18} />
+            {unreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </Link>
+          <Link to="/profile" aria-label="Profile" className={compactAction}>
+            <AvatarImage
+              src={user?.avatar_url}
+              initial={initial}
+              className="size-8 rounded-full object-cover"
+              fallbackClassName="grid size-8 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+            />
+          </Link>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="relative z-40 px-6 pb-1 pt-[max(20px,env(safe-area-inset-top))]">
       <div className="flex items-start justify-between gap-4">
@@ -305,6 +363,7 @@ export function TopBar({
           <button
             type="button"
             onClick={cycleTheme}
+            aria-label="Change appearance"
             className="grid h-11 w-11 place-items-center rounded-full bg-card text-foreground transition-transform active:scale-95"
             style={{ boxShadow: "var(--shadow-card)" }}
           >
@@ -312,6 +371,7 @@ export function TopBar({
           </button>
           <Link
             to="/notifications"
+            aria-label="Notifications"
             className="relative grid h-12 w-12 place-items-center rounded-full bg-card transition-transform active:scale-95"
             style={{ boxShadow: "var(--shadow-card)" }}
           >
@@ -324,6 +384,7 @@ export function TopBar({
           </Link>
           <Link
             to="/profile"
+            aria-label="Profile"
             className="grid h-12 w-12 place-items-center overflow-hidden rounded-full transition-transform active:scale-95"
             style={{
               boxShadow: "var(--shadow-card)",

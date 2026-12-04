@@ -138,7 +138,7 @@ export const menuApi = {
 
   createOptionGroup: async (
     menuItemId: string | number,
-    input: Partial<MenuOptionGroup>,
+    input: Partial<Omit<MenuOptionGroup, "options">> & { options?: Partial<MenuOption>[] },
   ): Promise<MenuOptionGroup> => {
     return djangoFetch<MenuOptionGroup>(
       apiUrl(`/merchants/menu-items/${menuItemId}/option-groups/`),

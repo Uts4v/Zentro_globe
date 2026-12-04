@@ -225,11 +225,14 @@ export function MerchantOrdersPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-5">
+      <div className="workspace-heading">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Live queue</p>
-          <h1 className="font-display mt-1 text-3xl text-foreground sm:text-4xl">Today's Orders</h1>
+          <p className="workspace-kicker">Live queue</p>
+          <h1 className="workspace-title">Today's orders</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review incoming orders and track prep through to completion.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 rounded-full bg-mist px-3 py-1.5">
@@ -239,7 +242,7 @@ export function MerchantOrdersPage() {
           <button
             onClick={() => load(true)}
             disabled={refreshing}
-            className="inline-flex h-9 items-center gap-2 rounded-xl bg-mist px-4 text-xs font-medium text-foreground disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
@@ -254,7 +257,11 @@ export function MerchantOrdersPage() {
       )}
 
       {/* Fulfillment type filters */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div
+        className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"
+        role="group"
+        aria-label="Filter by order type"
+      >
         <Filter className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         {(
           [
@@ -267,7 +274,8 @@ export function MerchantOrdersPage() {
           <button
             key={f.key}
             onClick={() => setFulfillmentFilter(f.key)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+            aria-pressed={fulfillmentFilter === f.key}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-sm font-semibold whitespace-nowrap transition-colors ${
               fulfillmentFilter === f.key
                 ? "bg-primary text-primary-foreground"
                 : "bg-mist text-muted-foreground hover:bg-mist/80"
@@ -279,54 +287,56 @@ export function MerchantOrdersPage() {
         ))}
       </div>
 
-      <Column title="Incoming" count={grouped.incoming.length} accent>
-        {grouped.incoming.map((o) => (
-          <OrderCard
-            key={o.id}
-            order={o}
-            onAdvance={() => advance(o)}
-            onCancel={() => setCancelModal(o)}
-            advancing={advancing === o.id}
-            cancelling={cancelling === o.id}
-            isNew={newOrderIds.has(o.id)}
-            sym={sym}
-            merchantLogoUrl={merchantLogoUrl}
-          />
-        ))}
-        {grouped.incoming.length === 0 && <Empty text="No new orders" />}
-      </Column>
+      <div className="grid items-start gap-4 xl:grid-cols-3">
+        <Column title="Incoming" count={grouped.incoming.length} accent>
+          {grouped.incoming.map((o) => (
+            <OrderCard
+              key={o.id}
+              order={o}
+              onAdvance={() => advance(o)}
+              onCancel={() => setCancelModal(o)}
+              advancing={advancing === o.id}
+              cancelling={cancelling === o.id}
+              isNew={newOrderIds.has(o.id)}
+              sym={sym}
+              merchantLogoUrl={merchantLogoUrl}
+            />
+          ))}
+          {grouped.incoming.length === 0 && <Empty text="No new orders" />}
+        </Column>
 
-      <Column title="In progress" count={grouped.active.length}>
-        {grouped.active.map((o) => (
-          <OrderCard
-            key={o.id}
-            order={o}
-            onAdvance={() => advance(o)}
-            onCancel={o.status === "confirmed" ? () => setCancelModal(o) : undefined}
-            advancing={advancing === o.id}
-            cancelling={cancelling === o.id}
-            isNew={false}
-            sym={sym}
-            merchantLogoUrl={merchantLogoUrl}
-          />
-        ))}
-        {grouped.active.length === 0 && <Empty text="Nothing brewing" />}
-      </Column>
+        <Column title="In progress" count={grouped.active.length}>
+          {grouped.active.map((o) => (
+            <OrderCard
+              key={o.id}
+              order={o}
+              onAdvance={() => advance(o)}
+              onCancel={o.status === "confirmed" ? () => setCancelModal(o) : undefined}
+              advancing={advancing === o.id}
+              cancelling={cancelling === o.id}
+              isNew={false}
+              sym={sym}
+              merchantLogoUrl={merchantLogoUrl}
+            />
+          ))}
+          {grouped.active.length === 0 && <Empty text="No orders in progress" />}
+        </Column>
 
-      <Column title="Completed today" count={grouped.done.length}>
-        {grouped.done.map((o) => (
-          <OrderCard
-            key={o.id}
-            order={o}
-            advancing={false}
-            cancelling={false}
-            isNew={false}
-            sym={sym}
-            merchantLogoUrl={merchantLogoUrl}
-          />
-        ))}
-        {grouped.done.length === 0 && <Empty text="Day's just starting" />}
-      </Column>
+        <Column title="Completed today" count={grouped.done.length}>
+          {grouped.done.map((o) => (
+            <OrderCard
+              key={o.id}
+              order={o}
+              advancing={false}
+              cancelling={false}
+              isNew={false}
+              sym={sym}
+              merchantLogoUrl={merchantLogoUrl}
+            />
+          ))}
+          {grouped.done.length === 0 && <Empty text="No completed orders today" />}
+        </Column>
+      </div>
 
       {cancelModal && (
         <CancelOrderModal
@@ -352,25 +362,25 @@ function Column({
   children: React.ReactNode;
 }) {
   return (
-    <section>
-      <div className="mb-3 flex items-center gap-3">
-        <h2 className="font-display text-2xl text-foreground">{title}</h2>
+    <section className="min-w-0 rounded-xl border border-border bg-muted/55 p-2.5">
+      <div className="mb-2 flex items-center justify-between gap-3 px-2 py-1.5">
+        <h2 className="text-base font-bold text-foreground">{title}</h2>
         <span
           className={`grid h-6 min-w-6 place-items-center rounded-full px-2 text-[11px] font-medium ${
-            accent ? "gradient-ember text-primary-foreground" : "bg-mist text-foreground"
+            accent ? "bg-primary text-primary-foreground" : "bg-card text-foreground"
           }`}
         >
           {count}
         </span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-1">{children}</div>
     </section>
   );
 }
 
 function Empty({ text }: { text: string }) {
   return (
-    <div className="glass col-span-full rounded-2xl py-8 text-center text-sm text-muted-foreground">
+    <div className="col-span-full rounded-lg border border-dashed border-border bg-card/70 px-3 py-8 text-center text-sm text-muted-foreground">
       {text}
     </div>
   );
@@ -508,42 +518,28 @@ function OrderCard({
   const kots = (order as any).kots || [];
   const hasKots = kots.length > 0 || !!(order as any).kot_number;
 
-  const fulfillmentBadge = isDineIn || !!tableDisplay
-    ? { label: "Dine-in", icon: "🍽️", color: "bg-info/15 text-info" }
-    : isDelivery
-      ? { label: "Delivery", icon: "🚗", color: "bg-warning/15 text-warning" }
-      : { label: "Pickup", icon: "🛍️", color: "bg-success/15 text-success" };
+  const fulfillmentBadge =
+    isDineIn || !!tableDisplay
+      ? { label: "Dine-in", icon: "🍽️", color: "bg-info/15 text-info" }
+      : isDelivery
+        ? { label: "Delivery", icon: "🚗", color: "bg-warning/15 text-warning" }
+        : { label: "Pickup", icon: "🛍️", color: "bg-success/15 text-success" };
 
   return (
     <article
-      className={`glass-strong cv-auto rounded-3xl p-5 transition-all ${
-        isNew ? "ring-2 ring-ember shadow-ember animate-pulse" : ""
+      className={`min-w-0 rounded-lg border border-border bg-card p-3.5 ${
+        isNew ? "ring-1 ring-primary" : ""
       } ${isPunchCard ? "ring-2 ring-info/40" : ""}`}
     >
-      {/* Prominent Table Banner visible immediately on the outside */}
       {tableDisplay && (
-        <div className="mb-3.5 flex items-center justify-between rounded-2xl border-2 border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-amber-500 text-sm font-bold text-white shadow-xs">
-              <Utensils className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                Table Service
-              </p>
-              <p className="font-display text-lg font-bold leading-none text-foreground">
-                {tableDisplay}
-              </p>
-            </div>
-          </div>
-          <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-300">
-            DINE-IN
-          </span>
+        <div className="mb-3 flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-accent-foreground">
+          <Utensils className="size-4 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 break-words text-sm font-bold">{tableDisplay}</p>
         </div>
       )}
 
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
           {isNew && (
             <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-ember-soft px-2 py-0.5 text-xs font-medium text-ember">
               <Bell className="h-2.5 w-2.5" /> New order!
@@ -564,12 +560,7 @@ function OrderCard({
             <p className="text-xs uppercase tracking-widest text-muted-foreground">
               #{String(order.id).slice(0, 8)}
             </p>
-            {tableDisplay && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-                <Utensils className="h-3 w-3" />
-                {tableDisplay}
-              </span>
-            )}
+
             {kots.length > 1 ? (
               <span className="inline-flex items-center rounded-full bg-ember-soft px-2 py-0.5 text-xs font-bold text-ember">
                 {kots.length} KOTs
@@ -585,7 +576,9 @@ function OrderCard({
               {fulfillmentBadge.icon} {fulfillmentBadge.label}
             </span>
           </div>
-          <h3 className="font-display mt-1 text-xl text-foreground">{customerName}</h3>
+          <h3 className="mt-1 [overflow-wrap:anywhere] text-base font-bold text-foreground">
+            {customerName}
+          </h3>
           {isGuest && (
             <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               👤 Guest Order
@@ -606,8 +599,11 @@ function OrderCard({
 
       <ul className="mt-4 space-y-1.5">
         {(order.order_items ?? []).map((item) => (
-          <li key={item.id} className="flex items-center justify-between text-sm">
-            <span className="text-foreground">
+          <li
+            key={item.id}
+            className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm"
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere] text-foreground">
               {item.quantity}× {item.name}
             </span>
             <span className="numeric text-muted-foreground">
@@ -637,14 +633,14 @@ function OrderCard({
         </span>
       </div>
 
-      <div className="mt-3 flex gap-2">
-        {hasKots && (
-          kots.length > 1 ? (
+      <div className="mt-3 flex flex-wrap gap-2">
+        {hasKots &&
+          (kots.length > 1 ? (
             <div className="relative inline-block">
               <button
                 type="button"
                 onClick={() => setShowKotMenu((v) => !v)}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border border-border px-3 text-xs font-medium text-foreground hover:bg-mist"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-mist"
               >
                 <Ticket className="h-3.5 w-3.5" />
                 Print KOT ({kots.length})
@@ -712,22 +708,24 @@ function OrderCard({
                   );
                 } else {
                   printKOT(
-                    kotTicketFromOrder({ ...order, merchant_logo_url: merchantLogoUrl }, "order_items"),
+                    kotTicketFromOrder(
+                      { ...order, merchant_logo_url: merchantLogoUrl },
+                      "order_items",
+                    ),
                   );
                 }
               }}
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-mist"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold text-foreground hover:bg-mist"
             >
               <Ticket className="h-3.5 w-3.5" />
               Print KOT
             </button>
-          )
-        )}
+          ))}
         {next && onAdvance && (
           <button
             onClick={onAdvance}
             disabled={advancing}
-            className="inline-flex flex-1 h-11 items-center justify-center gap-2 rounded-2xl bg-ink text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
             {advancing ? (
               <Loader2 className="h-4 w-4 animate-spin" />

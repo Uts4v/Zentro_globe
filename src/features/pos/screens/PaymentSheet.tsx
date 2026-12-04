@@ -318,9 +318,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   const [selectedDebitAccount, setSelectedDebitAccount] = useState<string>("");
   const [reference, setReference] = useState("");
   const [qrConfirmed, setQrConfirmed] = useState(false);
-  const [splitState, setSplitState] = useState<SplitPaymentState>(() =>
-    emptySplitPaymentState(),
-  );
+  const [splitState, setSplitState] = useState<SplitPaymentState>(() => emptySplitPaymentState());
   const [splitLegIds, setSplitLegIds] = useState(() => ({
     qrMutationId: safeUuid(),
     cashMutationId: safeUuid(),
@@ -391,9 +389,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   const hasCashMethod = availableMethods.some((m) => m.key === "cash");
   const methodOptions = useMemo(
     () =>
-      qr && qrMethod && hasCashMethod
-        ? [...availableMethods, SPLIT_METHOD]
-        : availableMethods,
+      qr && qrMethod && hasCashMethod ? [...availableMethods, SPLIT_METHOD] : availableMethods,
     [availableMethods, qr, qrMethod, hasCashMethod],
   );
   const activeMethod = methodOptions.find((m) => m.key === method);
@@ -482,15 +478,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
               "The selected items could not be found on the saved order. Reapply the discount.",
             );
           }
-          const mapped = mapCartLineKeysToOrderItemIds(
-            orderItems,
-            cart,
-            pendingDiscount.lineKeys,
-          );
+          const mapped = mapCartLineKeysToOrderItemIds(orderItems, cart, pendingDiscount.lineKeys);
           if (mapped.missing.length > 0) {
-            throw new Error(
-              "The selected items are no longer in the cart. Reapply the discount.",
-            );
+            throw new Error("The selected items are no longer in the cart. Reapply the discount.");
           }
           orderItemIds = mapped.ids;
         }
@@ -743,7 +733,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         setPlacedKot(kot);
         setPlacedOffline(true);
         setOrderPlaced(true);
-        try { playOrderNotificationSound(0.7); } catch {}
+        try {
+          playOrderNotificationSound(0.7);
+        } catch {}
       } catch (err: any) {
         setError(err?.message || "Failed to store offline order.");
       }
@@ -763,7 +755,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         setDiscountAppliedTo(null);
         setPlacedOffline(false);
         setOrderPlaced(true);
-        try { playOrderNotificationSound(0.7); } catch {}
+        try {
+          playOrderNotificationSound(0.7);
+        } catch {}
         try {
           const r = await posReceiptData(placedUuid);
           setPlacedKot(kotTicketFromReceipt(r));
@@ -851,7 +845,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         setReceiptData(bill);
         setPlacedKot(kot);
         clearCart();
-        try { playOrderNotificationSound(0.7); } catch {}
+        try {
+          playOrderNotificationSound(0.7);
+        } catch {}
       } catch (err: any) {
         setError(err?.message || "Failed to process offline checkout.");
       }
@@ -867,12 +863,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         const { uuid: targetOrderUuid, total: serverTotal } = await ensureServerOrder();
         if (method === "split") {
           if (!qrMethod) throw new Error("No QR payment method is configured.");
-          const split = buildSplitPaymentLegs(
-            serverTotal,
-            splitState,
-            qrMethod.key,
-            splitLegIds,
-          );
+          const split = buildSplitPaymentLegs(serverTotal, splitState, qrMethod.key, splitLegIds);
           await posCreateSplitPayment({
             order_id: targetOrderUuid,
             shift_id: activeShift?.id ?? "",
@@ -918,7 +909,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         setPaymentMutationId(safeUuid());
         setSplitState(emptySplitPaymentState());
         setSplitLegIds({ qrMutationId: safeUuid(), cashMutationId: safeUuid() });
-        try { playOrderNotificationSound(0.7); } catch {}
+        try {
+          playOrderNotificationSound(0.7);
+        } catch {}
         setLoadingReceipt(true);
         try {
           const receipt = await posReceiptData(targetOrderUuid);
@@ -1163,27 +1156,34 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
       >
         <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
-        <div className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
+        <div className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card shadow-xl sm:rounded-2xl">
           <div className="flex items-center justify-between border-b border-border px-6 py-4">
-            <h3 id="payment-sheet-dinein-title" className="text-base font-bold text-foreground">
+            <h3
+              id="payment-sheet-dinein-title"
+              className="text-xl font-extrabold tracking-tight text-foreground"
+            >
               Confirm Dine-In Order
             </h3>
             <button
               aria-label="Close"
               onClick={onClose}
-              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+              className="grid size-[44px] place-items-center rounded-lg text-muted-foreground hover:bg-muted"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="border-b border-border px-6 py-4 text-center">
-            <p className="text-xs text-muted-foreground">Order total</p>
-            <p className="numeric mt-1 text-3xl font-bold text-ink">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b border-border bg-secondary/50 px-4 py-3 sm:px-6">
+            <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              Order total
+            </p>
+            <p className="numeric max-w-full [overflow-wrap:anywhere] text-2xl font-extrabold text-foreground">
               {formatCurrency(total, currencySymbol)}
             </p>
             {selectedTableId && (
-              <p className="mt-1 text-xs text-muted-foreground">Table will be assigned on order</p>
+              <p className="w-full text-xs text-muted-foreground">
+                Table will be assigned on order
+              </p>
             )}
           </div>
 
@@ -1194,14 +1194,16 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
           </div>
 
           {error && (
-            <div className="mx-6 mb-2 rounded-xl bg-red-50 p-3 text-xs text-red-600">{error}</div>
+            <div className="mx-6 mb-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
+              {error}
+            </div>
           )}
 
           <div className="px-6 pb-6">
             <button
               onClick={handlePlaceOrder}
               disabled={!canSubmit}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ember py-3.5 text-sm font-bold text-white shadow-[var(--shadow-ember)] transition-all hover:brightness-105 disabled:opacity-40"
+              className="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
             >
               {submitting ? (
                 <>
@@ -1231,23 +1233,28 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
     >
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
+      <div className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card shadow-xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <h3 id="payment-sheet-title" className="text-base font-bold text-foreground">
+          <h3
+            id="payment-sheet-title"
+            className="text-xl font-extrabold tracking-tight text-foreground"
+          >
             Payment
           </h3>
           <button
             aria-label="Close"
             onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+            className="grid size-[44px] place-items-center rounded-lg text-muted-foreground hover:bg-muted"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="border-b border-border px-6 py-4 text-center">
-          <p className="text-xs text-muted-foreground">Amount to pay</p>
-          <p className="numeric mt-1 text-3xl font-bold text-ink">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b border-border bg-secondary/50 px-4 py-3 sm:px-6">
+          <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            Amount to pay
+          </p>
+          <p className="numeric max-w-full [overflow-wrap:anywhere] text-2xl font-extrabold text-foreground">
             {formatCurrency(total, currencySymbol)}
           </p>
         </div>
@@ -1260,12 +1267,15 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
               <button
                 key={pm.key}
                 onClick={() => setMethod(pm.key as PaymentMethod)}
-                className={`flex flex-col items-center gap-1.5 rounded-xl p-3 text-xs font-medium transition-colors ${
-                  active ? "bg-ink text-white" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                aria-pressed={active}
+                className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-xs font-bold transition-colors ${
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted"
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span className="truncate">{pm.label}</span>
+                <span className="[overflow-wrap:anywhere]">{pm.label}</span>
               </button>
             );
           })}
@@ -1310,14 +1320,14 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
               placeholder="0.00"
               min={0}
               step="0.10"
-              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-lg font-bold focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
+              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-lg font-bold focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
               {Array.from(new Set([total, Math.ceil(total), 10, 20, 50, 100])).map((amt, i) => (
                 <button
                   key={`${amt}-${i}`}
                   onClick={() => setCashReceived(amt.toFixed(2))}
-                  className="min-h-[44px] flex-1 rounded-lg bg-muted px-1 py-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/80"
+                  className="numeric min-h-[44px] rounded-lg border border-border bg-card px-1 py-2 text-xs font-bold text-foreground hover:bg-muted"
                 >
                   {amt === total ? "Exact" : formatCurrency(amt, currencySymbol)}
                 </button>
@@ -1346,7 +1356,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="e.g. TXN-123456"
-              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
+              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
         )}
@@ -1361,7 +1371,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="e.g. TXN-123456"
-              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
+              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
         )}
@@ -1422,14 +1432,16 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         )}
 
         {error && (
-          <div className="mx-6 mb-2 rounded-xl bg-red-50 p-3 text-xs text-red-600">{error}</div>
+          <div className="mx-6 mb-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
+            {error}
+          </div>
         )}
 
         <div className="px-6 pb-6">
           <button
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-ember py-3.5 text-sm font-bold text-white shadow-[var(--shadow-ember)] transition-all hover:brightness-105 disabled:opacity-40"
+            className="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
           >
             {submitting ? (
               <>

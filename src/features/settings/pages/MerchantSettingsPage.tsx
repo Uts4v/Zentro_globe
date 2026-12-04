@@ -6,7 +6,6 @@ import { apiUrl } from "@/lib/django-api-base";
 import { uploadPaymentQr as uploadPaymentQrFile } from "@/lib/image-upload";
 import { toast } from "sonner";
 import {
-  Settings,
   Save,
   Loader2,
   Plus,
@@ -95,8 +94,7 @@ export function MerchantSettingsPage() {
   const [error, setError] = useState("");
   const [qrUploading, setQrUploading] = useState(false);
   const [qrDragOver, setQrDragOver] = useState(false);
-  // Kept separate from `error`: that banner belongs to the top of the page, so a
-  // tax or save failure must not surface under the Payment QR section.
+  // Keep QR upload errors next to the upload controls, separate from save errors.
   const [qrError, setQrError] = useState("");
   const qrInputRef = useRef<HTMLInputElement>(null);
 
@@ -119,9 +117,9 @@ export function MerchantSettingsPage() {
     setProfile((p) =>
       p
         ? {
-          ...p,
-          tax_components: [...(p.tax_components || []), { name: "", rate: 0 }],
-        }
+            ...p,
+            tax_components: [...(p.tax_components || []), { name: "", rate: 0 }],
+          }
         : p,
     );
   }
@@ -130,9 +128,9 @@ export function MerchantSettingsPage() {
     setProfile((p) =>
       p
         ? {
-          ...p,
-          tax_components: (p.tax_components || []).filter((_, i) => i !== index),
-        }
+            ...p,
+            tax_components: (p.tax_components || []).filter((_, i) => i !== index),
+          }
         : p,
     );
   }
@@ -141,16 +139,16 @@ export function MerchantSettingsPage() {
     setProfile((p) =>
       p
         ? {
-          ...p,
-          tax_components: (p.tax_components || []).map((c, i) =>
-            i === index
-              ? {
-                ...c,
-                [field]: field === "rate" ? Number.parseFloat(value) || 0 : value,
-              }
-              : c,
-          ),
-        }
+            ...p,
+            tax_components: (p.tax_components || []).map((c, i) =>
+              i === index
+                ? {
+                    ...c,
+                    [field]: field === "rate" ? Number.parseFloat(value) || 0 : value,
+                  }
+                : c,
+            ),
+          }
         : p,
     );
   }
@@ -165,10 +163,10 @@ export function MerchantSettingsPage() {
     setProfile((p) =>
       p
         ? {
-          ...p,
-          currency_code: currency.code,
-          currency_symbol: currency.symbol,
-        }
+            ...p,
+            currency_code: currency.code,
+            currency_symbol: currency.symbol,
+          }
         : p,
     );
   }
@@ -219,10 +217,10 @@ export function MerchantSettingsPage() {
       setProfile((p) =>
         p
           ? {
-            ...p,
-            payment_qr_url: absoluteMediaUrl(url),
-            payment_qr_name: p.payment_qr_name || "Bank QR",
-          }
+              ...p,
+              payment_qr_url: absoluteMediaUrl(url),
+              payment_qr_name: p.payment_qr_name || "Bank QR",
+            }
           : p,
       );
       toast.success("Payment QR uploaded. Remember to press Save to publish it.");
@@ -329,28 +327,46 @@ export function MerchantSettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-full bg-mist">
-          <Settings className="h-5 w-5 text-ink" />
-        </div>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <div className="workspace-heading">
         <div>
-          <h1 className="font-display text-3xl text-foreground">Settings</h1>
-          <p className="text-xs text-muted-foreground">
-            Configure tax, currency, and system-wide settings
+          <p className="workspace-kicker">Store administration</p>
+          <h1 className="workspace-title">Settings</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage pricing, payments, and how this store operates.
           </p>
         </div>
       </div>
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
-      )}
+      <nav
+        aria-label="Settings sections"
+        className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-2"
+      >
+        {(
+          [
+            ["settings-currency", "Currency"],
+            ["settings-tax", "Tax"],
+            ["settings-receipts", "Receipts"],
+            ["settings-payments", "Payments"],
+            ["settings-account", "Account"],
+            ["settings-browser", "This browser"],
+          ] as const
+        ).map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-primary hover:bg-accent"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
 
       {/* ── Currency ──────────────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section
+        id="settings-currency"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
         <div className="flex items-center gap-2 mb-4">
           <Store className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">Currency</h2>
@@ -386,7 +402,10 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Tax Configuration ──────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section
+        id="settings-tax"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <span className="text-sm font-bold text-foreground uppercase tracking-wider">
@@ -403,12 +422,14 @@ export function MerchantSettingsPage() {
             role="switch"
             aria-checked={profile.tax_enabled}
             aria-label="Enable tax"
-            className={`relative h-6 w-11 rounded-full transition-colors ${profile.tax_enabled ? "bg-ink" : "bg-border"
-              }`}
+            className={`relative h-6 w-11 rounded-full transition-colors ${
+              profile.tax_enabled ? "bg-ink" : "bg-border"
+            }`}
           >
             <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${profile.tax_enabled ? "left-[22px]" : "left-0.5"
-                }`}
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${
+                profile.tax_enabled ? "left-[22px]" : "left-0.5"
+              }`}
             />
           </button>
         </div>
@@ -501,7 +522,7 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── GST / Tax Identification ────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-center gap-2 mb-2">
           <FileText className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
@@ -509,31 +530,32 @@ export function MerchantSettingsPage() {
           </h2>
         </div>
         <p className="mb-4 text-xs text-muted-foreground">
-          Enter your Goods and Services Tax (GST) or Tax Identification Number. It will automatically
-          be displayed directly below your company name on every printed or downloaded bill, receipt, and invoice.
+          Enter your Goods and Services Tax (GST) or Tax Identification Number. It will
+          automatically be displayed directly below your company name on every printed or downloaded
+          bill, receipt, and invoice.
         </p>
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            GST Number
-          </label>
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">GST Number</label>
           <input
             type="text"
             placeholder="e.g. 27ABCDE1234F1Z5"
             value={profile.gst_number ?? ""}
-            onChange={(e) =>
-              setProfile((p) => (p ? { ...p, gst_number: e.target.value } : p))
-            }
+            onChange={(e) => setProfile((p) => (p ? { ...p, gst_number: e.target.value } : p))}
             maxLength={50}
             className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
           />
           <p className="mt-1.5 text-[11px] text-muted-foreground">
-            Leave blank if you do not have a GST number. When empty, the GST line will be hidden on all bills and receipts.
+            Leave blank if you do not have a GST number. When empty, the GST line will be hidden on
+            all bills and receipts.
           </p>
         </div>
       </section>
 
       {/* ── Bill / Receipt ──────────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section
+        id="settings-receipts"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
         <div className="flex items-center gap-2 mb-2">
           <FileText className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
@@ -566,7 +588,7 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Service charge ─────────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <h2 className="mb-1 text-sm font-bold text-foreground uppercase tracking-wider">
           Service Charge
         </h2>
@@ -612,7 +634,7 @@ export function MerchantSettingsPage() {
       />
 
       {/* ── Notification sounds ───────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <div className="mb-1 flex items-center gap-2">
           <Bell className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
@@ -659,7 +681,10 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Payment methods ────────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section
+        id="settings-payments"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
         <div className="mb-1 flex items-center gap-2">
           <Zap className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
@@ -678,8 +703,9 @@ export function MerchantSettingsPage() {
             return (
               <div
                 key={option.key}
-                className={`rounded-2xl border px-4 py-3 transition-colors ${on ? "border-ink bg-ink/[0.03]" : "border-border"
-                  }`}
+                className={`rounded-2xl border px-4 py-3 transition-colors ${
+                  on ? "border-ink bg-ink/[0.03]" : "border-border"
+                }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <label className="flex flex-1 cursor-pointer items-center gap-3">
@@ -715,7 +741,7 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Payment QR ─────────────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <div className="mb-1 flex items-center gap-2">
           <QrCode className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">Payment QR</h2>
@@ -809,8 +835,9 @@ export function MerchantSettingsPage() {
             onDragLeave={() => setQrDragOver(false)}
             onDrop={handleQrDrop}
             disabled={qrUploading}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium text-foreground transition-colors disabled:opacity-50 ${qrDragOver ? "border-ember bg-ember/10" : "border-border hover:bg-mist"
-              }`}
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium text-foreground transition-colors disabled:opacity-50 ${
+              qrDragOver ? "border-ember bg-ember/10" : "border-border hover:bg-mist"
+            }`}
           >
             {qrUploading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -871,7 +898,7 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Summary ──────────────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
         <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
           Configuration Summary
         </h2>
@@ -885,9 +912,7 @@ export function MerchantSettingsPage() {
           {profile.gst_number ? (
             <div className="flex items-center justify-between rounded-2xl bg-mist px-4 py-3">
               <span className="text-sm text-foreground">GST Number</span>
-              <span className="font-medium text-sm text-foreground">
-                {profile.gst_number}
-              </span>
+              <span className="font-medium text-sm text-foreground">{profile.gst_number}</span>
             </div>
           ) : null}
           <div className="flex items-center justify-between rounded-2xl bg-mist px-4 py-3">
@@ -905,10 +930,11 @@ export function MerchantSettingsPage() {
           <div className="flex items-center justify-between rounded-2xl bg-mist px-4 py-3">
             <span className="text-sm text-foreground">Tax Status</span>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${profile.tax_enabled
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                profile.tax_enabled
                   ? "bg-emerald-100 text-emerald-700"
                   : "bg-muted text-muted-foreground"
-                }`}
+              }`}
             >
               {profile.tax_enabled ? "Enabled" : "Disabled"}
             </span>
@@ -946,7 +972,10 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Account security ────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section
+        id="settings-account"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
         <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
           Account Security
         </h2>
@@ -965,7 +994,10 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── This browser ───────────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6">
+      <section
+        id="settings-browser"
+        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+      >
         <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
           This Browser
         </h2>
@@ -978,25 +1010,32 @@ export function MerchantSettingsPage() {
       </section>
 
       {/* ── Save ──────────────────────────────────────────────────────── */}
-      <button
-        onClick={handleSave}
-        disabled={saving}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50 transition-opacity"
-      >
-        {saving ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : saved ? (
-          <Check className="h-4 w-4" />
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-sm sm:px-4">
+        {error ? (
+          <p role="alert" className="flex min-w-0 items-center gap-2 text-sm text-destructive">
+            <AlertTriangle className="size-4 shrink-0" /> {error}
+          </p>
         ) : (
-          <Save className="h-4 w-4" />
+          <p role="status" className="text-sm text-muted-foreground">
+            {saved ? "Settings saved." : "Changes apply across the store."}
+          </p>
         )}
-        {saved ? "Saved Successfully" : "Save Settings"}
-      </button>
-
-      <p className="text-center text-xs text-muted-foreground pb-8">
-        These settings are the single source of truth for your entire system. POS, orders, invoices,
-        reports, and analytics will use these configurations.
-      </p>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {saving ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : saved ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
+          {saving ? "Saving…" : saved ? "Saved" : "Save settings"}
+        </button>
+      </div>
 
       <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
     </div>

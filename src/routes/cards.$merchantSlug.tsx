@@ -10,5 +10,5 @@ export const Route = createFileRoute("/cards/$merchantSlug")({
 
 function CardDetailPage() {
   const { merchantSlug } = Route.useParams();
-  return <MembershipCardDetail merchantSlug={merchantSlug} />;
+  return <MembershipCardDetail key={merchantSlug} merchantSlug={merchantSlug} />;
 }

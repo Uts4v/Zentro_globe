@@ -1,4 +1,5 @@
 import type {
+  MenuItem,
   MenuItemSelectable,
   MenuOption,
   MenuOptionGroup,
@@ -7,6 +8,12 @@ import type {
 
 /** A product that can be priced/selected, however it was loaded. */
 export type PricedItem = MenuItemSelectable;
+
+export function menuItemStatus(item: Pick<MenuItem, "status" | "is_available">) {
+  if (item.status === "archived") return "Archived";
+  if (item.status === "draft") return "Draft";
+  return item.is_available ? "Available" : "Unavailable";
+}
 
 /**
  * Client-side helpers that mirror the server's pricing rules (config/menu_pricing.py).
