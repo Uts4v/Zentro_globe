@@ -3,9 +3,9 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { CheckCircle2, Copy, Info, ReceiptText, Check, TimerOff, X } from "lucide-react";
-import type { OfferClaim } from "@/lib/api/offers";
-import { formatCurrency } from "@/lib/currency";
-import { cn } from "@/lib/utils";
+import type { OfferClaim } from "@/features/offers/api/offers";
+import { formatCurrency } from "@/shared/lib/currency";
+import { cn } from "@/shared/lib/utils";
 import { claimState, formatDate, formatDateTime } from "../lib/format";
 import { btnPrimary, btnSecondary, microLabel } from "../lib/ui";
 import { VoucherTicket } from "./VoucherTicket";
@@ -101,7 +101,7 @@ export function VoucherModal({
 
   const sheet = (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-[#0b1a19]/60 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 sm:items-center sm:p-6"
+      className="fixed inset-0 z-80 flex items-end justify-center bg-[#0b1a19]/60 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 sm:items-center sm:p-6"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

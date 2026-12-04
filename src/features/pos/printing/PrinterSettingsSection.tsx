@@ -49,24 +49,9 @@ import {
 import { testTicketToEscPos } from "./escpos";
 import { makeAgentInstallerBat } from "./agent-installer";
 import type { TicketPaper } from "./ticket-style";
+import { printerFormDefaults, type PrinterFormValues } from "./defaults/printer.defaults";
 
 const DOC_TYPES: PrintDocType[] = ["kot", "bill", "zreport"];
-
-interface FormState {
-  editingId: string | null;
-  name: string;
-  connection: PrinterConnection;
-  address: string;
-  paper: TicketPaper;
-}
-
-const EMPTY_FORM: FormState = {
-  editingId: null,
-  name: "",
-  connection: "network",
-  address: "",
-  paper: "80mm",
-};
 
 const FIELD =
   "w-full rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink";
@@ -76,7 +61,7 @@ export function PrinterSettingsSection() {
   const [bridge, setBridge] = useState<"checking" | "online" | "offline">("checking");
   const [osPrinters, setOsPrinters] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<PrinterFormValues>(printerFormDefaults);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [devices, setDevices] = useState<BridgePrinterDevice[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -154,7 +139,7 @@ export function PrinterSettingsSection() {
   }, []);
 
   function startAdd() {
-    setForm(EMPTY_FORM);
+    setForm(printerFormDefaults);
     setFormOpen(true);
   }
 

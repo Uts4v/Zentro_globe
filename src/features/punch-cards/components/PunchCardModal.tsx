@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { MerchantPunchCard } from "@/lib/api";
-import { Modal, FL, inputCls } from "@/components/LoyaltyShared";
+import { MerchantPunchCard } from "@/shared/types/api.types";
+import { Modal, FL, inputCls } from "@/shared/components/LoyaltyShared";
 import { Upload, Image as ImageIcon, Smile, Palette } from "lucide-react";
 
 const EMOJI_PRESETS = [
@@ -90,7 +90,7 @@ export function PunchCardModal({
                 return (
                   <div
                     key={i}
-                    className="w-[30px] h-[30px] rounded-full flex items-center justify-center text-[13px] font-medium"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-medium"
                     style={{
                       background: filled ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.75)",
                       backdropFilter: filled ? undefined : "blur(8px)",

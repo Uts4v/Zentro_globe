@@ -497,23 +497,17 @@ def menu_item_option_groups(request, pk):
         groups = menu_item.option_groups.all().order_by("display_order", "id")
         return Response(MenuOptionGroupSerializer(groups, many=True).data)
 
-    data = request.data.copy()
-    nested_options = data.pop("options", [])
-
-    serializer = MenuOptionGroupSerializer(data=data)
+    serializer = MenuOptionGroupSerializer(data=request.data)
     if not serializer.is_valid():
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    group = serializer.save(merchant=merchant, menu_item=menu_item)
-
-    created_options = []
-    for i, option_data in enumerate(nested_options):
-        option_data = dict(option_data)
-        option_data.setdefault("display_order", i)
-        oser = MenuOptionSerializer(data=option_data)
-        if not oser.is_valid():
-            return Response(oser.errors, status=status.HTTP_400_BAD_REQUEST)
-        created_options.append(oser.save(merchant=merchant, group=group))
+    # A reused group must arrive with all of its choices, or not at all.
+    nested_options = serializer.validated_data.pop("options", [])
+    with db_transaction.atomic():
+        group = serializer.save(merchant=merchant, menu_item=menu_item)
+        for index, choice in enumerate(nested_options):
+            choice.setdefault("display_order", index)
+            MenuOption.objects.create(merchant=merchant, group=group, **choice)
 
     return Response(
         MenuOptionGroupSerializer(group).data,

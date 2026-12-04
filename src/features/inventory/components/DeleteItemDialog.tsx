@@ -4,7 +4,10 @@
 // kept. Remaining stock is removed with a recorded fix, never silently.
 import { useState } from "react";
 import { toast } from "sonner";
-import { inventoryApi, type InventoryItem } from "@/lib/api";
+import {
+  inventoryApi,
+  type InventoryItem,
+} from "@/features/inventory/api/inventory";
 import { ConfirmDialog, errorMessage, formatQty } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";

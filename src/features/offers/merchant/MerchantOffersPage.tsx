@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Copy, Link2, Pencil, Plus, ScanLine, TicketPercent } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useAuth } from "@/lib/auth";
-import { merchantOffersApi, type Campaign } from "@/lib/api/offers";
+import { Button } from "@/shared/components/ui/button";
+import { useAuth } from "@/shared/lib/auth";
+import { merchantOffersApi, type Campaign } from "@/features/offers/api/offers";
 import { CampaignWizard } from "./CampaignWizard";
 import { CampaignStatsModal } from "./CampaignStatsModal";
+import { useMerchantCampaigns } from "../hooks/useOfferQueries";
 
 const STATUS_STYLE: Record<Campaign["effective_status"], string> = {
   active: "bg-emerald-100 text-emerald-700",
@@ -22,10 +23,7 @@ export function MerchantOffersPage() {
   const { merchantProfile } = useAuth();
   const currencySymbol = merchantProfile?.currency_symbol || "Rs";
   const queryClient = useQueryClient();
-  const campaigns = useQuery({
-    queryKey: ["offers", "merchant"],
-    queryFn: () => merchantOffersApi.list(),
-  });
+  const campaigns = useMerchantCampaigns();
   const [editing, setEditing] = useState<Campaign | "new" | null>(null);
   const [statsFor, setStatsFor] = useState<Campaign | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);

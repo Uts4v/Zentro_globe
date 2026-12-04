@@ -4,7 +4,7 @@ import { offlineOrders, OfflineKOT } from "../offline/db";
 import { printKOT, type KOTTicketData } from "../printing/kot-markup";
 import { tableLabel } from "../printing/table-label";
 import { useOnlineStatus, useSyncRevision } from "../offline/hooks";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { usePosStore } from "../store";
 
 /**
@@ -103,7 +103,7 @@ export default function PendingOfflineKOTs() {
                 ) : tableName ? (
                   <span
                     title={tableName}
-                    className="max-w-[6.5rem] shrink-0 truncate rounded-md bg-ink/10 px-2 py-1 text-[10px] font-semibold text-foreground"
+                    className="max-w-26 shrink-0 truncate rounded-md bg-ink/10 px-2 py-1 text-[10px] font-semibold text-foreground"
                   >
                     {tableName}
                   </span>

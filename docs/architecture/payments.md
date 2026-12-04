@@ -2,8 +2,8 @@
 
 > Evidence: `backend/pos/views.py` (`create_payment`, `split_payment`, `refund`,
 > `create_pos_payment`), `backend/orders/views.py` (`promote_to_guest`, payment callbacks),
-> `src/features/pos/api/index.ts` (posPaymentApi), `src/routes/pos.tsx`,
-> `src/routes/merchant.orders.tsx`, `src/features/transactions/pages/CartPage.tsx`.
+> `src/features/pos/api/index.ts` (posPaymentApi), `src/router/routes/pos.tsx`,
+> `src/router/routes/merchant.orders.tsx`, `src/features/transactions/pages/CartPage.tsx`.
 > Money is **shift-scoped** (a POS cash/money ledger per open shift).
 
 ## Where money actually lives

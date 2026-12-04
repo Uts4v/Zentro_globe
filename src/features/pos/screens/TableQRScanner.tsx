@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { Html5Qrcode } from "html5-qrcode";
 import { CameraOff, X, Loader2 } from "lucide-react";
-import { tableApi } from "@/lib/api";
-import { useStore } from "@/lib/store";
+import { tableApi } from "@/features/tables/api/tables";
+import { useStore } from "@/shared/lib/store";
 
 interface TableQRScannerProps {
   onClose: () => void;
@@ -348,7 +348,7 @@ export function TableQRScanner({ onClose }: TableQRScannerProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="table-qr-scanner-title"
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 p-4"
     >
       <div className="relative w-full max-w-sm rounded-2xl bg-card p-4">
         <button

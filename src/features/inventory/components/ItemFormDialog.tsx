@@ -2,25 +2,23 @@
 // "Add Stock Item" asks five plain questions. Everything else lives under
 // Advanced. Editing never changes the quantity in stock.
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, Loader2, Plus, X } from "lucide-react";
 import {
   InventoryApiError,
   inventoryApi,
-  menuApi,
   type InventoryItem,
   type InventoryUnit,
   type ItemType,
-} from "@/lib/api";
-import { Button } from "@/components/ui/button";
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/components/ui/dialog";
 import {
   ChoiceGroup,
   Field,
@@ -30,14 +28,9 @@ import {
 } from "@/features/inventory/components/bits";
 import { LocationSelect } from "@/features/inventory/components/ItemPicker";
 import { copy } from "@/features/inventory/copy";
-import {
-  P,
-  useCategories,
-  useInventory,
-  useLocations,
-  useSuppliers,
-  useUnits,
-} from "@/features/inventory/context";
+import { P, useInventory } from "@/features/inventory/context";
+import { useCategories, useLocations, useSuppliers, useUnits } from "@/features/inventory/hooks/useInventoryQueries";
+import { useInventoryMenuItems } from "../hooks/useInventoryQueries";
 
 const c = copy.itemForm;
 const ITEM_TYPES: ItemType[] = ["INGREDIENT", "PREPARED", "DIRECT_SALE", "SUPPLY"];
@@ -154,12 +147,7 @@ export function ItemFormDialog({
   const [formError, setFormError] = useState("");
   const [duplicate, setDuplicate] = useState<{ id: number; name: string } | null>(null);
 
-  const menuItems = useQuery({
-    queryKey: ["inventory", "menu-items"],
-    queryFn: () => menuApi.myItems(),
-    enabled: open && showAdvanced,
-    staleTime: 300_000,
-  });
+  const menuItems = useInventoryMenuItems(open, showAdvanced);
 
   useEffect(() => {
     if (!open) return;

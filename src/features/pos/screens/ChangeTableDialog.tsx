@@ -299,7 +299,7 @@ export default function ChangeTableDialog({
                                 </span>
                               )}
                               <span
-                                className={`w-full break-words pr-5 text-base font-bold leading-tight ${
+                                className={`w-full wrap-break-word pr-5 text-base font-bold leading-tight ${
                                   isSelected ? "text-ember" : "text-foreground"
                                 }`}
                               >

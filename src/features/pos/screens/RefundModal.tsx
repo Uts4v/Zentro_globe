@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { posProcessRefund, PosOrder } from "../api";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { AlertCircle, Loader2, X, RotateCcw, DollarSign } from "lucide-react";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 
 interface RefundModalProps {
   order: PosOrder;

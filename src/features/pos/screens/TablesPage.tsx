@@ -9,8 +9,8 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { formatCurrency } from "@/shared/lib/currency";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { posListTableStatuses, type PosTableStatus } from "../api";
 import { subscribePosRealtime } from "../realtime";
 import { useOnlineStatus } from "../offline/hooks";
@@ -135,12 +135,13 @@ export default function TablesPage() {
   const freeCount = tables.length - occupiedCount;
 
   return (
-    <div className="mx-auto max-w-5xl p-4 lg:p-6">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Armchair className="h-5 w-5 text-ember" />
-            <h1 className="text-xl font-bold text-foreground">Tables</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[2rem]">
+              Tables
+            </h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-2.5 py-0.5 text-xs font-bold text-success">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
@@ -150,36 +151,37 @@ export default function TablesPage() {
             </span>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Move an open dine-in bill to a free table. The old table becomes available.
+            Check availability and move open dine-in bills.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void load(false)}
           disabled={loading || refreshing}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${loading || refreshing ? "animate-spin" : ""}`} />
           Refresh
         </button>
       </div>
 
-      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="rounded-2xl border border-border bg-card p-3 sm:p-4">
-          <p className="text-xs font-medium text-muted-foreground">Tables</p>
-          <p className="mt-1 text-2xl font-bold text-foreground">{tables.length}</p>
-        </div>
-        <div className="rounded-2xl border border-amber-300/50 bg-amber-50 p-3 dark:bg-amber-500/10 sm:p-4">
-          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Occupied</p>
-          <p className="mt-1 text-2xl font-bold text-amber-700 dark:text-amber-400">
-            {occupiedCount}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-success/25 bg-success/5 p-3 sm:p-4">
-          <p className="text-xs font-medium text-success">Free</p>
-          <p className="mt-1 text-2xl font-bold text-success">{freeCount}</p>
-        </div>
-      </div>
+      <dl className="mb-4 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-card">
+        {[
+          { label: "Tables", count: tables.length, dot: "bg-muted-foreground" },
+          { label: "Occupied", count: occupiedCount, dot: "bg-warning" },
+          { label: "Available", count: freeCount, dot: "bg-success" },
+        ].map(({ label, count, dot }) => (
+          <div key={label} className="min-w-0 p-2.5 sm:p-3.5">
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <span className={`size-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
+              {label}
+            </dt>
+            <dd className="numeric mt-1 text-xl leading-none font-extrabold text-foreground">
+              {count}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -210,7 +212,7 @@ export default function TablesPage() {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search table or area..."
               aria-label="Search tables"
-              className="h-11 w-full rounded-xl border border-border bg-background pl-10 pr-4 text-sm focus:border-ember focus:outline-none focus:ring-1 focus:ring-ember"
+              className="min-h-[44px] w-full rounded-lg border border-border bg-card pl-10 pr-4 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
         )}
@@ -238,7 +240,7 @@ export default function TablesPage() {
           <p className="mt-3 text-sm">Loading tables...</p>
         </div>
       ) : tables.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border py-14 text-center">
+        <div className="rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center">
           <Armchair className="mx-auto h-9 w-9 text-muted-foreground/50" />
           <p className="mt-3 text-sm font-semibold text-foreground">No tables set up</p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -246,22 +248,20 @@ export default function TablesPage() {
           </p>
         </div>
       ) : shown.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border py-14 text-center text-sm text-muted-foreground">
+        <div className="rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center text-sm text-muted-foreground">
           No tables match your search.
         </div>
       ) : (
         <div className="space-y-6">
           {groups.map((group) => (
             <section key={group.key}>
-              <div className="mb-2 flex items-center gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                  {group.title}
-                </h2>
+              <div className="mb-3 flex items-center gap-2 border-b border-border pb-2">
+                <h2 className="text-base font-extrabold text-foreground">{group.title}</h2>
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                   {group.tables.length}
                 </span>
               </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-3">
                 {group.tables.map((table) => {
                   const bill = table.bill;
                   const hasMultipleBills = table.open_bill_count > 1;
@@ -269,29 +269,34 @@ export default function TablesPage() {
                   return (
                     <div
                       key={table.id}
-                      className={`flex flex-col rounded-2xl border-2 p-4 transition-colors ${
+                      className={`flex flex-col rounded-xl border p-3.5 transition-colors ${
                         table.is_occupied
-                          ? "border-amber-300/70 bg-amber-50/70 dark:bg-amber-500/5"
+                          ? "border-warning/35 bg-warning/[0.07]"
                           : "border-border bg-card"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-base font-bold text-foreground">
+                          <p className="wrap-anywhere text-base leading-snug font-extrabold text-foreground">
                             {table.name}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
                             Table {table.table_number}
+                            {table.area_name ? ` · ${table.area_name}` : ""}
                           </p>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-bold ${
                             table.is_occupied
-                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                              ? "bg-warning/15 text-foreground"
                               : "bg-success/10 text-success"
                           }`}
                         >
-                          {table.is_occupied ? "Occupied" : "Free"}
+                          <span
+                            className={`size-1.5 rounded-full ${table.is_occupied ? "bg-warning" : "bg-success"}`}
+                            aria-hidden="true"
+                          />
+                          {table.is_occupied ? "Occupied" : "Available"}
                         </span>
                       </div>
 
@@ -303,8 +308,8 @@ export default function TablesPage() {
                       ) : null}
 
                       {table.is_occupied && bill ? (
-                        <div className="mt-3 flex-1">
-                          <p className="text-lg font-bold text-foreground">
+                        <div className="mt-3 flex flex-1 flex-col border-t border-border pt-2.5">
+                          <p className="numeric text-lg font-extrabold text-foreground">
                             {formatCurrency(Number(bill.total_amount), currencySymbol)}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -337,7 +342,7 @@ export default function TablesPage() {
                                 table_number_snapshot: table.table_number,
                               })
                             }
-                            className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-ink/20 bg-card text-sm font-bold text-ink hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-primary/25 bg-card text-sm font-bold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <MoveRight className="h-4 w-4" />
                             Change table

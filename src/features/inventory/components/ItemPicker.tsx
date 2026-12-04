@@ -2,12 +2,14 @@
 // Searchable stock item picker. Searches on the server (paginated), so it
 // stays fast with thousands of items. Keyboard: ↑/↓ to move, Enter to pick.
 import { useEffect, useId, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Loader2, Search, X } from "lucide-react";
-import { inventoryApi, type InventoryItem } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import {
+  type InventoryItem,
+} from "@/features/inventory/api/inventory";
+import { cn } from "@/shared/lib/utils";
 import { formatQty, inputCls, useDebounced } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
+import { useInventoryItemSearch } from "../hooks/useInventoryQueries";
 
 export function ItemPicker({
   id,
@@ -32,12 +34,7 @@ export function ItemPicker({
   const wrapRef = useRef<HTMLDivElement>(null);
   const q = useDebounced(text, 250);
 
-  const results = useQuery({
-    queryKey: ["inventory", "picker", q, locationId ?? null],
-    queryFn: () => inventoryApi.items({ q: q || undefined, page_size: 15, location: undefined }),
-    enabled: open,
-    staleTime: 15_000,
-  });
+  const results = useInventoryItemSearch(q, locationId, open);
   const items = results.data?.results ?? [];
 
   useEffect(() => setActive(0), [q]);

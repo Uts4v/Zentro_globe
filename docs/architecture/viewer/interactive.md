@@ -39,7 +39,7 @@ flowchart LR
 
 | Concern            | Proposal                                                                                                       |
 | ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Route              | `src/routes/dev/architecture.tsx` (dev-only)                                                                   |
+| Route              | `src/router/routes/dev/architecture.tsx` (dev-only)                                                                   |
 | Gate               | server `loader` checks `is_staff`; 404 for normal users; strip from prod build via `import.meta.env.DEV` guard |
 | Data               | load `zentro-graph.json` via Vite `?url` import (bundled as static asset)                                      |
 | Gating even harder | hide unless `VITE_FEATURE_DEV_ARCHITECTURE=true`                                                               |

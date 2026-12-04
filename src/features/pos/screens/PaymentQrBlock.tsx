@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Maximize2, X } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 
 interface PaymentQrBlockProps {
   qr: { url: string; name: string; account_name?: string | null; instructions?: string | null };
@@ -49,7 +49,7 @@ export default function PaymentQrBlock({
         type="button"
         onClick={() => setFullScreen(true)}
         aria-label="Show the QR code full screen"
-        className="group relative mx-auto mt-3 block w-full max-w-[22rem] rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className="group relative mx-auto mt-3 block w-full max-w-88 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
       >
         <img
           src={qr.url}
@@ -84,7 +84,7 @@ export default function PaymentQrBlock({
           aria-modal="true"
           aria-label={`${qr.name} payment QR`}
           onClick={() => setFullScreen(false)}
-          className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-4 bg-white p-6"
+          className="fixed inset-0 z-80 flex flex-col items-center justify-center gap-4 bg-white p-6"
         >
           <button
             type="button"

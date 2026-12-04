@@ -1,19 +1,18 @@
 # syntax=docker/dockerfile:1
 
-# ── Dependencies ─────────────────────────────────────────────────────────────
-FROM oven/bun:1 AS deps
-
+FROM node:22-bookworm-slim AS base
 WORKDIR /app
-COPY package.json bun.lock ./
-RUN bun install
+
+# ── Dependencies ─────────────────────────────────────────────────────────────
+FROM base AS deps
+
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # ── Dev runtime (bind-mount source, Vite HMR) ────────────────────────────────
-FROM oven/bun:1 AS dev
+FROM deps AS dev
 
-WORKDIR /app
-
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json bun.lock vite.config.ts tsconfig.json components.json ./
+COPY vite.config.ts tsconfig.json components.json ./
 COPY src/ ./src/
 COPY public/ ./public/
 COPY scripts/ ./scripts/
@@ -24,15 +23,12 @@ ENV NODE_ENV=development \
 EXPOSE 8080
 
 # Vite dev server; Lovable config sets host/port, --host makes it reachable in Docker.
-CMD ["bun", "run", "dev:frontend", "--", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["npm", "run", "dev:frontend", "--", "--host", "0.0.0.0", "--port", "8080"]
 
 # ── Prod builder ─────────────────────────────────────────────────────────────
-FROM oven/bun:1 AS builder
+FROM deps AS builder
 
-WORKDIR /app
-
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json bun.lock vite.config.ts tsconfig.json ./
+COPY vite.config.ts tsconfig.json ./
 COPY src/ ./src/
 COPY public/ ./public/
 COPY scripts/ ./scripts/
@@ -42,12 +38,10 @@ ARG VITE_GOOGLE_CLIENT_ID
 ENV VITE_DJANGO_API_BASE_URL=$VITE_DJANGO_API_BASE_URL
 ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 
-RUN bun run build
+RUN npm run build
 
 # ── Prod runtime (Nitro node-server) ─────────────────────────────────────────
-FROM node:22-alpine AS prod
-
-WORKDIR /app
+FROM base AS prod
 
 COPY --from=builder /app/.output ./.output
 COPY --from=deps /app/node_modules ./node_modules

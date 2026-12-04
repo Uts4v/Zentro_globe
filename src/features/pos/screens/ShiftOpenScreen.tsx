@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posOpenShift, posGetLastClosedShift, CashShift } from "../api";
 import { useOnlineStatus } from "../offline/hooks";
 import { Wallet, Loader2, ArrowRight, AlertTriangle, WifiOff } from "lucide-react";
@@ -43,21 +43,21 @@ export default function ShiftOpenScreen({ onShiftOpened }: ShiftOpenProps) {
     try {
       const result = await posOpenShift(device.id, currentWorker.id, cash);
       onShiftOpened(result);
-    } catch (err: any) {
-      setError(err?.message || "Failed to open shift");
+    } catch (error) {
+      setError(error instanceof Error && error.message ? error.message : "Failed to open shift");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-ink/10">
-            <Wallet className="h-8 w-8 text-ink" />
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-background px-4 py-5 sm:py-8">
+      <div className="mx-auto my-auto w-full max-w-md rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <div className="mb-5 border-b border-border pb-4">
+          <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-primary">
+            <Wallet className="size-4" aria-hidden="true" /> Cash drawer
           </div>
-          <h1 className="text-2xl font-bold text-foreground">Open Shift</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Open shift</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Count the cash in the drawer and enter the opening amount
           </p>
@@ -65,10 +65,14 @@ export default function ShiftOpenScreen({ onShiftOpened }: ShiftOpenProps) {
 
         {/* Opening cash input */}
         <div className="mb-4">
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+          <label
+            htmlFor="opening-cash"
+            className="mb-1 block text-sm font-medium text-muted-foreground"
+          >
             Opening Cash ({currencySymbol})
           </label>
           <input
+            id="opening-cash"
             type="number"
             value={openingCash}
             onChange={(e) => setOpeningCash(e.target.value)}
@@ -76,19 +80,25 @@ export default function ShiftOpenScreen({ onShiftOpened }: ShiftOpenProps) {
             min={0}
             step="0.10"
             autoFocus
-            className="numeric w-full rounded-2xl border border-border bg-card px-5 py-4 text-center text-3xl font-bold focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
+            className="numeric min-h-[52px] w-full rounded-lg border border-input bg-background px-4 text-2xl font-bold"
           />
         </div>
 
         {/* Quick cash buttons */}
-        <div className="mb-6 flex gap-2">
+        <div
+          className="mb-4 grid grid-cols-3 gap-1.5 min-[400px]:grid-cols-5"
+          role="group"
+          aria-label="Opening cash presets"
+        >
           {QUICK_CASH.map((amt) => (
             <button
               key={amt}
+              type="button"
               onClick={() => setOpeningCash(String(amt))}
-              className={`min-h-[44px] flex-1 rounded-xl px-1 py-2.5 text-sm font-medium transition-colors ${
+              aria-pressed={cash === amt}
+              className={`min-h-[44px] rounded-lg px-1 py-2 text-xs font-semibold transition-colors ${
                 cash === amt
-                  ? "bg-ink text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}
             >
@@ -134,16 +144,20 @@ export default function ShiftOpenScreen({ onShiftOpened }: ShiftOpenProps) {
 
         {/* Error */}
         {error && (
-          <div className="mb-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-600">
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          >
             {error}
           </div>
         )}
 
         {/* Submit */}
         <button
+          type="button"
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-sm font-bold text-white transition-colors hover:opacity-90 disabled:opacity-40"
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           {loading ? (
             <>
@@ -152,7 +166,7 @@ export default function ShiftOpenScreen({ onShiftOpened }: ShiftOpenProps) {
             </>
           ) : (
             <>
-              Open Shift
+              Open shift
               <ArrowRight className="h-4 w-4" />
             </>
           )}

@@ -1,0 +1,26 @@
+export const merchantMenuDefaults = {
+  name: "",
+  description: "",
+  short_description: "",
+  price: "",
+  discount_type: "none" as "none" | "percentage" | "fixed",
+  discount_value: "",
+  discount_source: "manual" as "manual" | "special",
+  category: "",
+  category_ref: "",
+  dietary_tags: "",
+  allergens: "",
+  calories: "",
+  tax_class: "standard" as "standard" | "exempt" | "zero_rated",
+  status: "active",
+  emoji: "☕",
+  points_per_item: 1,
+  loyalty_reward: true,
+  is_available: true,
+  is_featured: false,
+  image_url: "",
+  preparation_area: "",
+  requires_preparation: true,
+};
+
+export type MerchantMenuFormValues = typeof merchantMenuDefaults;

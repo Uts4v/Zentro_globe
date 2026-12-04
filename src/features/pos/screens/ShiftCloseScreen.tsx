@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { formatCurrency } from "@/shared/lib/currency";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import {
   posCloseShift,
   posListCashMovements,

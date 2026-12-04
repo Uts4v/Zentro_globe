@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, X, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 
 /** The values a custom (ad-hoc) line carries: a name, a manual price, a quantity. */
 export interface CustomItemDraft {
@@ -88,7 +88,7 @@ export default function CustomItemSheet({
   }
 
   const sheet = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-70 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
       <div
         className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]"
         style={{ border: "1px solid var(--border)" }}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
-import { isOnline, subscribeConnectivity } from "@/lib/connectivity";
+import { isOnline, subscribeConnectivity } from "@/shared/lib/connectivity";
 import {
   startBackgroundSync,
   stopBackgroundSync,

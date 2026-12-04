@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { posGetSettings } from "../api";
-import { setMerchantNotificationSoundEnabled } from "@/lib/notification-sound";
+import { setMerchantNotificationSoundEnabled } from "@/shared/lib/notification-sound";
 
 const SYNC_INTERVAL_MS = 45_000;
 

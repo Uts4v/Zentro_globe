@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { safeUuid } from "@/lib/utils";
-import { formatCurrency } from "@/lib/currency";
+import { safeUuid } from "@/shared/lib/utils";
+import { formatCurrency } from "@/shared/lib/currency";
 import { usePosStore } from "../store";
 import { posDebitTopup, DebitAccount } from "../api";
 import { X, Plus, Loader2, Check } from "lucide-react";

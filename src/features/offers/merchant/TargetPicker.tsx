@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Search } from "lucide-react";
-import type { MenuCategory, MenuItem } from "@/lib/api";
+import type { MenuCategory, MenuItem } from "@/shared/types/api.types";
 
 export interface TargetRef {
   menu_item?: number;

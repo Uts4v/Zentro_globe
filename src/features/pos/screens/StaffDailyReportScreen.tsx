@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posStaffDailyReport, posListWorkers, PosStaffDailyReportData, ShiftWorker } from "../api";
 import {
   Users,
