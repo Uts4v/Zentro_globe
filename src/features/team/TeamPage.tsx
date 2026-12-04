@@ -3,7 +3,7 @@
 //   ROLE = what the employee can do.  AREA = which tables they handle.
 // One role per employee, no per-person exceptions: to give someone a
 // different mix, create (copy) another role.
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, Loader2, Plus, ShieldCheck, Trash2, UserRound } from "lucide-react";
@@ -27,33 +27,18 @@ import {
   inputCls,
 } from "@/features/inventory/components/bits";
 import { useAccess } from "@/features/team/access";
+import { EmployeeDialog } from "@/features/team/EmployeeDialog";
 
 const t = {
   title: "Team",
   employees: "Employees",
   roles: "Roles & Permissions",
-  addEmployee: "Add Employee",
-  editEmployee: "Edit Employee",
-  name: "Name",
-  pin: "PIN",
-  pinHint: "4 to 8 digits. Used to sign in on the POS and in staff mode.",
-  pinKeep: "Leave empty to keep the current PIN.",
-  role: "Role",
-  areas: "Assigned Areas",
-  areasHint: "Leave all unticked to work in every area.",
+  addEmployee: "Add employee",
   active: "Active",
-  save: "Save Employee",
   noEmployees: "No employees yet.",
   noEmployeesHint: "Add the people who work here and choose what each can do.",
   allAreas: "All areas",
   inactive: "Not active",
-  staffCode: "Staff Code",
-  staffCodeHint:
-    "Unique numeric code for POS staff login (e.g. 1001). Leave blank to auto-generate.",
-  phone: "Phone",
-  phoneHint: "Phone number (optional)",
-  email: "Email",
-  emailHint: "Email address (optional)",
   deleteEmployee: "Delete Employee",
   deleteEmployeeConfirm:
     "Are you sure you want to remove this employee? If they have existing shift or order history, they will be archived safely to protect audit records.",
@@ -386,98 +371,15 @@ function EmployeesTab() {
   const areasQ = useQuery({ queryKey: ["tables", "areas"], queryFn: areaApi.list });
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
   const [deleting, setDeleting] = useState<Employee | null>(null);
-  const [d, setD] = useState({
-    name: "",
-    staff_code: "",
-    phone: "",
-    email: "",
-    pin: "",
-    role: 0,
-    areas: new Set<number>(),
-    active: true,
-  });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const roles = rolesQ.data?.roles ?? [];
-  const areas = useMemo(() => (areasQ.data?.areas ?? []).filter((a) => a.is_active), [areasQ.data]);
-  const areaName = (id: number) => areas.find((a) => a.id === id)?.name ?? "";
-  const selectedRole = roles.find((r) => r.id === d.role);
-  // Areas matter for people who work the tables, not for kitchen or stock staff,
-  // and not for roles that set tables up (they see every area anyway).
-  const showAreas =
-    Boolean(selectedRole) &&
-    !selectedRole!.is_admin &&
-    !selectedRole!.permissions.includes("tables.manage") &&
-    (selectedRole!.permissions.includes("tables.view") ||
-      selectedRole!.permissions.includes("orders.create")) &&
-    areas.length > 0;
+  const employeeTrigger = useRef<HTMLElement | null>(null);
+  const areas = areasQ.data?.areas ?? [];
+  const areaName = (id: number) =>
+    areas.find((area) => area.id === id && area.is_active)?.name ?? "";
 
-  useEffect(() => {
-    if (!editing) return;
-    setError("");
-    if (editing === "new") {
-      setD({
-        name: "",
-        staff_code: "",
-        phone: "",
-        email: "",
-        pin: "",
-        role:
-          roles.find((r) => r.name === "Server" || r.name === "Cashier")?.id ?? roles[0]?.id ?? 0,
-        areas: new Set(),
-        active: true,
-      });
-    } else {
-      setD({
-        name: editing.display_name,
-        staff_code: editing.staff_code ?? "",
-        phone: editing.phone ?? "",
-        email: editing.email ?? "",
-        pin: "",
-        role: editing.staff_role ?? 0,
-        areas: new Set(editing.area_ids),
-        active: editing.is_active,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing]);
-
-  async function save() {
-    setBusy(true);
-    setError("");
-    try {
-      const area_ids = showAreas ? [...d.areas] : [];
-      if (editing === "new") {
-        await teamApi.createEmployee({
-          display_name: d.name.trim(),
-          pin: d.pin,
-          staff_role: d.role,
-          staff_code: d.staff_code.trim() || undefined,
-          phone: d.phone.trim() || undefined,
-          email: d.email.trim() || undefined,
-          area_ids,
-        });
-        toast.success(`${d.name.trim()} added.`);
-      } else if (editing) {
-        await teamApi.updateEmployee(editing.id, {
-          display_name: d.name.trim(),
-          staff_role: d.role,
-          staff_code: d.staff_code.trim(),
-          phone: d.phone.trim(),
-          email: d.email.trim(),
-          area_ids,
-          is_active: d.active,
-          ...(d.pin ? { pin: d.pin } : {}),
-        });
-        toast.success(`${d.name.trim()} saved.`);
-      }
-      setEditing(null);
-      await qc.invalidateQueries();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+  function openEmployee(event: MouseEvent<HTMLElement>, employee: Employee | "new") {
+    employeeTrigger.current = event.currentTarget;
+    setEditing(employee);
   }
 
   if (employees.isLoading) return <ListSkeleton rows={4} />;
@@ -486,13 +388,10 @@ function EmployeesTab() {
       <ErrorBlock message={errorMessage(employees.error)} onRetry={() => employees.refetch()} />
     );
   const list = employees.data ?? [];
-  const pinOk =
-    editing === "new" ? /^\d{4,8}$/.test(d.pin) : d.pin === "" || /^\d{4,8}$/.test(d.pin);
-
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button className="h-11" onClick={() => setEditing("new")}>
+        <Button onClick={(event) => openEmployee(event, "new")}>
           <Plus className="h-4 w-4" aria-hidden="true" /> {t.addEmployee}
         </Button>
       </div>
@@ -505,8 +404,9 @@ function EmployeesTab() {
               <div className="flex min-h-[96px] w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-primary/40">
                 <button
                   type="button"
-                  onClick={() => setEditing(e)}
-                  className={`flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none ${
+                  onClick={(event) => openEmployee(event, e)}
+                  aria-label={`Edit ${e.display_name}`}
+                  className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left ${
                     e.is_active ? "" : "opacity-60"
                   }`}
                 >
@@ -567,156 +467,26 @@ function EmployeesTab() {
         </ul>
       )}
 
-      <Dialog open={editing !== null} onOpenChange={(v) => !busy && !v && setEditing(null)}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editing === "new" ? t.addEmployee : t.editEmployee}</DialogTitle>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              save();
-            }}
-          >
-            <Field label={t.name} htmlFor="emp-name">
-              <input
-                id="emp-name"
-                autoFocus
-                className={inputCls}
-                maxLength={120}
-                value={d.name}
-                onChange={(e) => setD({ ...d, name: e.target.value })}
-              />
-            </Field>
-
-            <Field label={t.staffCode} htmlFor="emp-code" hint={t.staffCodeHint}>
-              <input
-                id="emp-code"
-                inputMode="numeric"
-                className={inputCls}
-                maxLength={10}
-                placeholder="e.g. 1001"
-                value={d.staff_code}
-                onChange={(e) => setD({ ...d, staff_code: e.target.value.replace(/\D/g, "") })}
-              />
-            </Field>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t.phone} htmlFor="emp-phone" hint={t.phoneHint}>
-                <input
-                  id="emp-phone"
-                  type="tel"
-                  className={inputCls}
-                  maxLength={30}
-                  placeholder="e.g. 9800000000"
-                  value={d.phone}
-                  onChange={(e) => setD({ ...d, phone: e.target.value })}
-                />
-              </Field>
-              <Field label={t.email} htmlFor="emp-email" hint={t.emailHint}>
-                <input
-                  id="emp-email"
-                  type="email"
-                  className={inputCls}
-                  maxLength={120}
-                  placeholder="e.g. staff@zentro.com"
-                  value={d.email}
-                  onChange={(e) => setD({ ...d, email: e.target.value })}
-                />
-              </Field>
-            </div>
-
-            <Field label={t.pin} htmlFor="emp-pin" hint={editing === "new" ? t.pinHint : t.pinKeep}>
-              <input
-                id="emp-pin"
-                type="password"
-                inputMode="numeric"
-                autoComplete="new-password"
-                className={inputCls}
-                value={d.pin}
-                onChange={(e) => setD({ ...d, pin: e.target.value.replace(/\D/g, "").slice(0, 8) })}
-              />
-            </Field>
-            <Field label={t.role} htmlFor="emp-role">
-              <select
-                id="emp-role"
-                className={inputCls}
-                value={d.role || ""}
-                onChange={(e) => setD({ ...d, role: Number(e.target.value) })}
-              >
-                <option value="" disabled>
-                  {t.choose}
-                </option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {showAreas && (
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-medium text-foreground">{t.areas}</legend>
-                <div className="grid gap-1.5 sm:grid-cols-2">
-                  {areas.map((a) => (
-                    <label
-                      key={a.id}
-                      className="flex min-h-[44px] items-center gap-3 rounded-xl border border-border px-3"
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-[var(--primary)]"
-                        checked={d.areas.has(a.id)}
-                        onChange={(e) => {
-                          const next = new Set(d.areas);
-                          if (e.target.checked) next.add(a.id);
-                          else next.delete(a.id);
-                          setD({ ...d, areas: next });
-                        }}
-                      />
-                      <span className="text-sm text-foreground">{a.name}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">{t.areasHint}</p>
-              </fieldset>
-            )}
-            {editing !== "new" && (
-              <label className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-border px-3">
-                <span className="text-sm font-medium text-foreground">{t.active}</span>
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-[var(--primary)]"
-                  checked={d.active}
-                  onChange={(e) => setD({ ...d, active: e.target.checked })}
-                />
-              </label>
-            )}
-            {error && <ErrorBlock message={error} />}
-            <div className="flex gap-2">
-              {editing !== "new" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 border-destructive/30 text-destructive hover:bg-destructive/10"
-                  onClick={() => setDeleting(editing)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
-              <Button
-                type="submit"
-                className="h-11 flex-1"
-                disabled={busy || !d.name.trim() || !d.role || !pinOk}
-              >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                {t.save}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {editing && (
+        <EmployeeDialog
+          key={editing === "new" ? "new" : editing.id}
+          employee={editing === "new" ? null : editing}
+          roles={rolesQ.data?.roles ?? []}
+          rolesLoading={rolesQ.isPending}
+          rolesFailed={rolesQ.isError}
+          areas={areas}
+          areasFailed={areasQ.isError}
+          retryRoles={() => void rolesQ.refetch()}
+          retryAreas={() => void areasQ.refetch()}
+          returnFocus={employeeTrigger.current}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            toast.success(`${saved.display_name} ${editing === "new" ? "added" : "saved"}.`);
+            setEditing(null);
+            void qc.invalidateQueries();
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={deleting !== null}
@@ -733,9 +503,6 @@ function EmployeesTab() {
             await teamApi.deleteEmployee(deleting.id);
             toast.success(`${deleting.display_name} removed.`);
             setDeleting(null);
-            if (editing && editing !== "new" && editing.id === deleting.id) {
-              setEditing(null);
-            }
             await qc.invalidateQueries({ queryKey: ["team"] });
           } catch (e) {
             toast.error(errorMessage(e));
