@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { usePosStore } from "../store";
 import { loadPosBootstrap } from "../offline/loader";
-import { formatCurrency } from "@/lib/currency";
-import { usePosCartPricing } from "../pricing";
+import { formatCurrency } from "@/shared/lib/currency";
+import { usePosCartPricing } from "../hooks/usePosCartPricing";
 import MenuGrid from "./MenuGrid";
 import CartPanel from "./CartPanel";
 import PaymentSheet from "./PaymentSheet";

@@ -1,9 +1,9 @@
 import { usePosStore } from "../store";
 import { requestPosRefresh } from "../offline/loader";
 import { useState, useEffect, useRef } from "react";
-import { formatCurrency } from "@/lib/currency";
-import { baseDiscount, fromPrice } from "@/lib/menu-utils";
-import type { MenuItemSelectable } from "@/lib/api/types";
+import { formatCurrency } from "@/shared/lib/currency";
+import { baseDiscount, fromPrice } from "@/shared/lib/menu-utils";
+import type { MenuItemSelectable } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CalendarClock, Check, Loader2, MapPin } from "lucide-react";
-import type { PublicOffer } from "@/lib/api/offers";
+import type { PublicOffer } from "@/features/offers/api/offers";
 import {
   formatDistance,
   formatExpiry,

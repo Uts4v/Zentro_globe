@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Gift, Loader2, Percent, Repeat, Tag, X } from "lucide-react";
-import { menuApi, type MenuCategory, type MenuItem } from "@/lib/api";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MenuCategory, type MenuItem } from "@/shared/types/api.types";
 import {
   merchantOffersApi,
   type BenefitKind,
   type Campaign,
   type CampaignInput,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import { TargetPicker, type TargetRef } from "./TargetPicker";
 
 type Draft = {

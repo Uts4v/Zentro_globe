@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, X, ChevronRight, AlertCircle, Sparkles } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 
 /** The values a custom (ad-hoc) line carries: a name, a manual price, a quantity. */
 export interface CustomItemDraft {

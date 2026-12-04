@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   posApplyDiscount,
   posRemoveDiscount,
@@ -8,7 +8,7 @@ import {
   type PosBillPricing,
   ShiftWorker,
 } from "../api";
-import { usePosCartPricing } from "../pricing";
+import { usePosCartPricing } from "../hooks/usePosCartPricing";
 import { X, Percent, DollarSign, Lock, AlertTriangle, Check, Loader2 } from "lucide-react";
 
 /** One line the cashier can restrict a discount to. */

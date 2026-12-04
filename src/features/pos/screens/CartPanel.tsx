@@ -3,11 +3,11 @@ import { useState, useMemo, useEffect } from "react";
 import { PosReceiptData, PosCustomer, posAuthorizeFreeItem, posCreateOrder } from "../api";
 import FreeItemPinDialog from "./FreeItemPinDialog";
 import { toast } from "sonner";
-import { safeUuid } from "@/lib/utils";
-import { formatCurrency } from "@/lib/currency";
-import { usePosCartPricing } from "../pricing";
+import { safeUuid } from "@/shared/lib/utils";
+import { formatCurrency } from "@/shared/lib/currency";
+import { usePosCartPricing } from "../hooks/usePosCartPricing";
 import { usePendingOfferRefresh } from "../offers";
-import { lineSelectionsText } from "@/lib/menu-utils";
+import { lineSelectionsText } from "@/shared/lib/menu-utils";
 import CustomerSearchModal from "./CustomerSearchModal";
 import TableSelector from "./TableSelector";
 import {
@@ -32,10 +32,10 @@ import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
 import CustomItemSheet, { type CustomItemDraft } from "./CustomItemSheet";
-import type { MenuItemSelectable } from "@/lib/api/types";
+import type { MenuItemSelectable } from "@/shared/types/api.types";
 import MinusStockModal from "./MinusStockModal";
 import { useOnlineStatus } from "../offline/hooks";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { receiptToEscPos } from "../printing/escpos";
 import { dispatchPrint } from "../printing/print-bridge";
 

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { MerchantPunchCard } from "@/lib/api";
-import { Modal, FL, inputCls } from "@/components/LoyaltyShared";
+import { MerchantPunchCard } from "@/shared/types/api.types";
+import { Modal, FL, inputCls } from "@/shared/components/LoyaltyShared";
 import { Upload, Image as ImageIcon, Smile, Palette } from "lucide-react";
 
 const EMOJI_PRESETS = [

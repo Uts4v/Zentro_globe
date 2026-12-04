@@ -15,10 +15,10 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import type { MenuItem } from "@/lib/api";
-import { formatCurrency } from "@/lib/currency";
-import { baseDiscount, menuItemStatus } from "@/lib/menu-utils";
+import { Button } from "@/shared/components/ui/button";
+import type { MenuItem } from "@/shared/types/api.types";
+import { formatCurrency } from "@/shared/lib/currency";
+import { baseDiscount, menuItemStatus } from "@/shared/lib/menu-utils";
 
 const columns = "md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_auto]";
 const menuItemStyle =

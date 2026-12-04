@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { buildTableOccupancy } from "../tables/table-occupancy";
 import { useLiveTableStatuses } from "../tables/useLiveTableStatuses";
 import { Armchair, Check, Circle, Search } from "lucide-react";

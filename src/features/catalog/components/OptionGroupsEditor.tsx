@@ -10,12 +10,18 @@ import {
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { menuApi, type MenuItem, type MenuOption, type MenuOptionGroup } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { formatCurrency } from "@/lib/currency";
+import { Button } from "@/shared/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
+import { Input } from "@/shared/components/ui/input";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MenuItem, type MenuOption, type MenuOptionGroup } from "@/shared/types/api.types";
+import { useAuth } from "@/shared/lib/auth";
+import { formatCurrency } from "@/shared/lib/currency";
 
 type Kind = "variant" | "modifier";
 type GroupForm = Pick<

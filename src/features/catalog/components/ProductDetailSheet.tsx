@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, X, ChevronRight, AlertCircle } from "lucide-react";
-import type { MenuOptionGroup, MenuSelection, MenuItemSelectable } from "@/lib/api/types";
-import { lineUnitPrice, fromPrice, baseDiscount } from "@/lib/menu-utils";
-import { formatCurrency } from "@/lib/currency";
+import type { MenuOptionGroup, MenuSelection, MenuItemSelectable } from "@/shared/types/api.types";
+import { lineUnitPrice, fromPrice, baseDiscount } from "@/shared/lib/menu-utils";
+import { formatCurrency } from "@/shared/lib/currency";
 
 export interface ProductDraft {
   itemId: string;

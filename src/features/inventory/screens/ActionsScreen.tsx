@@ -1,11 +1,13 @@
 // src/features/inventory/screens/ActionsScreen.tsx
 // Add / Move Stock action centre: big task cards, no technical tabs.
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeftRight, Check, PackageMinus, SlidersHorizontal, Truck, X } from "lucide-react";
-import { inventoryApi, type Adjustment } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  inventoryApi,
+  type Adjustment,
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ActionCard,
   ConfirmDialog,
@@ -17,16 +19,13 @@ import {
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";
+import { usePendingInventoryAdjustments } from "../hooks/useInventoryQueries";
 
 const a = copy.actions;
 
 export function ActionsScreen() {
   const { can, go, refresh } = useInventory();
-  const pending = useQuery({
-    queryKey: ["inventory", "adjustments", "pending"],
-    queryFn: () => inventoryApi.adjustments({ status: "PENDING", page_size: 50 }),
-    enabled: can(P.APPROVE_ADJUSTMENT),
-  });
+  const pending = usePendingInventoryAdjustments(can(P.APPROVE_ADJUSTMENT));
   const [deciding, setDeciding] = useState<{
     adj: Adjustment;
     decision: "approve" | "reject";

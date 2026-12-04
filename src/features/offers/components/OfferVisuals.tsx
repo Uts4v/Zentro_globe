@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import type { ClaimTone } from "../lib/format";
 import { TONE_DOT } from "../lib/format";
 import { categoryIcon } from "../lib/categories";

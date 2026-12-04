@@ -1,8 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, TimerOff } from "lucide-react";
-import type { OfferClaim } from "@/lib/api/offers";
-import { cn } from "@/lib/utils";
-import { ZentroLogo } from "@/components/brand/ZentroLogo";
+import type { OfferClaim } from "@/features/offers/api/offers";
+import { cn } from "@/shared/lib/utils";
+import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { claimState, formatDate, offerBadge, offerDescription } from "../lib/format";
 import { microLabel } from "../lib/ui";
 import { MerchantMark, OfferBadge, StateLabel } from "./OfferVisuals";

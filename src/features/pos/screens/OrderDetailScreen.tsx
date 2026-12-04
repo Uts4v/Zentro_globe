@@ -10,10 +10,11 @@ import {
   PosReceiptData,
 } from "../api";
 import DiscountModal from "./DiscountModal";
-import { menuApi, type MenuItem } from "@/lib/api";
-import { formatCurrency } from "@/lib/currency";
-import { cartKey, fromPrice, lineSelectionsText } from "@/lib/menu-utils";
-import type { MenuSelection } from "@/lib/api/types";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MenuItem } from "@/shared/types/api.types";
+import { formatCurrency } from "@/shared/lib/currency";
+import { cartKey, fromPrice, lineSelectionsText } from "@/shared/lib/menu-utils";
+import type { MenuSelection } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
@@ -52,13 +53,13 @@ import {
   Sparkles,
   Armchair,
 } from "lucide-react";
-import { safeUuid } from "@/lib/utils";
+import { safeUuid } from "@/shared/lib/utils";
 import CustomItemSheet, { type CustomItemDraft } from "./CustomItemSheet";
 import { markLocalBatch } from "../voice/coordinator";
 import CustomerSearchModal from "./CustomerSearchModal";
 import MinusStockModal from "./MinusStockModal";
 import ChangeTableDialog from "./ChangeTableDialog";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import { toast } from "sonner";
 import { offlineOrders, cachedServerOrders, type OfflineOrder } from "../offline/db";
 import { enqueueMutation } from "../offline/sync";
@@ -70,8 +71,8 @@ import {
   orderNumber,
   receiptFromOrder,
 } from "../offline/documents";
-import { isOnline as serverReachable } from "@/lib/connectivity";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { isOnline as serverReachable } from "@/shared/lib/connectivity";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { subscribePosRealtime } from "../realtime";
 
 const STATUS_COLORS: Record<string, string> = {

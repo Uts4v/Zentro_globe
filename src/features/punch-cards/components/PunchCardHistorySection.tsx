@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { usePunchCardHistory } from "../hooks/usePunchCardHistory";
+import { useMemo, useState } from "react";
 import {
   ChevronDown,
   Flag,
@@ -11,12 +12,10 @@ import {
   Users,
 } from "lucide-react";
 import {
-  punchCardApi,
-  type PunchCardHistory,
   type PunchCardEvent,
   type PunchCardEventType,
-} from "@/lib/api";
-import { EmptyState, ErrorBanner } from "@/components/LoyaltyShared";
+} from "@/shared/types/api.types";
+import { EmptyState, ErrorBanner } from "@/shared/components/LoyaltyShared";
 
 const EVENT_META: Record<
   PunchCardEventType,
@@ -173,43 +172,12 @@ const FILTERS: { key: "ALL" | PunchCardEventType; label: string }[] = [
 ];
 
 export function PunchCardHistorySection() {
-  const [data, setData] = useState<PunchCardHistory | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [filter, setFilter] = useState<"ALL" | PunchCardEventType>("ALL");
   const [cardFilter, setCardFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  async function load(nextFilter = filter, nextCard = cardFilter, nextSearch = search) {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await punchCardApi.history({
-        event_type: nextFilter === "ALL" ? undefined : nextFilter,
-        card: nextCard === "all" ? undefined : nextCard,
-        customer: nextSearch.trim() || undefined,
-      });
-      setData(res);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load punch card history");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    load("ALL", "all", "").catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      load().catch(() => {});
-    }, 350);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, cardFilter, search]);
+  const { data, loading, error, load } = usePunchCardHistory(filter, cardFilter, search);
 
   const groups = useMemo(() => groupEvents(data?.events ?? []), [data]);
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Gift, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { merchantApi } from "@/lib/api";
+import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { posSetFreeItemPin } from "@/features/pos/api";
 
 interface FreeItemsSettingsProps {

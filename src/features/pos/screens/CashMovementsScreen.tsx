@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posCreateCashMovement, posListCashMovements, PosCashMovement } from "../api";
 import {
   HandCoins,

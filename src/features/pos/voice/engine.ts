@@ -7,7 +7,7 @@
  * triggered it.
  */
 
-import { playOrderChime } from "@/lib/audio";
+import { playOrderChime } from "@/shared/lib/audio";
 
 export interface VoiceJob {
   text: string;

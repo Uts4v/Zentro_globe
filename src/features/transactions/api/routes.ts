@@ -1,0 +1,15 @@
+export const transactionsApiRoutes = {
+  callWaiter: "/orders/call-waiter/",
+  cancelByMerchant: (id: string) => `/orders/${id}/cancel/`,
+  myOrders: "/orders/my-orders/",
+  storeOrders: (value: string) => `/orders/store-orders/${value}`,
+  create: "/orders/create/",
+  createGuest: "/orders/guest-create/",
+  preview: "/orders/preview/",
+  updateStatus: (id: string) => `/orders/${id}/update-status/`,
+  order: (id: string) => `/orders/${id}/`,
+  addToOrder: (orderId: string) => `/orders/${orderId}/add-items/`,
+  merchantHistory: (queryString: string) => `/orders/merchant-history/${queryString}`,
+  customerList: (merchantId: string) => `/loyalty/transactions/?merchant=${merchantId}`,
+  merchantList: "/loyalty/merchant/transactions/",
+} as const;

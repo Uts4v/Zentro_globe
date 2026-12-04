@@ -12,8 +12,9 @@
  * can still take orders, but cannot confirm a reward.
  */
 
-import { apiUrl, djangoFetch } from "@/lib/django-api-base";
+import { apiUrl, djangoFetch } from "@/shared/lib/django-api-base";
 import { posAuthHeaders } from "../offline/pos-auth";
+import { posApiRoutes } from "./routes";
 
 function headers(): Record<string, string> {
   return {
@@ -52,7 +53,7 @@ export interface PosPointTransaction {
 
 /** Confirm a customer's completed punch card from their proof code. */
 export const posConfirmPunchCard = (proofCode: string, workerId: string) =>
-  djangoFetch<PunchCardRedemptionResult>(apiUrl("/pos/loyalty/punch-cards/confirm/"), {
+  djangoFetch<PunchCardRedemptionResult>(apiUrl(posApiRoutes.confirmPunchCard), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ proof_code: proofCode.trim().toUpperCase(), worker_id: workerId }),
@@ -60,7 +61,7 @@ export const posConfirmPunchCard = (proofCode: string, workerId: string) =>
 
 /** Confirm a points redemption the customer already paid for in the app. */
 export const posConfirmReward = (code: string, workerId: string) =>
-  djangoFetch<RewardRedemptionResult>(apiUrl("/pos/loyalty/rewards/confirm/"), {
+  djangoFetch<RewardRedemptionResult>(apiUrl(posApiRoutes.confirmReward), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ code: code.trim().toUpperCase(), worker_id: workerId }),
@@ -68,6 +69,6 @@ export const posConfirmReward = (code: string, workerId: string) =>
 
 /** Recent point activity, so staff can answer "what did they just spend?". */
 export const posLoyaltyTransactions = (limit = 25) =>
-  djangoFetch<PosPointTransaction[]>(apiUrl(`/pos/loyalty/transactions/?limit=${limit}`), {
+  djangoFetch<PosPointTransaction[]>(apiUrl(posApiRoutes.loyaltyTransactions(limit)), {
     headers: headers(),
   });

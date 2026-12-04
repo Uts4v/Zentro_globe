@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posOpenShift, posGetLastClosedShift, CashShift } from "../api";
 import { useOnlineStatus } from "../offline/hooks";
 import { Wallet, Loader2, ArrowRight, AlertTriangle, WifiOff } from "lucide-react";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2, QrCode, X } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posGetSettings } from "../api";
 import { usePosStore } from "../store";
 

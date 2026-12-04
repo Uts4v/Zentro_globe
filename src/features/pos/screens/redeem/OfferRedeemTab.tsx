@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Check, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
-import { safeUuid } from "@/lib/utils";
-import { formatCurrency } from "@/lib/currency";
+import { safeUuid } from "@/shared/lib/utils";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   offerReasonText,
   posOffersApi,
   type PosOfferLookup,
   type RewardOption,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import { QrCameraScanner } from "@/features/offers/components/QrCameraScanner";
 import { cartToOfferLines, usePosStore } from "../../store";
 import { pendingOfferFrom } from "../../offers";

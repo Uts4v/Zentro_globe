@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Maximize2, X } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 
 interface PaymentQrBlockProps {
   qr: { url: string; name: string; account_name?: string | null; instructions?: string | null };

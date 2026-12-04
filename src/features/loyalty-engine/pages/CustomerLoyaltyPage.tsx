@@ -1,28 +1,23 @@
 import { useState, useEffect, useCallback } from "react";
-import { useStore } from "@/lib/store";
+import { useStore } from "@/shared/lib/store";
+import { customerApi } from "@/features/customer-management/api/customer";
+import { missionApi } from "@/features/missions/api/missions";
+import { merchantApi } from "@/features/merchant-management/api/merchants";
+import { punchCardApi } from "@/features/punch-cards/api/punch-cards";
+import { transactionApi } from "@/features/transactions/api/transactions";
 import {
-  customerApi,
-  missionApi,
-  merchantApi,
-  punchCardApi,
-  transactionApi,
   type MissionView,
   type CustomerPunchCard,
   type PointTransaction,
-} from "@/lib/api";
-import { MobileShell, TopBar } from "@/components/MobileShell";
-import { Flame, Sparkles, Gift } from "lucide-react";
-import { TodaySpecialPopup } from "@/features/merchant-management/components/TodaySpecialPopup";
-import { FullBackgroundPunchCard } from "@/components/FullBackgroundPunchCard";
-import { PunchCardProofModal } from "@/components/PunchCardProofModal";
+} from "@/shared/types/api.types";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 
-type WalletView = {
-  points_balance: number;
-  streak_days: number;
-  order_count: number;
-  tier_level: string;
-  full_name: string;
-};
+import { TodaySpecialPopup } from "@/features/merchant-management/components/TodaySpecialPopup";
+import { FullBackgroundPunchCard } from "@/features/punch-cards/components/FullBackgroundPunchCard";
+import { PunchCardProofModal } from "@/features/punch-cards/components/PunchCardProofModal";
+import { CustomerLoyaltySummary } from "../components/CustomerLoyaltySummary";
+import { LoyaltyMissionProgress } from "../components/LoyaltyMissionProgress";
+import { type WalletView } from "../components/CustomerLoyaltyPresentation";
 
 const DEFAULT_WALLET: WalletView = {
   points_balance: 0,
@@ -158,82 +153,14 @@ export function CustomerLoyaltyPage() {
       <TopBar />
 
       {/* Loyalty card */}
-      <section className="px-5">
-        <div className="relative overflow-hidden rounded-[32px] bg-slate-900 dark:bg-slate-800 p-7 text-white shadow-ember">
-          <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full gradient-ember opacity-50 blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-
-          <div className="relative flex items-start justify-between">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.24em] text-white/60">Loyalty Card</p>
-              <p className="mt-1 font-display text-3xl">Zentro Rewards</p>
-            </div>
-            <div className="glass-strong rounded-full px-3 py-1.5 text-[10px] font-medium uppercase tracking-widest text-foreground">
-              {displayTier}
-            </div>
-          </div>
-
-          <div className="relative mt-10">
-            <p className="text-xs text-white/60">Points balance</p>
-            {walletLoading ? (
-              <div className="mt-1 h-16 w-32 animate-pulse rounded-2xl bg-white/10" />
-            ) : (
-              <p className="font-display mt-1 text-[72px] leading-none tracking-tight">
-                {displayPoints.toLocaleString()}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-white/60">
-              ≈ {Math.floor(displayPoints / 80)} free drinks available
-            </p>
-          </div>
-
-          {/* FIX: grid now has both columns and is properly closed */}
-          <div className="relative mt-8 grid grid-cols-2 gap-3">
-            {/* Streak */}
-            <div className="rounded-2xl bg-white/8 p-3 backdrop-blur-md">
-              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-white/60">
-                <Flame className="h-3 w-3 text-ember" /> Streak
-              </div>
-              {walletLoading ? (
-                <div className="mt-1 h-8 w-20 animate-pulse rounded-xl bg-white/10" />
-              ) : (
-                <>
-                  <p className="font-display mt-1 text-3xl">
-                    {displayStreak} {displayStreak === 1 ? "day" : "days"}
-                  </p>
-                  <p className="mt-1 text-[10px] text-white/40">At this store</p>
-                </>
-              )}
-            </div>
-
-            {/* Orders at this merchant */}
-            <div className="rounded-2xl bg-white/8 p-3 backdrop-blur-md">
-              <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-white/60">
-                <Sparkles className="h-3 w-3 text-white/60" /> Orders
-              </div>
-              {walletLoading ? (
-                <div className="mt-1 h-8 w-20 animate-pulse rounded-xl bg-white/10" />
-              ) : (
-                <>
-                  <p className="font-display mt-1 text-3xl">{walletView.order_count}</p>
-                  <p className="mt-1 text-[10px] text-white/40">at this store</p>
-                </>
-              )}
-            </div>
-          </div>
-          {/* end grid */}
-
-          <div className="relative mt-6 flex items-end justify-between">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-white/50">Member</p>
-              <p className="mt-0.5 text-sm font-medium">{displayName}</p>
-            </div>
-            <p className="font-mono text-[10px] tracking-widest text-white/40">
-              •••• {String(walletView.order_count).padStart(4, "0")}
-            </p>
-          </div>
-        </div>
-      </section>
+      <CustomerLoyaltySummary
+        displayTier={displayTier}
+        walletLoading={walletLoading}
+        displayPoints={displayPoints}
+        displayStreak={displayStreak}
+        walletView={walletView}
+        displayName={displayName}
+      />
 
       {/* Punch cards */}
       <section className="mt-6 px-5 space-y-4">
@@ -261,68 +188,7 @@ export function CustomerLoyaltyPage() {
       </section>
 
       {/* Missions */}
-      <section className="mt-6 px-5">
-        <h2 className="font-display mb-3 text-2xl text-foreground">Missions</h2>
-        {missionsLoading ? (
-          <div className="glass rounded-3xl p-6 text-center">
-            <p className="text-sm text-muted-foreground">Loading missions…</p>
-          </div>
-        ) : missions.length > 0 ? (
-          <div className="space-y-3">
-            {missions.map((m) => {
-              const pct = Math.min((m.current_count / m.target_count) * 100, 100);
-              const done = m.is_completed || m.current_count >= m.target_count;
-              return (
-                <div key={m.id} className="glass-strong rounded-3xl p-5">
-                  <div className="flex items-start gap-4">
-                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-ember-soft text-2xl">
-                      {m.icon || "🎯"}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="truncate font-medium text-foreground">{m.title}</p>
-                        <span className="font-display shrink-0 text-sm text-ember">
-                          {m.current_count}/{m.target_count}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{m.description}</p>
-                      {m.linked_menu_item_name && (
-                        <p className="mt-1 text-xs font-medium text-ember">
-                          Buy {m.linked_menu_item_name} {m.target_count}x
-                        </p>
-                      )}
-                      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-mist">
-                        <div
-                          className={`h-full rounded-full transition-all ${done ? "bg-ink" : "gradient-ember"}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                      <div className="mt-2 flex items-center justify-between">
-                        <p className="text-xs text-muted-foreground">
-                          Reward · <span className="text-foreground">+{m.reward_points} pts</span>
-                        </p>
-                        {done && (
-                          <span className="rounded-full bg-slate-900 dark:bg-white px-2.5 py-1 text-[10px] uppercase tracking-widest text-white dark:text-slate-900">
-                            Completed ✓
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="glass rounded-3xl p-6 text-center">
-            <p className="text-4xl">🎯</p>
-            <p className="mt-3 text-sm font-medium text-foreground">No missions yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Your merchant hasn't created any missions yet.
-            </p>
-          </div>
-        )}
-      </section>
+      <LoyaltyMissionProgress missionsLoading={missionsLoading} missions={missions} />
 
       {/* Tier progress */}
       <section className="mt-4 px-5 pb-8">

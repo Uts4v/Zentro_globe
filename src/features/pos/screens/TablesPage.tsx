@@ -9,8 +9,8 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { formatCurrency } from "@/lib/currency";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { formatCurrency } from "@/shared/lib/currency";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { posListTableStatuses, type PosTableStatus } from "../api";
 import { subscribePosRealtime } from "../realtime";
 import { useOnlineStatus } from "../offline/hooks";

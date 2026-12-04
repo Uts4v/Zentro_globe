@@ -1,33 +1,28 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useStore, type CartItem } from "@/lib/store";
-import { TopBar, MobileShell } from "@/components/MobileShell";
-import {
-  Minus,
-  Plus,
-  ArrowLeft,
-  Loader2,
-  AlertCircle,
-  Utensils,
-  ShoppingBag,
-  Truck,
-  Scan,
-  Pencil,
-  Trash2,
-  Ticket,
-  Coffee,
-  Sparkles,
-} from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import { offersApi, type OfferClaim } from "@/lib/api/offers";
-import { menuApi, orderApi } from "@/lib/api";
-import type { MenuCatalog, MenuItem, OrderPreview } from "@/lib/api";
+import { useStore, type CartItem } from "@/shared/lib/store";
+import { TopBar, MobileShell } from "@/shared/components/MobileShell";
+import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { useAuth } from "@/shared/lib/auth";
+import { offersApi, type OfferClaim } from "@/features/offers/api/offers";
+import { menuApi } from "@/features/catalog/api/menu";
+import { orderApi } from "@/features/transactions/api/orders";
+import type {
+  MenuCatalog,
+  MenuItem,
+  OrderPreview,
+} from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { formatCurrency } from "@/lib/currency";
-import { cn } from "@/lib/utils";
-import { lineSelectionsText } from "@/lib/menu-utils";
+import { formatCurrency } from "@/shared/lib/currency";
+
+
+
+import { CartFulfillmentOptions } from "../components/CartFulfillmentOptions";
+import { CartItemsSection } from "../components/CartItemsSection";
+import { CartOfferPicker } from "../components/CartOfferPicker";
+import { CartCheckoutSummary } from "../components/CartCheckoutSummary";
 
 export function CartPage() {
   const {
@@ -233,259 +228,44 @@ export function CartPage() {
         ) : (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-7">
             <div className="min-w-0 space-y-5">
-              <section
-                aria-labelledby="bag-fulfillment"
-                className="rounded-2xl border border-border bg-card p-4 sm:p-5"
-              >
-                <h2 id="bag-fulfillment" className="mb-3 font-editorial text-[27px] leading-none">
-                  Order type
-                </h2>
-                <div
-                  className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
-                  role="group"
-                  aria-label="Order type"
-                >
-                  {fulfillmentOptions.map(({ key, label, icon: Icon }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={fulfillmentType === key}
-                      onClick={() => setFulfillmentType(key)}
-                      className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[12px] font-bold text-foreground transition-colors hover:bg-card aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:flex-row sm:gap-2 sm:text-sm"
-                    >
-                      <Icon className="size-4 shrink-0" aria-hidden="true" /> {label}
-                    </button>
-                  ))}
-                </div>
-                {fulfillmentType === "dine_in" &&
-                  (activeTable ? (
-                    <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-background p-3">
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-primary">
-                        <Utensils className="size-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="wrap-break-word text-sm font-bold">{activeTable.tableName}</p>
-                        <p className="text-xs text-muted-foreground">Scanned · Table order</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setFulfillmentType("pickup")}
-                        className="min-h-[44px] shrink-0 px-1 text-xs font-bold text-primary underline-offset-4 hover:underline"
-                      >
-                        Change
-                      </button>
-                    </div>
-                  ) : (
-                    <Link
-                      to="/"
-                      className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-primary/30 bg-background p-3 hover:bg-muted"
-                    >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-primary">
-                        <Scan className="size-4" aria-hidden="true" />
-                      </span>
-                      <span>
-                        <span className="block text-sm font-bold">Scan your table QR</span>
-                        <span className="block text-xs text-muted-foreground">
-                          Required for dine-in orders
-                        </span>
-                      </span>
-                    </Link>
-                  ))}
-              </section>
+              <CartFulfillmentOptions fulfillmentType={fulfillmentType} setFulfillmentType={setFulfillmentType} activeTable={activeTable} />
 
-              <section
-                aria-labelledby="bag-items"
-                className="overflow-hidden rounded-2xl border border-border bg-card"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-3 sm:px-5">
-                  <h2 id="bag-items" className="font-editorial text-[27px] leading-none">
-                    Items in your bag
-                  </h2>
-                  {loading && (
-                    <span
-                      role="status"
-                      className="flex items-center gap-1 text-xs text-muted-foreground"
-                    >
-                      <Loader2 className="size-3 motion-safe:animate-spin" /> Loading details…
-                    </span>
-                  )}
-                </div>
-                {!loading && !catalog && (
-                  <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border bg-muted px-4 py-1 text-sm">
-                    <span>Item details couldn’t be loaded.</span>
-                    <button
-                      type="button"
-                      onClick={loadMenu}
-                      className="min-h-[44px] px-1 font-bold text-primary underline-offset-4 hover:underline"
-                    >
-                      Try again
-                    </button>
-                  </div>
-                )}
-                <ul className="divide-y divide-border border-t border-border">
-                  {cart.map((line) => {
-                    const item = itemsById.get(String(line.itemId));
-                    return (
-                      <CartLine
-                        key={line.key}
-                        line={line}
-                        item={item}
-                        total={line.unitPrice === 0 ? "Free" : money(line.unitPrice * line.qty)}
-                        onQuantity={(qty) => setQty(line.key, qty)}
-                        onRemove={() => removeLine(line.key)}
-                        onEdit={item ? () => setEditing({ line, item }) : undefined}
-                      />
-                    );
-                  })}
-                </ul>
-              </section>
+              <CartItemsSection
+                loading={loading}
+                catalog={catalog}
+                loadMenu={loadMenu}
+                cart={cart}
+                itemsById={itemsById}
+                money={money}
+                setQty={setQty}
+                removeLine={removeLine}
+                setEditing={setEditing}
+              />
 
               {claims.length > 0 && (
-                <section
-                  aria-labelledby="bag-offers"
-                  className="rounded-2xl border border-border bg-card p-4 sm:p-5"
-                >
-                  <h2
-                    id="bag-offers"
-                    className="mb-3 flex items-center gap-2 font-editorial text-[27px] leading-none"
-                  >
-                    <Ticket className="size-5 text-primary" aria-hidden="true" /> Saved offers
-                  </h2>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an offer">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setClaimId(null);
-                        setRewardChoice(null);
-                      }}
-                      aria-pressed={claimId === null}
-                      className={offerOption}
-                    >
-                      No offer
-                    </button>
-                    {claims.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setClaimId(c.id);
-                          setRewardChoice(null);
-                        }}
-                        aria-pressed={claimId === c.id}
-                        className={offerOption}
-                      >
-                        {c.offer.summary}
-                      </button>
-                    ))}
-                  </div>
-                  {claimId && preview?.offer && !preview.offer.eligible && (
-                    <div className="mt-3">
-                      <p role="status" className="text-sm text-destructive">
-                        {preview.offer.error}
-                      </p>
-                      {(preview.offer.reward_options?.length ?? 0) > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {preview.offer.reward_options!.map((o) => (
-                            <button
-                              type="button"
-                              key={`${o.menu_item_id}-${o.selections.map((x) => x.option_id).join(".")}`}
-                              onClick={() =>
-                                setRewardChoice({
-                                  menu_item_id: o.menu_item_id,
-                                  selections: o.selections,
-                                })
-                              }
-                              className={offerOption}
-                            >
-                              {o.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {claimId && preview?.offer?.eligible && (
-                    <p role="status" className="mt-3 text-sm font-bold text-primary">
-                      Offer applied{rewardChoice ? " with your free item" : ""}.
-                    </p>
-                  )}
-                </section>
+                <CartOfferPicker
+                  setClaimId={setClaimId}
+                  setRewardChoice={setRewardChoice}
+                  claimId={claimId}
+                  claims={claims}
+                  preview={preview}
+                  rewardChoice={rewardChoice}
+                />
               )}
             </div>
 
-            <section
-              aria-labelledby="bag-summary"
-              className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card lg:sticky lg:top-6"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/25 bg-primary px-4 py-4 text-primary-foreground sm:px-5">
-                <h2 id="bag-summary" className="font-editorial text-[30px] leading-none">
-                  Order summary
-                </h2>
-                {previewing && (
-                  <span role="status" className="inline-flex items-center gap-1.5 text-xs">
-                    <Loader2 className="size-3.5 motion-safe:animate-spin" /> Updating
-                  </span>
-                )}
-              </div>
-              <div className="p-4 sm:p-5">
-                <dl className="space-y-1">
-                  <Row label="Subtotal" value={money(subtotal)} />
-                  {preview && Number(preview.discount_amount ?? 0) > 0 && (
-                    <Row label="Discount" value={`−${money(preview.discount_amount ?? 0)}`} />
-                  )}
-                  {preview?.charges
-                    ?.filter((c) => Number(c.amount) > 0)
-                    .map((c) => (
-                      <Row key={c.kind} label={c.label} value={money(c.amount)} />
-                    ))}
-                  {preview &&
-                    taxValue > 0 &&
-                    (preview.tax_breakdown.length > 0 ? (
-                      preview.tax_breakdown.map((t) => (
-                        <Row
-                          key={t.name}
-                          label={`${t.name || "Tax"} (${t.rate}%)${preview.prices_include_tax ? " incl." : ""}`}
-                          value={money(t.amount)}
-                        />
-                      ))
-                    ) : (
-                      <Row label="Tax" value={money(taxValue)} />
-                    ))}
-                  <Row label={preview ? "Total" : "Estimated total"} value={money(total)} bold />
-                </dl>
-                <p className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2.5 text-sm">
-                  <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <Sparkles className="size-4 text-primary" aria-hidden="true" /> You’ll earn
-                  </span>
-                  <span className="font-bold tabular-nums text-primary">+{points} pts</span>
-                </p>
-                {error && (
-                  <div
-                    role="alert"
-                    className="mt-3 flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
-                  >
-                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {error}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={handlePlaceOrder}
-                  disabled={placing || !!error}
-                  className="mt-4 flex min-h-[52px] w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-                >
-                  {placing ? (
-                    <span className="flex items-center gap-2">
-                      <Loader2 className="size-4 motion-safe:animate-spin" /> Placing order…
-                    </span>
-                  ) : (
-                    <>
-                      <span>Place order</span>
-                      <span className="tabular-nums">{money(total)}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </section>
+            <CartCheckoutSummary
+              previewing={previewing}
+              money={money}
+              subtotal={subtotal}
+              preview={preview}
+              taxValue={taxValue}
+              total={total}
+              points={points}
+              error={error}
+              handlePlaceOrder={handlePlaceOrder}
+              placing={placing}
+            />
           </div>
         )}
       </main>
@@ -513,123 +293,5 @@ export function CartPage() {
         />
       )}
     </MobileShell>
-  );
-}
-
-const fulfillmentOptions = [
-  { key: "dine_in", label: "Dine-in", icon: Utensils },
-  { key: "pickup", label: "Pickup", icon: ShoppingBag },
-  { key: "delivery", label: "Delivery", icon: Truck },
-] as const;
-
-const offerOption =
-  "min-h-[44px] max-w-full break-words rounded-full border border-border bg-background px-3 py-1.5 text-sm font-bold text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground";
-
-function CartLine({
-  line,
-  item,
-  total,
-  onQuantity,
-  onRemove,
-  onEdit,
-}: {
-  line: CartItem;
-  item: MenuItem | undefined;
-  total: string;
-  onQuantity: (qty: number) => void;
-  onRemove: () => void;
-  onEdit?: () => void;
-}) {
-  const [failedImage, setFailedImage] = useState<string>();
-  const name = item?.name || "Menu item";
-  const options = item ? lineSelectionsText(item, line.selections) : "";
-  return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
-      <span
-        aria-hidden="true"
-        className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-xl text-primary sm:row-span-2"
-      >
-        {item?.image_url && failedImage !== item.image_url ? (
-          <img
-            src={item.image_url}
-            alt=""
-            className="size-full object-cover"
-            loading="lazy"
-            onError={() => setFailedImage(item.image_url)}
-          />
-        ) : (
-          item?.emoji || <Coffee className="size-5" />
-        )}
-      </span>
-      <div className="min-w-0 self-center">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p className="min-w-0 wrap-break-word text-[15px] font-bold leading-snug">{name}</p>
-          <p className="text-[15px] font-extrabold tabular-nums">{total}</p>
-        </div>
-        {options && <p className="mt-1 wrap-break-word text-xs text-muted-foreground">{options}</p>}
-        {line.specialInstructions && (
-          <p className="mt-1 wrap-break-word text-xs text-muted-foreground">
-            “{line.specialInstructions}”
-          </p>
-        )}
-      </div>
-      <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 sm:col-span-1 sm:col-start-2">
-        <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-background">
-          <button
-            type="button"
-            onClick={() => onQuantity(line.qty - 1)}
-            aria-label={`Decrease quantity of ${name}`}
-            className="grid size-[44px] place-items-center rounded-full text-primary hover:bg-muted"
-          >
-            <Minus className="size-4" />
-          </button>
-          <span className="min-w-5 text-center text-sm font-bold tabular-nums">{line.qty}</span>
-          <button
-            type="button"
-            onClick={() => onQuantity(line.qty + 1)}
-            aria-label={`Increase quantity of ${name}`}
-            className="grid size-[44px] place-items-center rounded-full text-primary hover:bg-muted"
-          >
-            <Plus className="size-4" />
-          </button>
-        </div>
-        <div className="flex items-center gap-1">
-          {onEdit && (
-            <button
-              type="button"
-              onClick={onEdit}
-              aria-label={`Edit ${name}`}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-2.5 text-xs font-bold text-primary hover:bg-muted"
-            >
-              <Pencil className="size-3" aria-hidden="true" /> Edit
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Remove ${name}`}
-            className="grid size-[44px] place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "flex items-baseline justify-between gap-3 py-1 text-sm",
-        bold && "mt-3 border-t border-dashed border-border pt-3 font-bold",
-      )}
-    >
-      <dt className={bold ? "text-foreground" : "text-muted-foreground"}>{label}</dt>
-      <dd className={cn("shrink-0 text-right tabular-nums", bold && "text-xl tracking-tight")}>
-        {value}
-      </dd>
-    </div>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 import { posNotifications, posMarkNotificationRead, PosNotification } from "../api";
 import { Bell, X, Check } from "lucide-react";
-import { playOrderNotificationSound, playWaiterCallSound } from "@/lib/audio";
-import { useAnchoredPopover } from "@/lib/use-anchored-popover";
+import { playOrderNotificationSound, playWaiterCallSound } from "@/shared/lib/audio";
+import { useAnchoredPopover } from "@/shared/hooks/use-anchored-popover";
 
 const PANEL_WIDTH = 320; // w-80
 // Header (~49px) + scroll area capped at max-h-80, used only for clamping.

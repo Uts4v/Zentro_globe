@@ -10,13 +10,13 @@ import NotificationBell from "./NotificationBell";
 import PosVoiceAnnouncer from "./PosVoiceAnnouncer";
 import PosRealtimeBridge from "./PosRealtimeBridge";
 import NotificationSoundSync from "./NotificationSoundSync";
-import { ZentroLogo } from "@/components/brand/ZentroLogo";
+import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { useBackgroundSync, useOnlineStatus } from "../offline/hooks";
 import { isPosPathOfflineSafe, POS_NAV_SECTIONS } from "../offline/permissions";
 import { fetchLiveBootstrap, loadPosBootstrap, POS_REFRESH_EVENT } from "../offline/loader";
 import { warmPosOfflineCache } from "../offline/warm-cache";
-import { ClearCacheNavButton } from "@/components/ClearCacheControl";
-import { hasStaffPermission, staffSession } from "@/lib/staff-session";
+import { ClearCacheNavButton } from "@/shared/components/ClearCacheControl";
+import { hasStaffPermission, staffSession } from "@/shared/lib/staff-session";
 import {
   Bell,
   LogOut,
@@ -32,9 +32,9 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { ThemeCycleButton } from "@/components/ThemeCycleButton";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
+import { ThemeCycleButton } from "@/shared/components/ThemeCycleButton";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/components/ui/sheet";
 
 const NEEDS_CONNECTION = "Needs a connection — not available offline";
 

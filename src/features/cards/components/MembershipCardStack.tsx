@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, type KeyboardEvent, type TouchEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { membershipCardApi, type MembershipCard } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { membershipCardApi } from "@/features/cards/api/cards";
+import { type MembershipCard } from "@/shared/types/api.types";
+import { useAuth } from "@/shared/lib/auth";
 import { QRCodeSVG } from "qrcode.react";
-import { LoyaltyCard } from "@/components/LoyaltyCard";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { LoyaltyCard } from "@/features/cards/components/LoyaltyCard";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
 import {
   ArrowRight,
   ChevronLeft,

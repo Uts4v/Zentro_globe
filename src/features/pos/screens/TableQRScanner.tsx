@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { Html5Qrcode } from "html5-qrcode";
 import { CameraOff, X, Loader2 } from "lucide-react";
-import { tableApi } from "@/lib/api";
-import { useStore } from "@/lib/store";
+import { tableApi } from "@/features/tables/api/tables";
+import { useStore } from "@/shared/lib/store";
 
 interface TableQRScannerProps {
   onClose: () => void;

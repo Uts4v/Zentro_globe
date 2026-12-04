@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { safeUuid } from "@/lib/utils";
-import { formatCurrency, roundMoney } from "@/lib/currency";
+import { safeUuid } from "@/shared/lib/utils";
+import { formatCurrency, roundMoney } from "@/shared/lib/currency";
 import { usePosStore } from "../store";
 import {
   posCreatePayment,
@@ -21,9 +21,9 @@ import {
   type SplitPaymentState,
 } from "../split-payment";
 import DiscountModal from "./DiscountModal";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import type { PosBillPricing } from "../api";
-import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
+import { PAYMENT_METHOD_LABELS } from "@/shared/lib/payment-methods";
 import { isOfflineCapableMethod } from "../offline/tenders";
 import { enqueueMutation } from "../offline/sync";
 import { useOnlineStatus } from "../offline/hooks";
@@ -34,7 +34,7 @@ import {
   receiptFromOrder,
   receiptPayment,
 } from "../offline/documents";
-import { isOnline as serverReachable } from "@/lib/connectivity";
+import { isOnline as serverReachable } from "@/shared/lib/connectivity";
 import {
   X,
   Banknote,

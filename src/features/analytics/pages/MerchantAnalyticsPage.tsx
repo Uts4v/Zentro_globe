@@ -1,134 +1,26 @@
-import {
-  TrendingUp,
-  TrendingDown,
-  Users,
-  Loader2,
-  Search,
-  X,
-  Clock,
-  Receipt,
-  Sparkles,
-  Gift,
-  Download,
-  FileText,
-  RefreshCw,
-  type LucideIcon,
-} from "lucide-react";
+import { useMerchantAnalytics } from "../hooks/useMerchantAnalytics";
+import { Loader2, Download, FileText, RefreshCw } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
-import { analyticsApi, orderApi, type Order, type OrderStatus } from "@/lib/api";
-import { reportsApi } from "@/lib/api/reports";
-import { useAuth } from "@/lib/auth";
+import { orderApi } from "@/features/transactions/api/orders";
+import { type Order } from "@/shared/types/api.types";
+import { reportsApi } from "@/features/reports/api/reports";
+import { useAuth } from "@/shared/lib/auth";
 import {
   DateRangeSelector,
   getDefaultDateRange,
   type DateRange,
-} from "@/components/DateRangeSelector";
-import { AnalyticsTrendChart, BusiestHoursChart } from "@/components/charts";
+} from "@/shared/components/DateRangeSelector";
+import { AnalyticsTrendChart, BusiestHoursChart } from "@/shared/components/charts/index";
+import { PeriodCard } from "../components/AnalyticsCards";
+
+import { AnalyticsHeadlineMetrics } from "../components/AnalyticsHeadlineMetrics";
+import { AnalyticsOrderBreakdown } from "../components/AnalyticsOrderBreakdown";
+import { AnalyticsPaymentAndMembers } from "../components/AnalyticsPaymentAndMembers";
+import { AnalyticsPerformanceLists } from "../components/AnalyticsPerformanceLists";
+import { AnalyticsOrderHistory } from "../components/AnalyticsOrderHistory";
 
 function errorMessage(e: unknown, fallback: string) {
   return e instanceof Error ? e.message : fallback;
-}
-
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface DailyPoint {
-  date: string;
-  revenue: number;
-  orders: number;
-}
-interface HourPoint {
-  hour: number;
-  count: number;
-}
-interface TopItem {
-  name: string;
-  total_qty: number;
-  total_revenue: number;
-}
-interface TopCustomer {
-  name: string;
-  order_count: number;
-  total_spent: number;
-}
-
-interface AnalyticsData {
-  period_days: number;
-  total_revenue: number;
-  total_orders: number;
-  avg_order_value: number;
-  today: { revenue: number; orders: number };
-  yesterday: { revenue: number; orders: number };
-  daily_revenue: DailyPoint[];
-  hourly_velocity: HourPoint[];
-  busiest_hours: HourPoint[];
-  top_items: TopItem[];
-  top_customers: TopCustomer[];
-  orders_by_status: Record<string, number>;
-  orders_by_fulfillment: Record<string, number>;
-  orders_by_type: Record<string, number>;
-  orders_by_source: Record<string, number>;
-  orders_by_payment: { method: string; count: number; revenue: number }[];
-  customers: {
-    total_customers: number;
-    new_customers: number;
-    returning_customers: number;
-    guest_orders: number;
-  };
-  weekly: {
-    this_week: { revenue: number; orders: number };
-    last_week: { revenue: number; orders: number };
-  };
-  loyalty: {
-    active_members: number;
-    points_issued: number;
-    rewards_redeemed: number;
-    punch_cards_redeemed: number;
-  };
-}
-
-const STATUS_COLOR: Record<OrderStatus, string> = {
-  pending: "bg-warning/15 text-warning",
-  confirmed: "bg-info/15 text-info",
-  preparing: "bg-periwinkle-soft text-ink",
-  ready: "bg-success/15 text-success",
-  completed: "bg-mist text-muted-foreground",
-  cancelled: "bg-destructive/10 text-destructive",
-};
-
-const FULFILLMENT_LABEL: Record<string, string> = {
-  dine_in: "Dine In",
-  pickup: "Pickup",
-  delivery: "Delivery",
-};
-
-const TYPE_LABEL: Record<string, string> = {
-  regular: "Regular",
-  punch_card_redemption: "Punch Redemption",
-  reward_redemption: "Reward Redemption",
-  staff_comp: "Staff Free",
-};
-
-const SOURCE_LABEL: Record<string, string> = {
-  customer_app: "Customer App",
-  table_qr: "Table QR",
-  merchant_dashboard: "Dashboard",
-  pos_online: "POS Online",
-  pos_offline: "POS Offline",
-};
-
-const MAX_HISTORY_DAYS = 60;
-
-function toLocalDateStr(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function formatNPR(value: number | string | null | undefined, sym = "Rs") {
-  return `${sym} ${Number(value ?? 0).toLocaleString("en-US", {
-    maximumFractionDigits: 0,
-  })}`;
 }
 
 function formatDay(date: string) {
@@ -141,9 +33,7 @@ function formatDay(date: string) {
 export function MerchantAnalyticsPage() {
   const { merchantProfile } = useAuth();
   const [dateRange, setDateRange] = useState<DateRange>(getDefaultDateRange());
-  const [data, setData] = useState<AnalyticsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, loading, error, setError, refreshing, loadAnalytics } = useMerchantAnalytics(dateRange);
   const [exporting, setExporting] = useState(false);
 
   const sym = merchantProfile?.currency_symbol || "Rs";
@@ -158,31 +48,6 @@ export function MerchantAnalyticsPage() {
   const [dateTo, setDateTo] = useState("");
   const [historyPage, setHistoryPage] = useState(1);
   const perPage = 10;
-
-  const [refreshing, setRefreshing] = useState(false);
-
-  const loadAnalytics = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setError("");
-
-      try {
-        const d = await analyticsApi.merchant(undefined, dateRange.dateFrom, dateRange.dateTo);
-        setData(d);
-      } catch (e: unknown) {
-        setError(errorMessage(e, "Failed to load analytics"));
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [dateRange.dateFrom, dateRange.dateTo],
-  );
-
-  useEffect(() => {
-    loadAnalytics();
-  }, [loadAnalytics]);
 
   async function handleExport(type: "csv" | "pdf") {
     const params = {
@@ -335,58 +200,15 @@ export function MerchantAnalyticsPage() {
       )}
 
       {/* KPI row */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi
-          label="Revenue"
-          value={formatNPR(data?.total_revenue, sym)}
-          sub={`${dateRange.dateFrom} → ${dateRange.dateTo}`}
-          icon={TrendingUp}
-        />
-        <Kpi
-          label="Orders"
-          value={String(data?.total_orders ?? 0)}
-          sub={`${dateRange.dateFrom} → ${dateRange.dateTo}`}
-          icon={Receipt}
-        />
-        <Kpi
-          label="Avg order"
-          value={formatNPR(data?.avg_order_value, sym)}
-          sub="Per order"
-          icon={Receipt}
-        />
-        <Kpi
-          label="Active members"
-          value={String(data?.loyalty?.active_members ?? 0)}
-          sub="Loyalty members"
-          icon={Users}
-        />
-        <Kpi
-          label="Today's revenue"
-          value={formatNPR(todayRev, sym)}
-          delta={revDelta}
-          sub="vs yesterday"
-          icon={TrendingUp}
-        />
-        <Kpi
-          label="Orders today"
-          value={String(todayOrders)}
-          delta={ordersDelta}
-          sub="vs yesterday"
-          icon={Receipt}
-        />
-        <Kpi
-          label="New customers"
-          value={String(data?.customers?.new_customers ?? 0)}
-          sub={`${dateRange.dateFrom} → ${dateRange.dateTo}`}
-          icon={Users}
-        />
-        <Kpi
-          label="Guest orders"
-          value={String(data?.customers?.guest_orders ?? 0)}
-          sub="Walk-in, no account"
-          icon={Receipt}
-        />
-      </section>
+      <AnalyticsHeadlineMetrics
+        data={data}
+        sym={sym}
+        dateRange={dateRange}
+        todayRev={todayRev}
+        revDelta={revDelta}
+        todayOrders={todayOrders}
+        ordersDelta={ordersDelta}
+      />
 
       {/* Trend + peak hours */}
       <section className="grid gap-3 lg:grid-cols-3">
@@ -438,576 +260,43 @@ export function MerchantAnalyticsPage() {
       </section>
 
       {/* Breakdowns */}
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Status</p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">Orders by status</h3>
-          {statusRows.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No orders yet.</p>
-          ) : (
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              {statusRows.map(([status, count]) => (
-                <div key={status} className="rounded-2xl bg-mist p-3 text-center">
-                  <p className="numeric text-2xl font-semibold tracking-tight text-foreground">
-                    {count}
-                  </p>
-                  <p
-                    className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs capitalize ${STATUS_COLOR[status as OrderStatus]}`}
-                  >
-                    {status}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-            Fulfillment
-          </p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">How served</h3>
-          {fulfillmentRows.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No orders yet.</p>
-          ) : (
-            <ProgressList
-              items={fulfillmentRows.map(([key, value]) => ({
-                label: FULFILLMENT_LABEL[key] ?? key,
-                value,
-              }))}
-            />
-          )}
-        </section>
-
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Order type</p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">Type mix</h3>
-          {typeRows.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No orders yet.</p>
-          ) : (
-            <ProgressList
-              items={typeRows.map(([key, value]) => ({
-                label: TYPE_LABEL[key] ?? key,
-                value,
-              }))}
-            />
-          )}
-        </section>
-
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Source</p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">Order sources</h3>
-          {sourceRows.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No orders yet.</p>
-          ) : (
-            <ProgressList
-              items={sourceRows.map(([key, value]) => ({
-                label: SOURCE_LABEL[key] ?? key,
-                value,
-              }))}
-            />
-          )}
-        </section>
-      </section>
+      <AnalyticsOrderBreakdown
+        statusRows={statusRows}
+        fulfillmentRows={fulfillmentRows}
+        typeRows={typeRows}
+        sourceRows={sourceRows}
+      />
 
       {/* Payments + loyalty */}
-      <section className="grid gap-3 lg:grid-cols-2">
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Payments</p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">Payment methods</h3>
-          {paymentRows.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No payment data yet.</p>
-          ) : (
-            <PaymentList rows={paymentRows} sym={sym} />
-          )}
-        </section>
-
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Loyalty</p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">Member activity</h3>
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <LoyaltyStat
-              icon={Sparkles}
-              label="Points issued"
-              value={String(Math.round(data?.loyalty?.points_issued ?? 0))}
-            />
-            <LoyaltyStat
-              icon={Gift}
-              label="Rewards redeemed"
-              value={String(data?.loyalty?.rewards_redeemed ?? 0)}
-            />
-            <LoyaltyStat
-              icon={Receipt}
-              label="Punch redemptions"
-              value={String(data?.loyalty?.punch_cards_redeemed ?? 0)}
-            />
-            <LoyaltyStat
-              icon={Users}
-              label="Active members"
-              value={String(data?.loyalty?.active_members ?? 0)}
-            />
-          </div>
-
-          <div className="mt-6 space-y-2">
-            <StatRow
-              label="New customers"
-              value={String(data?.customers?.new_customers ?? 0)}
-              hint={`${dateRange.dateFrom} → ${dateRange.dateTo}`}
-            />
-            <StatRow
-              label="Returning customers"
-              value={String(data?.customers?.returning_customers ?? 0)}
-              hint={`${dateRange.dateFrom} → ${dateRange.dateTo}`}
-            />
-            <StatRow
-              label="Guest / walk-in orders"
-              value={String(data?.customers?.guest_orders ?? 0)}
-              hint="No account on file"
-            />
-          </div>
-        </section>
-      </section>
+      <AnalyticsPaymentAndMembers
+        paymentRows={paymentRows}
+        sym={sym}
+        data={data}
+        dateRange={dateRange}
+      />
 
       {/* Top items + top customers */}
-      <section className="grid gap-3 lg:grid-cols-2">
-        <section className="glass-strong rounded-3xl p-6">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Top items</p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">Best sellers</h3>
-          {items.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No orders yet.</p>
-          ) : (
-            <ul className="mt-5 space-y-3">
-              {items.map((item, i) => (
-                <li key={i} className="flex items-center gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-mist text-xs font-medium text-foreground">
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 truncate text-sm text-foreground">{item.name}</span>
-                  <span className="text-xs text-muted-foreground">{item.total_qty}× sold</span>
-                  <span className="numeric font-display text-sm text-ember">
-                    {formatNPR(item.total_revenue, sym)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="glass-strong rounded-3xl p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                Leaderboard
-              </p>
-              <h3 className="font-display mt-1 text-2xl text-foreground">Top customers</h3>
-            </div>
-            <Users className="h-5 w-5 text-muted-foreground" />
-          </div>
-          {customers.length === 0 ? (
-            <p className="mt-5 text-sm text-muted-foreground">No completed orders yet.</p>
-          ) : (
-            <ul className="mt-5 space-y-3">
-              {customers.map((c, i) => (
-                <li key={i} className="flex items-center gap-3">
-                  <span
-                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-medium ${
-                      i === 0
-                        ? "bg-butter-soft text-ink"
-                        : i === 1
-                          ? "bg-muted text-muted-foreground"
-                          : i === 2
-                            ? "bg-warning/15 text-warning"
-                            : "bg-mist text-muted-foreground"
-                    }`}
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 truncate text-sm text-foreground">{c.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {c.order_count} order{c.order_count !== 1 ? "s" : ""}
-                  </span>
-                  <span className="numeric font-display text-sm text-ember">
-                    {formatNPR(c.total_spent, sym)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </section>
+      <AnalyticsPerformanceLists items={items} sym={sym} customers={customers} />
 
       {/* ── Order History Section ──────────────────────────────────────────── */}
-      <section className="glass-strong rounded-3xl p-6 space-y-5">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-            Order History
-          </p>
-          <h3 className="font-display mt-1 text-2xl text-foreground">
-            Past orders (up to 2 months)
-          </h3>
-        </div>
-
-        {/* Search & Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center bg-mist/30 p-4 rounded-3xl border border-border/40">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search by customer or item..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search orders"
-              className="h-10 w-full rounded-2xl bg-mist pl-10 pr-10 text-sm text-foreground outline-none border border-transparent focus:border-border transition-colors"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                aria-label="Clear date"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Filter by status"
-              className="h-10 rounded-2xl bg-mist px-3 text-sm text-foreground outline-none border border-transparent focus:border-border transition-colors cursor-pointer"
-            >
-              <option value="">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="preparing">Preparing</option>
-              <option value="ready">Ready</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val) {
-                  const selected = new Date(val);
-                  const minDate = new Date();
-                  minDate.setDate(minDate.getDate() - MAX_HISTORY_DAYS);
-                  if (selected < minDate) {
-                    setDateFrom(toLocalDateStr(minDate));
-                    return;
-                  }
-                }
-                setDateFrom(val);
-              }}
-              max={dateTo || toLocalDateStr(new Date())}
-              aria-label="Date from"
-              className="h-10 rounded-2xl bg-mist px-3 text-sm text-foreground outline-none border border-transparent focus:border-border transition-colors cursor-pointer"
-            />
-            <span className="text-xs text-muted-foreground">to</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              min={dateFrom || undefined}
-              max={toLocalDateStr(new Date())}
-              aria-label="Date to"
-              className="h-10 rounded-2xl bg-mist px-3 text-sm text-foreground outline-none border border-transparent focus:border-border transition-colors cursor-pointer"
-            />
-          </div>
-        </div>
-
-        {historyError && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {historyError}
-          </div>
-        )}
-
-        {historyLoading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : historyOrders.length === 0 ? (
-          <div className="rounded-2xl bg-mist/50 py-10 text-center text-sm text-muted-foreground">
-            No orders found for the selected filters.
-          </div>
-        ) : (
-          <>
-            <div className="space-y-3">
-              {pagedOrders.map((order) => (
-                <HistoryOrderCard key={order.id} order={order} sym={sym} />
-              ))}
-            </div>
-
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 pt-2">
-                <button
-                  onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
-                  disabled={historyPage === 1}
-                  className="h-9 rounded-xl bg-mist px-3 text-xs font-medium text-foreground disabled:opacity-40"
-                >
-                  Prev
-                </button>
-                <span className="text-xs text-muted-foreground">
-                  Page {historyPage} of {totalPages}
-                </span>
-                <button
-                  onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={historyPage === totalPages}
-                  className="h-9 rounded-xl bg-mist px-3 text-xs font-medium text-foreground disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      <AnalyticsOrderHistory
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter}
+        dateFrom={dateFrom}
+        setDateFrom={setDateFrom}
+        dateTo={dateTo}
+        setDateTo={setDateTo}
+        historyError={historyError}
+        historyLoading={historyLoading}
+        historyOrders={historyOrders}
+        pagedOrders={pagedOrders}
+        sym={sym}
+        totalPages={totalPages}
+        setHistoryPage={setHistoryPage}
+        historyPage={historyPage}
+      />
     </div>
-  );
-}
-
-// ── History Order Card ────────────────────────────────────────────────────────
-
-function HistoryOrderCard({ order, sym = "Rs" }: { order: Order; sym?: string }) {
-  const customerName = order.profiles?.full_name ?? order.customer_name ?? "Customer";
-  const mins = Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60_000);
-  const hours = Math.floor(mins / 60);
-  const days = Math.floor(hours / 24);
-
-  let timeLabel: string;
-  if (days > 0) timeLabel = `${days}d ago`;
-  else if (hours > 0) timeLabel = `${hours}h ago`;
-  else if (mins > 0) timeLabel = `${mins}m ago`;
-  else timeLabel = "Just now";
-
-  const isPunchCard = order.order_type === "punch_card_redemption";
-  const isReward = order.order_type === "reward_redemption";
-
-  return (
-    <div className="glass cv-auto rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">
-            #{String(order.id).slice(0, 8)}
-          </p>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-xs uppercase tracking-widest font-medium ${STATUS_COLOR[order.status]}`}
-          >
-            {order.status}
-          </span>
-          {isPunchCard && (
-            <span className="rounded-full bg-periwinkle-soft px-2 py-0.5 text-xs font-medium text-ink">
-              Punch Card
-            </span>
-          )}
-          {isReward && (
-            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
-              Reward
-            </span>
-          )}
-        </div>
-        <p className="mt-1 text-sm font-medium text-foreground truncate">{customerName}</p>
-        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-          {(order.order_items ?? []).slice(0, 3).map((item) => (
-            <li key={item.id}>
-              {item.quantity}× {item.name}
-            </li>
-          ))}
-          {(order.order_items ?? []).length > 3 && <li>+{order.order_items.length - 3} more</li>}
-        </ul>
-      </div>
-
-      <div className="flex items-center gap-4 sm:text-right shrink-0">
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="h-3 w-3" />
-          {timeLabel}
-        </span>
-        <span className="numeric font-display text-base text-foreground">
-          {Number(order.total_amount) > 0 ? formatNPR(order.total_amount, sym) : "FREE"}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-// ── KPI / delta helpers ───────────────────────────────────────────────────────
-
-function Delta({ value, suffix = "%" }: { value: number; suffix?: string }) {
-  const up = value >= 0;
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-        up ? "bg-success/15 text-success" : "bg-danger/15 text-danger"
-      }`}
-    >
-      {up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-      {up ? "+" : ""}
-      {value}
-      {suffix}
-    </span>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  delta,
-  sub,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  delta?: number;
-  sub?: string;
-  icon: LucideIcon;
-}) {
-  return (
-    <div className="glass-strong rounded-3xl p-5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </div>
-      <p className="numeric font-display mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        {value}
-      </p>
-      {delta !== undefined && (
-        <div className="mt-2">
-          <Delta value={delta} />
-        </div>
-      )}
-      {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
-    </div>
-  );
-}
-
-function StatRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="flex items-center justify-between rounded-2xl bg-mist px-4 py-3">
-      <div>
-        <p className="text-xs text-foreground">{label}</p>
-        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-      </div>
-      <p className="numeric text-xl font-semibold tracking-tight text-foreground">{value}</p>
-    </div>
-  );
-}
-
-function LoyaltyStat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-mist p-4">
-      <Icon className="h-4 w-4 text-ember" />
-      <p className="numeric font-display mt-3 text-2xl text-foreground">{value}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
-    </div>
-  );
-}
-
-function PeriodCard({
-  title,
-  revenue,
-  orders,
-  deltaRev,
-  deltaOrders,
-  vsLabel,
-  sym,
-}: {
-  title: string;
-  revenue: number;
-  orders: number;
-  deltaRev?: number;
-  deltaOrders?: number;
-  vsLabel?: string;
-  sym?: string;
-}) {
-  return (
-    <div className="glass-strong rounded-3xl p-6">
-      <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
-      <div className="mt-3 flex items-end justify-between gap-4">
-        <div>
-          <p className="numeric font-display text-3xl text-foreground">{formatNPR(revenue, sym)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{orders} orders</p>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          {deltaRev !== undefined && (
-            <>
-              <Delta value={deltaRev} />
-              {deltaOrders !== undefined && <Delta value={deltaOrders} suffix=" orders" />}
-              {vsLabel && <span className="text-xs text-muted-foreground">{vsLabel}</span>}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Progress / payment lists ──────────────────────────────────────────────────
-
-function ProgressList({ items }: { items: { label: string; value: number }[] }) {
-  const max = Math.max(...items.map((i) => i.value), 1);
-  return (
-    <ul className="mt-5 space-y-3">
-      {items.map((item) => (
-        <li key={item.label}>
-          <div className="flex items-center justify-between text-sm">
-            <span className="capitalize text-foreground">{item.label}</span>
-            <span className="numeric text-xs text-muted-foreground">{item.value}</span>
-          </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-mist">
-            <div
-              className="h-full rounded-full"
-              style={{ width: `${(item.value / max) * 100}%`, backgroundColor: "var(--ember)" }}
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PaymentList({
-  rows,
-  sym = "Rs",
-}: {
-  rows: { method: string; count: number; revenue: number }[];
-  sym?: string;
-}) {
-  const maxRev = Math.max(...rows.map((r) => r.revenue), 1);
-  return (
-    <ul className="mt-5 space-y-4">
-      {rows.map((row) => (
-        <li key={row.method}>
-          <div className="flex items-center justify-between text-sm">
-            <span className="capitalize text-foreground">{row.method.replace(/_/g, " ")}</span>
-            <span className="numeric font-display text-sm text-foreground">
-              {formatNPR(row.revenue, sym)}
-            </span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-mist">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  width: `${(row.revenue / maxRev) * 100}%`,
-                  backgroundColor: "var(--ember)",
-                }}
-              />
-            </div>
-            <span className="numeric text-xs text-muted-foreground">{row.count} orders</span>
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }

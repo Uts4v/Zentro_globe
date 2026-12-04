@@ -3,7 +3,7 @@
 // a manager reviews the differences → Approve & Update Stock.
 // Stock only changes through the backend count reconciliation.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Check,
@@ -16,8 +16,13 @@ import {
   Search,
   XCircle,
 } from "lucide-react";
-import { inventoryApi, type CountLine, type StockCount, type StockCountSummary } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  inventoryApi,
+  type CountLine,
+  type StockCount,
+  type StockCountSummary,
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ConfirmDialog,
   EmptyState,
@@ -34,7 +39,9 @@ import {
   parseAmount,
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
-import { P, useInventory, useLocations } from "@/features/inventory/context";
+import { P, useInventory } from "@/features/inventory/context";
+import { useLocations } from "@/features/inventory/hooks/useInventoryQueries";
+import { useOpenInventoryCounts, useInventoryCount } from "../hooks/useInventoryQueries";
 
 const c = copy.count;
 const PENDING_KEY = (id: number) => `zentro.count.${id}.pending`;
@@ -93,10 +100,7 @@ function CountStart() {
   const locations = useLocations();
   const [starting, setStarting] = useState<number | "all" | null>(null);
   const [error, setError] = useState("");
-  const open = useQuery({
-    queryKey: ["inventory", "counts", "open"],
-    queryFn: () => inventoryApi.counts({ status: "IN_PROGRESS,SUBMITTED", page_size: 20 }),
-  });
+  const open = useOpenInventoryCounts();
   const inProgress = (open.data?.results ?? []).filter((x) => x.status === "IN_PROGRESS");
   const waiting = (open.data?.results ?? []).filter((x) => x.status === "SUBMITTED");
 
@@ -365,10 +369,7 @@ function CountLineRow({
 function CountSession({ countId }: { countId: number }) {
   const { go, can, refresh } = useInventory();
   const qc = useQueryClient();
-  const query = useQuery({
-    queryKey: ["inventory", "count", countId],
-    queryFn: () => inventoryApi.countDetail(countId),
-  });
+  const query = useInventoryCount(countId);
   const [lines, setLines] = useState<Record<number, CountLine>>({});
   const [search, setSearch] = useState("");
   const [hideCounted, setHideCounted] = useState(false);

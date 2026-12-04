@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Loader2, Send, Camera } from "lucide-react";
-import { customerApi, transferApi, type CustomerMerchantWallet } from "@/lib/api";
+import { customerApi } from "@/features/customer-management/api/customer";
+import { transferApi } from "@/features/transfers/api/transfers";
+import { type CustomerMerchantWallet } from "@/shared/types/api.types";
 import { toast } from "sonner";
 
 const QRScanner = lazy(() => import("./QRScanner").then((m) => ({ default: m.QRScanner })));

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posZReport, PosZReportData } from "../api";
 import {
   FileText,
@@ -16,7 +16,7 @@ import {
   ArrowUp,
   Users,
 } from "lucide-react";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import { zReportToEscPos } from "../printing/escpos";
 import { dispatchPrint } from "../printing/print-bridge";
 

@@ -1,17 +1,17 @@
 import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
+import { membershipCardApi } from "@/features/cards/api/cards";
+import { transactionApi } from "@/features/transactions/api/transactions";
+import { missionApi } from "@/features/missions/api/missions";
+import { punchCardApi } from "@/features/punch-cards/api/punch-cards";
 import {
-  membershipCardApi,
-  transactionApi,
-  missionApi,
-  punchCardApi,
   type MembershipCard,
   type PointTransaction,
   type MissionView,
   type CustomerPunchCard,
-} from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { PunchCardProofModal } from "@/components/PunchCardProofModal";
+} from "@/shared/types/api.types";
+import { useAuth } from "@/shared/lib/auth";
+import { PunchCardProofModal } from "@/features/punch-cards/components/PunchCardProofModal";
 import {
   ArrowLeft,
   QrCode,

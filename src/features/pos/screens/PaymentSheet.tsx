@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
-import { safeUuid } from "@/lib/utils";
+import { safeUuid } from "@/shared/lib/utils";
 import { usePosStore, cartToOrderItems, cartHasFreeItems } from "../store";
 import { mapCartLineKeysToOrderItemIds } from "../discount-targets";
 import PaymentQrBlock from "./PaymentQrBlock";
-import { isOnline as serverReachable } from "@/lib/connectivity";
+import { isOnline as serverReachable } from "@/shared/lib/connectivity";
 import {
   posApplyDiscount,
   posCreateOrder,
@@ -16,13 +16,13 @@ import {
   posListDebitAccounts,
   DebitAccount,
 } from "../api";
-import { formatCurrency, roundMoney } from "@/lib/currency";
-import { usePosCartPricing, type PosCartPricing } from "../pricing";
+import { formatCurrency, roundMoney } from "@/shared/lib/currency";
+import { usePosCartPricing, type PosCartPricing } from "../hooks/usePosCartPricing";
 import { offlineOrderNumber, receiptPayment } from "../offline/documents";
 import { isOfflineCapableMethod } from "../offline/tenders";
-import { posOffersApi } from "@/lib/api/offers";
+import { posOffersApi } from "@/features/offers/api/offers";
 import Receipt from "../printing/Receipt";
-import { PAYMENT_METHOD_LABELS } from "@/lib/payment-methods";
+import { PAYMENT_METHOD_LABELS } from "@/shared/lib/payment-methods";
 import SplitPaymentEditor from "./SplitPaymentEditor";
 import {
   buildSplitPaymentLegs,
@@ -35,8 +35,8 @@ import { kotTicketFromReceipt, printKOT, type KOTTicketData } from "../printing/
 import { enqueueMutation } from "../offline/sync";
 import { useOnlineStatus } from "../offline/hooks";
 import { offlineOrders, offlinePayments } from "../offline/db";
-import type { MenuOptionGroup, MenuSelection } from "@/lib/api/types";
-import { playOrderNotificationSound } from "@/lib/audio";
+import type { MenuOptionGroup, MenuSelection } from "@/shared/types/api.types";
+import { playOrderNotificationSound } from "@/shared/lib/audio";
 import {
   X,
   Banknote,

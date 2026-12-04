@@ -8,7 +8,7 @@
  * next poll does not bounce it back as a remote add-on.
  */
 
-import { playOrderChime } from "@/lib/audio";
+import { playOrderChime } from "@/shared/lib/audio";
 import type { PosOrder } from "../api";
 import { buildAnnouncement } from "./announcement";
 import { isRemoteSource, shouldAnnounceOrder } from "./classify";
