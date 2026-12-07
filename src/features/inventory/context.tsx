@@ -8,8 +8,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { inventoryApi, staffSession, type InventoryRoot } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import type { InventoryRoot } from "@/features/inventory/api/inventory";
+import { QK } from "./hooks/query-keys";
+import { staffSession } from "@/shared/lib/staff-session";
 
 export const P = {
   VIEW: "inventory.view",
@@ -53,12 +55,6 @@ export interface NavParams {
   import?: number;
 }
 
-export const QK = {
-  all: ["inventory"] as const,
-  root: (token: string) => ["inventory", "root", token] as const,
-  refs: (name: string) => ["inventory", "refs", name] as const,
-};
-
 interface InventoryContextValue {
   root: InventoryRoot;
   can: (perm: string) => boolean;
@@ -91,11 +87,6 @@ export function useStaffToken(): string {
   );
 }
 
-export function useRootQuery() {
-  const token = useStaffToken();
-  return useQuery({ queryKey: QK.root(token), queryFn: inventoryApi.root, staleTime: 60_000 });
-}
-
 export function InventoryProvider({
   root,
   sym,
@@ -125,37 +116,4 @@ export function InventoryProvider({
   return (
     <Ctx.Provider value={{ root, can, sym, view, params, go, refresh }}>{children}</Ctx.Provider>
   );
-}
-
-// ── Reference data hooks ──────────────────────────────────────────────────────
-
-export function useLocations() {
-  const q = useQuery({
-    queryKey: QK.refs("locations"),
-    queryFn: inventoryApi.locations,
-    staleTime: 300_000,
-  });
-  return { ...q, active: (q.data ?? []).filter((l) => l.is_active) };
-}
-
-export function useCategories() {
-  const q = useQuery({
-    queryKey: QK.refs("categories"),
-    queryFn: inventoryApi.categories,
-    staleTime: 300_000,
-  });
-  return { ...q, active: (q.data ?? []).filter((c) => c.is_active) };
-}
-
-export function useUnits() {
-  return useQuery({ queryKey: QK.refs("units"), queryFn: inventoryApi.units, staleTime: 600_000 });
-}
-
-export function useSuppliers(enabled = true) {
-  return useQuery({
-    queryKey: QK.refs("suppliers"),
-    queryFn: () => inventoryApi.suppliers(true),
-    staleTime: 120_000,
-    enabled,
-  });
 }

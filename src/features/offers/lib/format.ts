@@ -1,4 +1,4 @@
-import type { OfferClaim, PublicOffer } from "@/lib/api/offers";
+import type { OfferClaim, PublicOffer } from "@/features/offers/api/offers";
 
 const DAY = 86_400_000;
 

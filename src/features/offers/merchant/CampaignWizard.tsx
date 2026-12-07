@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Gift, Loader2, Percent, Repeat, Tag, X } from "lucide-react";
-import { menuApi, type MenuCategory, type MenuItem } from "@/lib/api";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MenuCategory, type MenuItem } from "@/shared/types/api.types";
 import {
   merchantOffersApi,
   type BenefitKind,
   type Campaign,
   type CampaignInput,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import { TargetPicker, type TargetRef } from "./TargetPicker";
 
 type Draft = {
@@ -301,7 +302,7 @@ export function CampaignWizard({
   const locked = rulesLocked && step <= 2;
 
   const body = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center">
+    <div className="fixed inset-0 z-70 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center">
       <div
         role="dialog"
         aria-modal="true"
@@ -360,7 +361,7 @@ export function CampaignWizard({
                   ))}
                 </div>
                 {!itemBased && (
-                  <div className="max-w-[12rem]">
+                  <div className="max-w-48">
                     <label className={labelCls} htmlFor="offer-value">
                       {draft.kind === "percent_off"
                         ? "Percent off"
@@ -399,7 +400,7 @@ export function CampaignWizard({
                 {draft.kind === "buy_x_get_y" && (
                   <div className="space-y-2">
                     <p className="text-sm font-bold text-foreground">Customer buys</p>
-                    <div className="max-w-[10rem]">
+                    <div className="max-w-40">
                       <label className={labelCls} htmlFor="buy-qty">
                         Quantity
                       </label>

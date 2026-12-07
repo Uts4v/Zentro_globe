@@ -6,6 +6,11 @@ export default defineConfig({
     publicAssets: [{ dir: "dist" }],
   } as any,
   tanstackStart: {
+    router: {
+      entry: "router/index",
+      routesDirectory: "router/routes",
+      generatedRouteTree: "router/routeTree.gen.ts",
+    },
     server: {
       entry: "server",
     },

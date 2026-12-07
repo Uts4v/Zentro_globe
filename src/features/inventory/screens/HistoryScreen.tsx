@@ -2,11 +2,13 @@
 // Stock History as a readable timeline. Undo creates an opposite entry;
 // the original always stays.
 import { useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Undo2, X } from "lucide-react";
-import { inventoryApi, type InventoryMovement } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  inventoryApi,
+  type InventoryMovement,
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ConfirmDialog,
   EmptyState,
@@ -22,6 +24,7 @@ import {
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";
+import { useInventoryHistoryItem, useInventoryHistory } from "../hooks/useInventoryQueries";
 
 const hc = copy.history;
 const GROUPS = [
@@ -64,24 +67,9 @@ export function HistoryScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const itemName = useQuery({
-    queryKey: ["inventory", "item", itemId],
-    queryFn: () => inventoryApi.itemDetail(itemId as number),
-    enabled: Boolean(itemId),
-  });
+  const itemName = useInventoryHistoryItem(itemId);
 
-  const history = useInfiniteQuery({
-    queryKey: ["inventory", "history", group, itemId],
-    queryFn: ({ pageParam }) =>
-      inventoryApi.movements({
-        group: group || undefined,
-        item: itemId,
-        page: pageParam,
-        page_size: 30,
-      }),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next ?? undefined,
-  });
+  const history = useInventoryHistory(group, itemId);
   const rows = history.data?.pages.flatMap((p) => p.results) ?? [];
 
   async function undo() {

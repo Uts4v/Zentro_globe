@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Loader2, ScanLine, Sparkles, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { menuApi, type MenuScanResult } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { menuApi, type MenuScanResult } from "@/features/catalog/api/menu";
+import { Button } from "@/shared/components/ui/button";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const ACCEPT_ATTR = ".jpg,.jpeg,.png,.webp,.pdf," + ACCEPTED_TYPES.join(",");

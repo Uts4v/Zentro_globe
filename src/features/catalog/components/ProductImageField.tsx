@@ -10,7 +10,7 @@
 //     onChange={(url) => setForm((f) => ({ ...f, image_url: url }))}
 //   />
 
-import { ImageUploader } from "@/components/image-uploader";
+import { ImageUploader } from "@/shared/components/image-uploader";
 
 interface ProductImageFieldProps {
   merchantId: string;

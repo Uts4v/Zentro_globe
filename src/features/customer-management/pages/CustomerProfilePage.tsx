@@ -1,24 +1,16 @@
 // C:\Users\ACER\Desktop\NTE Loyalty\zentro-glow-loyalty\src\features\customer-management\pages\CustomerProfilePage.tsx
 import { Link, useNavigate } from "@tanstack/react-router";
-import { MobileShell, TopBar } from "@/components/MobileShell";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { useAuth } from "@/lib/auth";
-import {
-  Settings,
-  Bell,
-  Ticket,
-  CreditCard,
-  ChevronRight,
-  LogOut,
-  Loader2,
-  ArrowLeftRight,
-  Download,
-  KeyRound,
-} from "lucide-react";
-import { customerApi, orderApi, type Order, type CustomerProfile } from "@/lib/api";
-import { usePwa } from "@/features/pwa/PwaProvider";
-import { ChangePasswordDialog } from "@/components/auth/ChangePasswordDialog";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
+import { ThemeToggle } from "@/shared/components/ThemeToggle";
+import { useAuth } from "@/shared/lib/auth";
+import { Settings, Bell, Ticket, CreditCard, ChevronRight, LogOut, Loader2, ArrowLeftRight, KeyRound } from "lucide-react";
+import { customerApi } from "@/features/customer-management/api/customer";
+import { orderApi } from "@/features/transactions/api/orders";
+import { type Order, type CustomerProfile } from "@/shared/types/api.types";
+
+import { ChangePasswordDialog } from "@/features/auth/components/ChangePasswordDialog";
 import { useState, useEffect } from "react";
+import { Stat, InstallAppRow, Row } from "../components/CustomerProfileRows";
 
 export function CustomerProfilePage() {
   const { user, signOut } = useAuth();
@@ -174,68 +166,5 @@ export function CustomerProfilePage() {
 
       <ChangePasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
     </MobileShell>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="glass rounded-2xl p-3 text-center">
-      <p className="font-display text-2xl text-foreground">{value}</p>
-      <p className="mt-0.5 text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
-    </div>
-  );
-}
-
-function Row({ icon: Icon, label }: { icon: typeof Bell; label: string }) {
-  return (
-    <button className="flex w-full items-center gap-3 p-4 text-left">
-      <Icon className="h-4 w-4 text-muted-foreground" />
-      <span className="flex-1 text-sm text-foreground">{label}</span>
-      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-    </button>
-  );
-}
-
-function InstallAppRow() {
-  const { isInstallable, isInstalled, isStandalone, platform, promptInstall } = usePwa();
-  const [showIosHint, setShowIosHint] = useState(false);
-  const [installing, setInstalling] = useState(false);
-  const [installed, setInstalled] = useState(false);
-
-  if (installed || isInstalled || isStandalone || !isInstallable) return null;
-
-  async function handleClick() {
-    if (platform === "ios") {
-      setShowIosHint((v) => !v);
-      return;
-    }
-    setInstalling(true);
-    try {
-      if (await promptInstall()) setInstalled(true);
-    } finally {
-      setInstalling(false);
-    }
-  }
-
-  return (
-    <div>
-      <button
-        onClick={handleClick}
-        disabled={installing}
-        className="flex w-full items-center gap-3 p-4 text-left"
-      >
-        <Download className="h-4 w-4 text-muted-foreground" />
-        <span className="flex-1 text-sm text-foreground">
-          {installing ? "Installing…" : "Download app"}
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted-foreground rotate-90" />
-      </button>
-      {platform === "ios" && showIosHint && (
-        <p className="px-4 pb-4 -mt-1 text-xs leading-relaxed text-muted-foreground">
-          In Safari, tap the <span className="font-medium text-foreground">Share</span> icon, then{" "}
-          <span className="font-medium text-foreground">Add to Home Screen</span>.
-        </p>
-      )}
-    </div>
   );
 }

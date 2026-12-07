@@ -39,7 +39,7 @@ export default function FreeItemPinDialog({ subject, onSubmit, onClose }: FreeIt
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/50 backdrop-blur-sm">
       <form
         onSubmit={submit}
         role="dialog"

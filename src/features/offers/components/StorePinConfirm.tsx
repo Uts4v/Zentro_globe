@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, KeyRound, Loader2 } from "lucide-react";
-import { redeemWithStorePin, type OfferClaim } from "@/lib/api/offers";
-import { safeUuid } from "@/lib/utils";
+import { redeemWithStorePin, type OfferClaim } from "@/features/offers/api/offers";
+import { safeUuid } from "@/shared/lib/utils";
 import { btnPrimary, btnSecondary } from "../lib/ui";
 
 const field =

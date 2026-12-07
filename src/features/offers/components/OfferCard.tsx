@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CalendarClock, Check, Loader2, MapPin } from "lucide-react";
-import type { PublicOffer } from "@/lib/api/offers";
+import type { PublicOffer } from "@/features/offers/api/offers";
 import {
   formatDistance,
   formatExpiry,
@@ -37,7 +37,7 @@ export function OfferCard({
           src={offer.image_url}
           categorySlug={offer.merchant.category?.slug}
           sizes="(min-width: 1280px) 380px, (min-width: 768px) 50vw, 40vw"
-          className="h-full min-h-[190px] w-full md:aspect-[16/10] md:h-auto md:min-h-0"
+          className="h-full min-h-[190px] w-full md:aspect-16/10 md:h-auto md:min-h-0"
         />
         {endingSoon && (
           <span className="absolute left-2.5 top-2.5 hidden md:inline-flex">
@@ -107,8 +107,8 @@ export function OfferCard({
             disabled={busy}
             className={`relative z-10 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[14px] px-3.5 text-[13px] font-bold transition-[transform,background-color] duration-150 active:scale-[0.97] disabled:opacity-60 motion-reduce:active:scale-100 sm:h-11 sm:px-4 ${
               inWallet
-                ? "bg-secondary text-secondary-foreground hover:bg-[var(--secondary-hover)]"
-                : "bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]"
+                ? "bg-secondary text-secondary-foreground hover:bg-(--secondary-hover)"
+                : "bg-primary text-primary-foreground hover:bg-(--primary-hover)"
             }`}
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

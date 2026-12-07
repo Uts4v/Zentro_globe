@@ -1,19 +1,17 @@
-// C:\Users\ACER\Desktop\NTE Loyalty\zentro-glow-loyalty\src\features\cards\components\MembershipCardDetail.tsx
 import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
+import { membershipCardApi } from "@/features/cards/api/cards";
+import { transactionApi } from "@/features/transactions/api/transactions";
+import { missionApi } from "@/features/missions/api/missions";
+import { punchCardApi } from "@/features/punch-cards/api/punch-cards";
 import {
-  membershipCardApi,
-  transactionApi,
-  missionApi,
-  punchCardApi,
   type MembershipCard,
   type PointTransaction,
   type MissionView,
   type CustomerPunchCard,
-} from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { MobileShell } from "@/components/MobileShell";
-import { PunchCardProofModal } from "@/components/PunchCardProofModal";
+} from "@/shared/types/api.types";
+import { useAuth } from "@/shared/lib/auth";
+import { PunchCardProofModal } from "@/features/punch-cards/components/PunchCardProofModal";
 import {
   ArrowLeft,
   QrCode,
@@ -56,7 +54,8 @@ function tierBadgeColor(tier: string) {
 
 function DetailSkeleton() {
   return (
-    <div className="space-y-4 px-5 pb-10">
+    <div role="status" className="space-y-4 pb-10 pt-5">
+      <span className="sr-only">Loading membership card</span>
       <div className="h-10 w-40 animate-pulse rounded-xl bg-muted" />
       <div className="h-[260px] animate-pulse rounded-[28px] bg-muted" />
       <div className="grid grid-cols-2 gap-3">
@@ -115,8 +114,8 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
           setError("Card not found");
         }
       })
-      .catch((e: any) => {
-        if (!cancelled) setError(e.message || "Failed to load card");
+      .catch((error: unknown) => {
+        if (!cancelled) setError(error instanceof Error ? error.message : "Failed to load card");
       })
       .finally(() => {
         if (!cancelled) {
@@ -132,25 +131,21 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
   }, [merchantSlug]);
 
   if (loading) {
-    return (
-      <MobileShell>
-        <div className="px-5 pt-5">
-          <DetailSkeleton />
-        </div>
-      </MobileShell>
-    );
+    return <DetailSkeleton />;
   }
 
   if (error || !card) {
     return (
-      <MobileShell>
-        <div className="flex flex-col items-center justify-center px-5 pb-10 pt-20 text-center">
-          <p className="text-sm text-muted-foreground">{error || "Card not found"}</p>
-          <Link to="/cards" className="mt-4 text-sm font-medium text-ember underline">
-            Back to cards
-          </Link>
-        </div>
-      </MobileShell>
+      <section className="grid justify-items-center px-5 pb-10 pt-20 text-center">
+        <h1 className="font-display text-2xl font-semibold">Card unavailable</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{error || "Card not found"}</p>
+        <Link
+          to="/cards"
+          className="mt-4 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-ember underline"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" /> Back to cards
+        </Link>
+      </section>
     );
   }
 
@@ -163,13 +158,13 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
   const design = card.card_design;
 
   return (
-    <MobileShell>
-      <div className="px-5 pb-10 pt-2">
+    <>
+      <div className="pb-8">
         <Link
           to="/cards"
-          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" /> My Cards
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My Cards
         </Link>
 
         {/* Full card */}
@@ -200,7 +195,9 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
                     className="h-10 w-10 shrink-0 rounded-xl object-cover"
                   />
                 )}
-                <p className="truncate font-display text-3xl">{merchantName}</p>
+                <h1 className="min-w-0 wrap-break-word font-display text-3xl leading-tight">
+                  {merchantName}
+                </h1>
               </div>
             </div>
             <span
@@ -214,7 +211,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
             <p className="text-[10px] uppercase tracking-[0.2em] opacity-50">
               {design?.points_label || "Points balance"}
             </p>
-            <p className="font-display mt-0.5 text-[64px] leading-none tracking-tight">
+            <p className="mt-0.5 wrap-break-word font-display text-[64px] leading-none tracking-tight tabular-nums">
               {points.toLocaleString()}
             </p>
             <p className="mt-1 text-xs opacity-40">
@@ -252,7 +249,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
             )}
           </div>
 
-          <div className="relative mt-5 flex items-end justify-between">
+          <div className="relative mt-5 flex flex-wrap items-end justify-between gap-2">
             <div>
               <p className="font-mono text-[10px] tracking-widest opacity-40">
                 {card.membership.membership_number_masked}
@@ -269,8 +266,10 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
         {/* QR Code toggle */}
         <div className="mt-4 animate-slide-up" style={{ animationDelay: "100ms" }}>
           <button
+            type="button"
+            aria-expanded={showQr}
             onClick={() => setShowQr(!showQr)}
-            className="glass flex w-full items-center justify-between rounded-2xl p-4 transition-all hover:bg-muted/50"
+            className="glass flex w-full items-center justify-between rounded-2xl p-4 transition-colors hover:bg-muted/50"
           >
             <div className="flex items-center gap-3">
               <div className="grid h-10 w-10 place-items-center rounded-xl bg-ember-soft">
@@ -289,7 +288,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
           </button>
 
           {showQr && (
-            <div className="glass-strong mt-2 flex flex-col items-center rounded-3xl p-8">
+            <div className="glass-strong mt-2 flex flex-col items-center rounded-3xl px-3 py-8">
               {transferCode ? (
                 <div className="flex flex-col items-center rounded-2xl bg-white p-4">
                   <QRCodeSVG
@@ -298,7 +297,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
                     bgColor="#ffffff"
                     fgColor="#000000"
                   />
-                  <p className="mt-3 text-xs text-muted-foreground">
+                  <p className="mt-3 text-center text-xs text-slate-700">
                     Show this to earn or redeem points
                   </p>
                 </div>
@@ -562,6 +561,6 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
           }}
         />
       )}
-    </MobileShell>
+    </>
   );
 }

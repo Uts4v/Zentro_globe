@@ -1,7 +1,7 @@
 import { useSyncStatus, useOnlineStatus } from "../offline/hooks";
 import { processSyncQueue, retryDead } from "../offline/sync";
-import { checkConnectivity } from "@/lib/connectivity";
-import { staffSession } from "@/lib/staff-session";
+import { checkConnectivity } from "@/shared/lib/connectivity";
+import { staffSession } from "@/shared/lib/staff-session";
 import { usePosStore } from "../store";
 import { Wifi, WifiOff, AlertCircle, Loader2 } from "lucide-react";
 import { useState } from "react";

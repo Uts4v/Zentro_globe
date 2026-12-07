@@ -82,7 +82,6 @@ export const POS_NAV_SECTIONS: PosNavSection[] = [
       { to: "/pos/orders", label: "Orders", icon: Clock },
       { to: "/pos/tables", label: "Tables", icon: Armchair },
       { to: "/pos/preparation", label: "Preparation", icon: AlertTriangle },
-      { to: "/pos/conflicts", label: "Conflicts", icon: AlertTriangle },
     ],
   },
   {
@@ -101,10 +100,11 @@ export const POS_NAV_SECTIONS: PosNavSection[] = [
     ],
   },
   {
-    title: "Manage",
+    title: "Management",
     items: [
       { to: "/merchant", label: "Dashboard", icon: LayoutDashboard },
       { to: "/pos/settings", label: "Settings", icon: Settings },
+      { to: "/pos/conflicts", label: "Conflicts", icon: AlertTriangle },
     ],
   },
 ];

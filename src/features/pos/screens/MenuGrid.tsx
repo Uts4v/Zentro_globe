@@ -1,9 +1,9 @@
 import { usePosStore } from "../store";
 import { requestPosRefresh } from "../offline/loader";
 import { useState, useEffect, useRef } from "react";
-import { formatCurrency } from "@/lib/currency";
-import { baseDiscount, fromPrice } from "@/lib/menu-utils";
-import type { MenuItemSelectable } from "@/lib/api/types";
+import { formatCurrency } from "@/shared/lib/currency";
+import { baseDiscount, fromPrice } from "@/shared/lib/menu-utils";
+import type { MenuItemSelectable } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
@@ -16,7 +16,6 @@ import {
   RefreshCw,
   SlidersHorizontal,
   Command,
-  Gift,
   Sliders,
 } from "lucide-react";
 
@@ -159,109 +158,113 @@ export default function MenuGrid() {
       : [selectedCategory]
     : categories;
 
-  const showSections = !search;
-
   return (
-    <div className="flex h-full flex-col">
-      {/* ── Search bar ── */}
-      <div className="shrink-0 px-5 pb-2 pt-4">
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Search menu items..."
-            aria-label="Search menu"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-2xl border border-border bg-card py-3.5 pl-12 pr-24 text-[15px] text-foreground shadow-[var(--shadow-card)] placeholder:text-muted-foreground focus:border-ember focus:outline-none focus:ring-2 focus:ring-ember/20"
-          />
-          <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
-            <button
-              type="button"
-              onClick={requestRefresh}
-              title="Load the latest menu from the server"
-              aria-label="Refresh menu"
-              className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+    <section aria-label="Menu catalog" className="flex h-full min-h-0 flex-col">
+      <header className="shrink-0 border-b border-border px-4 pb-0 sm:px-6">
+        <div className="pt-3 pb-2 sm:pt-5">
+          <h1 className="text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-[2rem]">
+            Register
+          </h1>
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Search menu items…"
+              aria-label="Search menu"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="min-h-[46px] w-full rounded-lg border border-border bg-card pl-10 pr-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/50 md:pr-14"
+            />
+            <kbd
+              className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-muted-foreground md:flex"
+              aria-hidden="true"
             >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-            <span className="hidden items-center gap-1 rounded-lg border border-border bg-mist px-2 py-1 text-xs font-medium text-muted-foreground sm:flex">
-              <Command className="h-3 w-3" />K
-            </span>
-            <button
-              onClick={() => setShowUnavailable((v) => !v)}
-              title="Toggle unavailable items"
-              aria-label="Toggle unavailable items"
-              className={`grid h-9 w-9 place-items-center rounded-lg transition-colors ${
-                showUnavailable ? "bg-ember-soft text-ember" : "text-muted-foreground hover:bg-mist"
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
+              <Command className="size-3" /> K
+            </kbd>
           </div>
+          <button
+            type="button"
+            onClick={requestRefresh}
+            title="Load the latest menu from the server"
+            aria-label="Refresh menu"
+            className="grid size-[46px] shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <RefreshCw className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowUnavailable((v) => !v)}
+            title="Toggle unavailable items"
+            aria-label="Toggle unavailable items"
+            aria-pressed={showUnavailable}
+            className={`grid size-[46px] shrink-0 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+              showUnavailable
+                ? "border-primary/30 bg-primary/10 text-primary"
+                : "border-border bg-card text-foreground hover:bg-muted"
+            }`}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
+          </button>
         </div>
         {savedDataFrom && (
-          <p className="mt-2 text-xs text-amber-700">
+          <p className="mt-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-foreground">
             This menu was saved on this device. New dishes and price changes will not appear until
             the terminal is back online.
           </p>
         )}
-      </div>
-
-      {/* ── Category pills ── */}
-      <div className="flex shrink-0 gap-2 overflow-x-auto px-5 py-3 scrollbar-none">
-        <button
-          onClick={() => setSelectedCategory(null)}
-          className={`shrink-0 min-h-[44px] rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${
-            selectedCategory === null
-              ? "bg-ink text-primary-foreground shadow-sm"
-              : "bg-card border border-border text-foreground hover:bg-mist"
-          }`}
+        <div
+          role="group"
+          aria-label="Menu categories"
+          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pt-2 pb-2.5"
         >
-          All
-        </button>
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`shrink-0 min-h-[44px] rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${
-              selectedCategory === cat
-                ? "bg-ink text-primary-foreground shadow-sm"
-                : "bg-card border border-border text-foreground hover:bg-mist"
-            }`}
+          <CategoryButton
+            active={selectedCategory === null}
+            onClick={() => setSelectedCategory(null)}
           >
-            {cat}
-          </button>
-        ))}
-      </div>
+            All items
+          </CategoryButton>
+          {categories.map((cat) => (
+            <CategoryButton
+              key={cat}
+              active={selectedCategory === cat}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              {cat}
+            </CategoryButton>
+          ))}
+        </div>
+      </header>
 
-      {/* ── Menu content ── */}
-      <div className="flex-1 overflow-y-auto px-5 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-5">
         {search ? (
-          <ProductGrid
-            items={searchResults}
-            onAdd={handleAdd}
-            lastAddedId={lastAddedId}
-            emptyText="No items match your search"
-            currencySymbol={currencySymbol}
-          />
+          <section aria-label="Search results">
+            <CatalogSectionHeading label="Search results" count={searchResults.length} />
+            <ProductGrid
+              items={searchResults}
+              onAdd={handleAdd}
+              lastAddedId={lastAddedId}
+              emptyText="No items match your search"
+              currencySymbol={currencySymbol}
+            />
+          </section>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-5 sm:space-y-6">
             {sections.map((cat) => {
               const items = itemsInSection(cat);
               if (items.length === 0) return null;
               return (
-                <section key={cat}>
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-lg font-bold text-foreground">{cat}</h3>
-                    <button
-                      onClick={() => setSelectedCategory(cat)}
-                      className="rounded-lg px-2 py-1 text-xs font-semibold text-ember hover:bg-ember-soft"
-                    >
-                      View all
-                    </button>
-                  </div>
+                <section key={cat} aria-label={cat}>
+                  <CatalogSectionHeading
+                    label={cat}
+                    count={items.length}
+                    onView={selectedCategory === null ? () => setSelectedCategory(cat) : undefined}
+                  />
                   <ProductGrid
                     items={items}
                     onAdd={handleAdd}
@@ -272,10 +275,7 @@ export default function MenuGrid() {
               );
             })}
             {sections.every((cat) => itemsInSection(cat).length === 0) && (
-              <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-                <Coffee className="mb-3 h-10 w-10 opacity-40" />
-                <p className="text-sm">No items found</p>
-              </div>
+              <CatalogEmpty label="No items found" />
             )}
           </div>
         )}
@@ -290,6 +290,69 @@ export default function MenuGrid() {
         onAdd={handleSheetAdd}
         submitLabel="Add to order"
       />
+    </section>
+  );
+}
+
+function CategoryButton({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  children: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`min-h-[44px] shrink-0 rounded-lg border px-3.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+        active
+          ? "border-primary bg-primary text-primary-foreground focus-visible:outline-primary-foreground"
+          : "border-transparent text-foreground hover:bg-muted"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CatalogSectionHeading({
+  label,
+  count,
+  onView,
+}: {
+  label: string;
+  count: number;
+  onView?: () => void;
+}) {
+  return (
+    <div className="mb-2 flex min-h-[44px] items-center justify-between gap-2 border-b border-border">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <h2 className="min-w-0 wrap-anywhere text-base font-extrabold text-foreground">{label}</h2>
+        <span className="numeric shrink-0 text-xs text-muted-foreground">{count}</span>
+      </div>
+      {onView && (
+        <button
+          type="button"
+          onClick={onView}
+          aria-label={`View all ${label}`}
+          className="min-h-[44px] shrink-0 rounded-lg px-2 text-xs font-bold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        >
+          View all
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CatalogEmpty({ label }: { label: string }) {
+  return (
+    <div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card px-4 text-center text-muted-foreground">
+      <Coffee className="size-6" aria-hidden="true" />
+      <p className="text-sm font-medium">{label}</p>
     </div>
   );
 }
@@ -307,140 +370,141 @@ function ProductGrid({
   emptyText?: string;
   currencySymbol: string;
 }) {
-  if (items.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <Coffee className="mb-3 h-10 w-10 opacity-40" />
-        <p className="text-sm">{emptyText ?? "No items found"}</p>
-      </div>
-    );
-  }
+  if (items.length === 0) return <CatalogEmpty label={emptyText ?? "No items found"} />;
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-      {items.map((item) => {
-        const justAdded = lastAddedId === item.id;
-        const customizable = (item.groups ?? []).some((g) => g.is_active !== false);
-        const discount = baseDiscount(item);
-        return (
-          <button
-            key={item.id}
-            onClick={() => onAdd(item)}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-ember/40 hover:shadow-[var(--shadow-card-hover)] active:scale-[0.98]"
-          >
-            {/* Image */}
-            <div className="relative aspect-[4/3] w-full overflow-hidden bg-mist">
-              {item.image_url ? (
-                <img
-                  src={item.image_url}
-                  alt={item.name}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  crossOrigin="anonymous"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-4xl">
-                  {item.emoji || "☕"}
-                </div>
-              )}
-
-              {/* Badges */}
-              <div className="absolute left-2 top-2 flex gap-1.5">
-                {Number(item.price) === 0 && (
-                  <span className="flex items-center gap-0.5 rounded-full bg-success px-2 py-0.5 text-xs font-bold text-white">
-                    <Gift className="h-2.5 w-2.5" />
-                    Free
-                  </span>
-                )}
-                {item.is_featured && (
-                  <span className="rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-sm">
-                    Popular
-                  </span>
-                )}
-                {customizable && (
-                  <span className="flex items-center gap-0.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                    <Sliders className="h-2.5 w-2.5" />
-                    Options
-                  </span>
-                )}
-                {item.loyalty_reward && (
-                  <span className="rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-white">
-                    Loyalty
-                  </span>
-                )}
-                {discount?.percentLabel && (
-                  <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">
-                    {discount.percentLabel}
-                  </span>
-                )}
-              </div>
-
-              {/* Unavailable overlay */}
-              {!item.is_available && (
-                <div className="absolute inset-0 grid place-items-center bg-black/40 backdrop-blur-[1px]">
-                  <span className="rounded-full bg-black/70 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
-                    Unavailable
-                  </span>
-                </div>
-              )}
-
-              {/* Big add button */}
-              <div
-                className={`absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full text-white shadow-lg transition-all ${
-                  justAdded ? "scale-110 bg-success" : "bg-ember group-hover:scale-110"
-                } ${!item.is_available ? "bg-muted-foreground" : ""}`}
-              >
-                {justAdded ? (
-                  <Check className="h-4 w-4" strokeWidth={3} />
-                ) : customizable ? (
-                  <Sliders className="h-4 w-4" strokeWidth={2.5} />
-                ) : (
-                  <Plus className="h-5 w-5" strokeWidth={2.5} />
-                )}
-              </div>
-            </div>
-
-            {/* Info */}
-            <div className="flex flex-1 flex-col gap-1 p-3">
-              <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-              {item.description && (
-                <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
-                  {item.description}
-                </p>
-              )}
-              <div className="mt-auto flex items-center justify-between pt-1">
-                {Number(item.price) === 0 && !customizable ? (
-                  <span className="text-sm font-bold text-success">FREE</span>
-                ) : (
-                  <p className="numeric flex items-baseline gap-1.5 text-sm font-bold text-foreground">
-                    {customizable && (
-                      <span className="text-[10px] font-medium text-muted-foreground">from</span>
-                    )}
-                    {discount && (
-                      <span className="text-xs font-medium text-muted-foreground line-through">
-                        {formatCurrency(discount.original, currencySymbol)}
-                      </span>
-                    )}
-                    <span className={discount ? "text-rose-600" : undefined}>
-                      {formatCurrency(
-                        customizable
-                          ? fromPrice(item)
-                          : (discount?.discounted ?? Number(item.price)),
-                        currencySymbol,
-                      )}
-                    </span>
-                  </p>
-                )}
-                {item.points_per_item > 0 && (
-                  <span className="flex items-center gap-0.5 text-xs font-medium text-amber-600">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                    {item.points_per_item} pts
-                  </span>
-                )}
-              </div>
-            </div>
-          </button>
-        );
-      })}
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.75rem),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,10.75rem),1fr))] sm:gap-3">
+      {items.map((item) => (
+        <ProductTile
+          key={item.id}
+          item={item}
+          onAdd={() => onAdd(item)}
+          justAdded={lastAddedId === item.id}
+          currencySymbol={currencySymbol}
+        />
+      ))}
     </div>
+  );
+}
+
+function ProductTile({
+  item,
+  onAdd,
+  justAdded,
+  currencySymbol,
+}: {
+  item: PosMenuItem;
+  onAdd: () => void;
+  justAdded: boolean;
+  currencySymbol: string;
+}) {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const customizable = (item.groups ?? []).some((g) => g.is_active !== false);
+  const discount = baseDiscount(item);
+  const free = Number(item.price) === 0 && !customizable;
+
+  return (
+    <button
+      type="button"
+      onClick={onAdd}
+      className={`group flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-2.5 text-left transition-colors hover:border-primary/45 hover:bg-primary/4 active:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        justAdded ? "border-success/70" : "border-border"
+      }`}
+    >
+      <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:gap-2.5">
+        <span
+          className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground sm:size-[46px]"
+          aria-hidden="true"
+        >
+          {item.image_url && failedImage !== item.image_url ? (
+            <img
+              src={item.image_url}
+              alt=""
+              crossOrigin="anonymous"
+              loading="lazy"
+              className="size-full object-cover"
+              onError={() => setFailedImage(item.image_url ?? null)}
+            />
+          ) : (
+            <Coffee className="size-5" />
+          )}
+        </span>
+        <span className="w-full min-w-0 sm:flex-1">
+          <span className="line-clamp-3 wrap-anywhere text-sm leading-snug font-extrabold text-foreground">
+            {item.name}
+          </span>
+          {item.description && (
+            <span className="mt-0.5 line-clamp-1 wrap-anywhere text-xs text-muted-foreground">
+              {item.description}
+            </span>
+          )}
+        </span>
+      </div>
+      <div className="mt-auto flex min-w-0 items-end justify-between gap-1.5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            {free ? (
+              <span className="text-sm font-bold text-success">Free</span>
+            ) : (
+              <>
+                {customizable && <span className="text-xs text-muted-foreground">From</span>}
+                <span
+                  className={`numeric wrap-anywhere text-sm font-bold ${discount ? "text-destructive" : "text-foreground"}`}
+                >
+                  {formatCurrency(
+                    customizable ? fromPrice(item) : (discount?.discounted ?? Number(item.price)),
+                    currencySymbol,
+                  )}
+                </span>
+                {discount && (
+                  <span className="numeric text-xs text-muted-foreground line-through">
+                    {formatCurrency(discount.original, currencySymbol)}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+          {(!item.is_available ||
+            item.is_featured ||
+            item.loyalty_reward ||
+            item.points_per_item > 0 ||
+            discount?.percentLabel) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-muted-foreground">
+              {!item.is_available && (
+                <span className="rounded bg-warning/15 px-1.5 text-foreground">Unavailable</span>
+              )}
+              {item.is_featured && <span>Popular</span>}
+              {item.loyalty_reward && <span>Loyalty</span>}
+              {discount?.percentLabel && (
+                <span className="text-destructive">{discount.percentLabel}</span>
+              )}
+              {item.points_per_item > 0 && (
+                <span className="inline-flex items-center gap-0.5">
+                  <Star className="size-3 text-gold" aria-hidden="true" />
+                  {item.points_per_item} pts
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        <span
+          className={`grid size-8 shrink-0 place-items-center rounded-lg ${
+            justAdded
+              ? "bg-success/15 text-success"
+              : item.is_available
+                ? "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground"
+                : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {justAdded ? (
+            <Check className="size-4" aria-label="Added" />
+          ) : customizable ? (
+            <Sliders className="size-4" aria-label="Options" />
+          ) : (
+            <Plus className="size-4" aria-hidden="true" />
+          )}
+        </span>
+      </div>
+    </button>
   );
 }

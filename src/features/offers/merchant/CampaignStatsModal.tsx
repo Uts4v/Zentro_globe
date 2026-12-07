@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { merchantOffersApi, type Campaign } from "@/lib/api/offers";
-import { formatCurrency } from "@/lib/currency";
+import { type Campaign } from "@/features/offers/api/offers";
+import { formatCurrency } from "@/shared/lib/currency";
+import { useCampaignStats } from "../hooks/useOfferQueries";
 
 function pct(rate: number | null | undefined): string {
   return rate === null || rate === undefined ? "—" : `${Math.round(rate * 100)}%`;
@@ -18,10 +18,7 @@ export function CampaignStatsModal({
   currencySymbol: string;
   onClose: () => void;
 }) {
-  const stats = useQuery({
-    queryKey: ["offers", "stats", campaign.id],
-    queryFn: () => merchantOffersApi.stats(campaign.id),
-  });
+  const stats = useCampaignStats(campaign.id);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -37,7 +34,7 @@ export function CampaignStatsModal({
 
   const body = (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-70 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div

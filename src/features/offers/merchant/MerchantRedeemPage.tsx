@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Camera, CheckCircle2, KeyRound, Loader2, ScanLine, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/lib/auth";
-import { safeUuid } from "@/lib/utils";
-import { formatCurrency } from "@/lib/currency";
+import { useAuth } from "@/shared/lib/auth";
+import { safeUuid } from "@/shared/lib/utils";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   counterRedeemApi,
   offerReasonText,
   type CounterRedemption,
   type PosOfferLookup,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import { QrCameraScanner } from "../components/QrCameraScanner";
+import { useStorePinStatus } from "../hooks/useOfferQueries";
 
 /**
  * Confirm a customer's offer at the counter from any merchant phone or
@@ -257,10 +258,7 @@ export function MerchantRedeemPage() {
 
 function StorePinCard() {
   const queryClient = useQueryClient();
-  const status = useQuery({
-    queryKey: ["offers", "store-pin"],
-    queryFn: counterRedeemApi.pinStatus,
-  });
+  const status = useStorePinStatus();
   const [editing, setEditing] = useState(false);
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");

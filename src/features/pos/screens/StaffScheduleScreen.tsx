@@ -119,7 +119,7 @@ export default function StaffScheduleScreen() {
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="min-w-[120px] text-center text-sm font-medium text-foreground">
+          <span className="min-w-32 text-center text-sm font-medium text-foreground">
             {weekDates[0].toLocaleDateString("en-US", { month: "short", day: "numeric" })} —{" "}
             {weekDates[6].toLocaleDateString("en-US", { month: "short", day: "numeric" })}
           </span>

@@ -1,6 +1,9 @@
 // src/features/inventory/components/usePreselectedItem.ts
 import { useEffect, useState } from "react";
-import { inventoryApi, type InventoryItem } from "@/lib/api";
+import {
+  inventoryApi,
+  type InventoryItem,
+} from "@/features/inventory/api/inventory";
 
 /** Load the item a screen was opened for (e.g. "Record Waste" from an item). */
 export function usePreselectedItem(

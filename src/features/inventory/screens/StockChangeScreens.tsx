@@ -4,7 +4,6 @@
 // request says clearly that nothing changed; retries reuse the same
 // idempotency key so a double tap never records twice.
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Minus, Plus } from "lucide-react";
 import {
@@ -13,8 +12,8 @@ import {
   type InventoryItem,
   type Transfer,
   type WasteRecord,
-} from "@/lib/api";
-import { Button } from "@/components/ui/button";
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ChoiceGroup,
   ConfirmDialog,
@@ -36,7 +35,9 @@ import {
   usePreselectedItem,
 } from "@/features/inventory/components/usePreselectedItem";
 import { copy } from "@/features/inventory/copy";
-import { useInventory, useLocations } from "@/features/inventory/context";
+import { useInventory } from "@/features/inventory/context";
+import { useLocations } from "@/features/inventory/hooks/useInventoryQueries";
+import { useInventorySelectedItem } from "../hooks/useInventoryQueries";
 
 function useDefaultLocation(set: (id: number) => void, current: number | null) {
   const locations = useLocations();
@@ -429,11 +430,7 @@ export function FixScreen() {
   });
 
   // Fresh numbers for the chosen item (the picker result may be a bit old).
-  const fresh = useQuery({
-    queryKey: ["inventory", "item", item?.id],
-    queryFn: () => inventoryApi.itemDetail(item!.id),
-    enabled: Boolean(item),
-  });
+  const fresh = useInventorySelectedItem(item);
   const current = stockAtLocation(fresh.data ?? item, location);
   const amount = parseAmount(qty) ?? 0;
   const after = direction === "remove" ? current - amount : current + amount;
