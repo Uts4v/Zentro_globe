@@ -1,4 +1,4 @@
-﻿// src/routes/merchant.tsx
+// src/routes/merchant.tsx
 import {
   createFileRoute,
   Link,
@@ -302,9 +302,9 @@ function MerchantLayout() {
             <Menu className="h-4 w-4" />
           </button>
           <Link
-            to="/"
+            to="/merchant"
             className="inline-flex items-center text-foreground"
-            aria-label="Zentro home"
+            aria-label="Merchant dashboard"
           >
             <ZentroLogo className="h-6 w-auto" title="" />
           </Link>
