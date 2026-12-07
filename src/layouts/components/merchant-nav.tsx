@@ -60,10 +60,10 @@ export function MerchantNav({
     <div className="flex h-full flex-col gap-1 p-3">
       <div className="mb-3 shrink-0 rounded-xl bg-spruce px-3.5 pb-3 pt-3 text-on-spruce">
         <Link
-          to="/"
+          to="/merchant"
           className="inline-flex min-h-10 items-center"
           onClick={onLinkClick}
-          aria-label="Zentro home"
+          aria-label="Merchant dashboard"
         >
           <ZentroLogo className="h-7 w-auto" title="" />
         </Link>

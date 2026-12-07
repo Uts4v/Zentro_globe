@@ -1,9 +1,4 @@
-import {
-  Link,
-  Outlet,
-  useNavigate,
-  useRouterState,
-} from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/shared/lib/auth";
 import { refreshMerchantNotificationSound } from "@/shared/lib/notification-sound";
@@ -37,6 +32,7 @@ import { MerchantNav } from "@/layouts/components/merchant-nav";
 import { ThemeCycleButton } from "@/shared/components/ThemeCycleButton";
 import { ChatWidget } from "@/features/ai/components/ChatWidget";
 import MerchantNotificationBell from "@/features/notifications/components/MerchantNotificationBell";
+import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/components/ui/sheet";
 
 // `perm` is what an employee's role needs to see the page (any one of them).
@@ -279,6 +275,13 @@ export function MerchantLayout() {
               />
             </SheetContent>
           </Sheet>
+          <Link
+            to="/merchant"
+            className="inline-flex min-h-11 shrink-0 items-center lg:hidden"
+            aria-label="Merchant dashboard"
+          >
+            <ZentroLogo className="h-4 w-auto sm:h-5" title="" />
+          </Link>
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm">
             <span className="hidden min-w-0 truncate text-muted-foreground lg:inline">
               Merchant workspace

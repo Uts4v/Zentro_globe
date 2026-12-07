@@ -515,9 +515,9 @@ export default function PosLayout() {
         <div className="flex shrink-0 items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-2">
             <Link
-              to="/"
+              to="/pos"
               className="inline-flex items-center text-foreground"
-              aria-label="Zentro home"
+              aria-label="POS home"
             >
               <ZentroLogo className="h-6 w-auto" title="" />
             </Link>
@@ -682,9 +682,9 @@ export default function PosLayout() {
               <Menu className="h-5 w-5" aria-hidden="true" />
             </SheetTrigger>
             <Link
-              to="/"
+              to="/pos"
               className="inline-flex items-center text-foreground"
-              aria-label="Zentro home"
+              aria-label="POS home"
             >
               <ZentroLogo className="h-6 w-auto" title="" />
             </Link>

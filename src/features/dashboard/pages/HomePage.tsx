@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useStore } from "@/shared/lib/store";
+import { appRoutes } from "@/shared/lib/routes";
 import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { customerApi } from "@/features/customer-management/api/customer";
 import { specialApi } from "@/features/catalog/api/specials";
@@ -47,8 +48,15 @@ import { CafeSelectorSheet } from "../components/CafeSelectorSheet";
 
 export function HomePage() {
   const { user, loading } = useAuth();
+  const navigate = useNavigate();
 
-  if (loading) {
+  useEffect(() => {
+    if (!loading && user?.role === "merchant") {
+      void navigate({ to: appRoutes.merchant, replace: true });
+    }
+  }, [loading, user?.role, navigate]);
+
+  if (loading || user?.role === "merchant") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

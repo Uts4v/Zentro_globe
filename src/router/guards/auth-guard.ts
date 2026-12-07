@@ -52,6 +52,14 @@ export async function requireCustomer() {
   }
 }
 
+/** Redirect logged-in merchants away from the customer home page (`/`). */
+export async function redirectMerchantToDashboard() {
+  if (typeof window === "undefined") return;
+  if (hasValidToken() && getUserRole() === "merchant") {
+    throw redirect({ to: appRoutes.merchant, replace: true });
+  }
+}
+
 /** Redirect to /auth/merchant if not logged in (merchant routes). */
 export async function requireMerchantAuth() {
   if (typeof window === "undefined") return;
