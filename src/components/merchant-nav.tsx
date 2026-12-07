@@ -33,10 +33,10 @@ export function MerchantNav({ navItems, onSignOut, onLinkClick, bell }: Merchant
       {/* Logo */}
       <div className="mb-4 flex items-center justify-between px-2 py-1">
         <Link
-          to="/"
+          to="/merchant"
           className="flex items-center text-foreground"
           onClick={onLinkClick}
-          aria-label="Zentro home"
+          aria-label="Merchant dashboard"
         >
           <ZentroLogo className="h-7 w-auto" title="" />
         </Link>
