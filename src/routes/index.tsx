@@ -32,7 +32,7 @@ import {
   ChevronDown,
   Utensils,
 } from "lucide-react";
-import { requireAuth } from "@/lib/auth-guard";
+import { redirectMerchantToDashboard } from "@/lib/auth-guard";
 import { lazy, Suspense, useState, useEffect, useMemo } from "react";
 import { TodaySpecialPopup } from "@/features/merchant-management/components/TodaySpecialPopup";
 import { formatCurrency } from "@/lib/currency";
@@ -61,6 +61,7 @@ const TableQRScanner = lazy(() =>
 );
 
 export const Route = createFileRoute("/")({
+  beforeLoad: redirectMerchantToDashboard,
   head: () => ({
     meta: [
       { title: "Zentro — Smart Dining, Loyalty Rewards & POS" },
@@ -76,8 +77,15 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { user, loading } = useAuth();
+  const navigate = useNavigate();
 
-  if (loading) {
+  useEffect(() => {
+    if (!loading && user?.role === "merchant") {
+      navigate({ to: "/merchant" as any, replace: true });
+    }
+  }, [loading, user?.role, navigate]);
+
+  if (loading || user?.role === "merchant") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
