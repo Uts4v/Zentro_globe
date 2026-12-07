@@ -3,7 +3,7 @@
 // Uploading never changes stock. PDF lines that were not read with high
 // confidence must be confirmed by a person first.
 import { useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -23,8 +23,8 @@ import {
   type ImportOutcome,
   type ImportRow,
   type ImportSession,
-} from "@/lib/api";
-import { Button } from "@/components/ui/button";
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ChoiceGroup,
   ConfirmDialog,
@@ -43,7 +43,9 @@ import {
 import { LocationSelect } from "@/features/inventory/components/ItemPicker";
 import { differenceText } from "@/features/inventory/screens/CountScreen";
 import { copy } from "@/features/inventory/copy";
-import { useInventory, useLocations } from "@/features/inventory/context";
+import { useInventory } from "@/features/inventory/context";
+import { useLocations } from "@/features/inventory/hooks/useInventoryQueries";
+import { useInventoryImportSession } from "../hooks/useInventoryQueries";
 
 const w = copy.importWizard;
 
@@ -688,11 +690,7 @@ export function ImportWizard({
   const { refresh } = useInventory();
   const qc = useQueryClient();
   const [session, setSession] = useState<ImportSession | null>(null);
-  const existing = useQuery({
-    queryKey: ["inventory", "import", sessionId],
-    queryFn: () => inventoryApi.importSession(sessionId as number),
-    enabled: Boolean(sessionId) && !session,
-  });
+  const existing = useInventoryImportSession(sessionId, Boolean(session));
   const current = session ?? existing.data ?? null;
   const type = current?.file_type ?? fileType;
 

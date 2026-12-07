@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posCreateCreditAccount } from "../api";
 import { X, UserPlus, Loader2, Check } from "lucide-react";
 

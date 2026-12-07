@@ -2,9 +2,9 @@ import { useState, useRef } from "react";
 import { usePosStore, isConnectionError } from "../store";
 import { enqueueMutation } from "../offline/sync";
 import { useOnlineStatus } from "../offline/hooks";
-import { isOnline as serverReachable } from "@/lib/connectivity";
+import { isOnline as serverReachable } from "@/shared/lib/connectivity";
 import { toast } from "sonner";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   posUpdateOrderStatus,
   posAssignCustomerToOrder,

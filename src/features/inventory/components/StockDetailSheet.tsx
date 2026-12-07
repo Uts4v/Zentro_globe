@@ -1,7 +1,6 @@
 // src/features/inventory/components/StockDetailSheet.tsx
 // Tapping an item: the essentials first, quick task buttons, advanced
 // information collapsed.
-import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   ClipboardCheck,
@@ -13,14 +12,16 @@ import {
   PackageMinus,
   type LucideIcon,
 } from "lucide-react";
-import { inventoryApi, type InventoryItem } from "@/lib/api";
+import {
+  type InventoryItem,
+} from "@/features/inventory/api/inventory";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
+} from "@/shared/components/ui/sheet";
 import {
   ErrorBlock,
   ListSkeleton,
@@ -33,6 +34,7 @@ import {
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";
+import { useInventoryItemDetails, useInventoryItemMovements } from "../hooks/useInventoryQueries";
 
 const c = copy.detail;
 
@@ -84,16 +86,8 @@ export function StockDetailSheet({
   onDelete: (item: InventoryItem) => void;
 }) {
   const { can, go, sym } = useInventory();
-  const detail = useQuery({
-    queryKey: ["inventory", "item", itemId],
-    queryFn: () => inventoryApi.itemDetail(itemId as number),
-    enabled: itemId !== null,
-  });
-  const history = useQuery({
-    queryKey: ["inventory", "item-history", itemId],
-    queryFn: () => inventoryApi.itemMovements(itemId as number, { page_size: 5 }),
-    enabled: itemId !== null && can(P.VIEW_REPORTS),
-  });
+  const detail = useInventoryItemDetails(itemId);
+  const history = useInventoryItemMovements(itemId, can(P.VIEW_REPORTS));
   const item = detail.data;
 
   function goto(view: Parameters<typeof go>[0], extra: Record<string, number | undefined> = {}) {

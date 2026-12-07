@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePosStore } from "../store";
 import { posListOrders, PosOrder } from "../api";
 import { subscribePosRealtime } from "../realtime";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   Clock,
   CheckCircle2,

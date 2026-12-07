@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { posTableMenu, posTableOrder, PosTableMenu, PosTableGroup } from "../api";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { Loader2, Plus, Minus, ShoppingCart, Check, AlertCircle, Sliders } from "lucide-react";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
-import { lineSelectionsText, lineUnitPrice, baseDiscount } from "@/lib/menu-utils";
-import type { MenuItem } from "@/lib/api";
+import { lineSelectionsText, lineUnitPrice, baseDiscount } from "@/shared/lib/menu-utils";
+import type { MenuItem } from "@/shared/types/api.types";
 
 interface CartLine {
   key: string;

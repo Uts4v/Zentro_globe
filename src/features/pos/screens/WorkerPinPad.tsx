@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { usePosStore, isConnectionError } from "../store";
 import { posWorkerLogin, posStaffLogin, ShiftWorker } from "../api";
-import { staffSession } from "@/lib/staff-session";
+import { staffSession } from "@/shared/lib/staff-session";
 import {
   Lock,
   User,

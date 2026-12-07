@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Mission, MenuItem } from "@/lib/api";
-import { Modal, FL, inputCls } from "@/components/LoyaltyShared";
+import { Mission, MenuItem } from "@/shared/types/api.types";
+import { Modal, FL, inputCls } from "@/shared/components/LoyaltyShared";
 
 export function MissionModal({
   initial,

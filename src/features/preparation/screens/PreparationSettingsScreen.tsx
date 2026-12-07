@@ -5,8 +5,8 @@ import { usePosStore } from "@/features/pos/store";
 import { posListWorkers } from "@/features/pos/api";
 import type { ShiftWorker } from "@/features/pos/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { preparationKeys } from "../query-keys";
-import * as prepApi from "../api";
+import { preparationKeys } from "../hooks/query-keys";
+import * as prepApi from "../api/preparation";
 import {
   usePreparationSettings,
   useUpdatePreparationSettings,
@@ -17,8 +17,8 @@ import {
   useSetupCafePreset,
   useBulkAssign,
   useMerchantMenuItems,
-} from "../hooks";
-import type { PreparationArea } from "../types";
+} from "../hooks/usePreparation";
+import type { PreparationArea } from "../types/preparation.types";
 
 export default function PreparationSettingsScreen() {
   const merchant = usePosStore((s) => s.merchant);

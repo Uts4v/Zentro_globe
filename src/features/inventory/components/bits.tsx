@@ -13,8 +13,8 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -22,8 +22,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import type { InventoryStatus } from "@/lib/api";
+} from "@/shared/components/ui/dialog";
+import type { InventoryStatus } from "@/features/inventory/api/inventory";
 import { copy } from "@/features/inventory/copy";
 
 // ── Formatting ────────────────────────────────────────────────────────────────

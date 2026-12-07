@@ -23,7 +23,7 @@ The application uses a hybrid architecture, separating the frontend, backend bus
 The user interface is built with **React** and orchestrated by **TanStack Start**.
 
 - **UI Components**: The visual parts of the application (buttons, forms, pages) are React components.
-- **API Communication**: The frontend contains helper functions (in `src/lib/django-api-base.ts`) to make authenticated requests to the Django backend.
+- **API Communication**: The frontend contains helper functions (in `src/shared/lib/django-api-base.ts`) to make authenticated requests to the Django backend.
 
 #### 2. Backend (Django)
 
@@ -41,7 +41,7 @@ To improve cost-effectiveness and simplify the architecture, the project can be 
 
 1.  **Update Frontend Login**: Modify the login form to `POST` credentials to the Django endpoint (e.g., `/api/auth/token/`) instead of calling `supabase.auth.signInWithPassword()`.
 2.  **Store Tokens**: Save the `access` and `refresh` tokens returned by Django in a secure, client-side location (e.g., memory, secure cookie, or local storage).
-3.  **Update API Helpers**: Change the `djangoHeaders()` function in `src/lib/django-api-base.ts` to retrieve the stored access token instead of calling `supabase.auth.getSession()`.
+3.  **Update API Helpers**: Change the `djangoHeaders()` function in `src/shared/lib/django-api-base.ts` to retrieve the stored access token instead of calling `supabase.auth.getSession()`.
 4.  **Replace Other Auth Calls**: Replace all other Supabase auth functions (e.g., for registration, password reset) with API calls to the corresponding Django endpoints in the `accounts` app.
 5.  **Remove Supabase Dependencies**: Once all auth logic is migrated, you can remove the `@supabase/supabase-js` package from your frontend project.
 
@@ -107,7 +107,7 @@ Merchants have a dedicated set of tools to manage their presence and offerings o
 
 ### 4. Customer Experience
 
-The frontend (`src/lib/api.ts`) provides a clean, typed interface for interacting with all backend features.
+Frontend API modules in `src/features/<feature>/api/` provide typed calls to Django. See [Frontend architecture](docs/architecture/frontend.md) for routing and feature conventions.
 
 - **Discoverability**: Customers can browse a list of merchants and their menus.
 - **Loyalty Tracking**: Customers have a profile (`/api/auth/me/`) where they can see their points balance, streak, and mission progress (`/api/loyalty/missions/my-missions/`).
@@ -119,7 +119,7 @@ To improve cost-effectiveness and simplify the architecture, the project can be 
 
 1.  **Update Frontend Login**: Modify the login form to `POST` credentials to the Django endpoint (e.g., `/api/auth/token/`) instead of calling `supabase.auth.signInWithPassword()`.
 2.  **Store Tokens**: Save the `access` and `refresh` tokens returned by Django in a secure, client-side location (e.g., memory, secure cookie, or local storage).
-3.  **Update API Helpers**: Change the `djangoHeaders()` function in `src/lib/django-api-base.ts` to retrieve the stored access token instead of calling `supabase.auth.getSession()`.
+3.  **Update API Helpers**: Change the `djangoHeaders()` function in `src/shared/lib/django-api-base.ts` to retrieve the stored access token instead of calling `supabase.auth.getSession()`.
 4.  **Replace Other Auth Calls**: Replace all other Supabase auth functions (e.g., for registration, password reset) with API calls to the corresponding Django endpoints in the `accounts` app.
 5.  **Remove Supabase Dependencies**: Once all auth logic is migrated, you can remove the `@supabase/supabase-js` package from your frontend project.
 

@@ -1,122 +1,49 @@
-// src/features/cards/components/MembershipCardStack.tsx
-import { useState, useEffect, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { membershipCardApi, type MembershipCard } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useState, useEffect, useRef, type KeyboardEvent, type TouchEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { membershipCardApi } from "@/features/cards/api/cards";
+import { type MembershipCard } from "@/shared/types/api.types";
+import { useAuth } from "@/shared/lib/auth";
 import { QRCodeSVG } from "qrcode.react";
-import { LoyaltyCard } from "@/components/LoyaltyCard";
-import { QrCode, ChevronRight, Sparkles, X } from "lucide-react";
+import { LoyaltyCard } from "@/features/cards/components/LoyaltyCard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
+import { ChevronRight, QrCode, Sparkles, Ticket } from "lucide-react";
 
-/* ── Card peek height constants (px) ───────────────────────────────────── */
-
-const PEEK_1 = 28;
-const PEEK_2 = 22;
-const STACK_GAP = 6;
-
-/* ── QR Modal ──────────────────────────────────────────────────────────── */
-
-function QrModal({
-  merchantSlug,
-  merchantName,
-  onClose,
-}: {
-  merchantSlug: string;
-  merchantName: string;
-  onClose: () => void;
-}) {
-  const { user } = useAuth();
-  const transferCode = user?.customer_profile?.transfer_code;
-
-  const overlay = (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-6 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="glass-strong relative w-full max-w-sm rounded-3xl p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-muted text-muted-foreground hover:bg-muted/70"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        <p className="text-center text-sm font-medium text-foreground">{merchantName}</p>
-        <p className="mt-0.5 text-center text-xs text-muted-foreground">
-          Show this to earn or redeem points
-        </p>
-
-        <div className="mt-5 flex flex-col items-center">
-          {transferCode ? (
-            <div className="rounded-2xl bg-white p-4">
-              <QRCodeSVG
-                value={`zentro-transfer:${transferCode}`}
-                size={180}
-                bgColor="#ffffff"
-                fgColor="#000000"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 py-8">
-              <p className="text-sm text-muted-foreground">No transfer code available</p>
-              <button
-                onClick={onClose}
-                className="rounded-full bg-ember px-4 py-2 text-xs font-medium text-white active:scale-95"
-              >
-                Close
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-
-  // Portal to <body> so this escapes MobileShell's `relative z-10` stacking
-  // context, which would otherwise trap z-[100] below the fixed bottom nav.
-  return typeof document === "undefined" ? null : createPortal(overlay, document.body);
-}
-
-/* ── Skeleton ──────────────────────────────────────────────────────────── */
-
-function CardSkeletonStack() {
-  return (
-    <div className="relative" style={{ height: 250 }}>
-      <div className="absolute left-0 right-0 top-0 h-[44px] animate-pulse rounded-t-[20px] bg-muted opacity-60" />
-      <div className="absolute left-0 right-0 top-[36px] h-[44px] animate-pulse rounded-t-[20px] bg-muted opacity-40" />
-      <div className="absolute inset-x-0 top-[68px] bottom-0 animate-pulse rounded-[20px] bg-muted" />
-    </div>
-  );
-}
-
-/* ── Main Component ────────────────────────────────────────────────────── */
+const cardFrame = "aspect-[1.586/1] min-h-[205px] w-full rounded-[20px]";
+const peekOffsets = [28, 50];
 
 export function MembershipCardStack() {
   const [cards, setCards] = useState<MembershipCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [qrModal, setQrModal] = useState<{ slug: string; name: string } | null>(null);
+  const [qrCard, setQrCard] = useState<MembershipCard | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
-  const navigate = useNavigate();
-
-  const dragRef = useRef({ startY: 0, active: false });
-  const containerRef = useRef<HTMLDivElement>(null);
-  const wheelCooldown = useRef(false);
+  const drag = useRef<number | null>(null);
+  const lastWheel = useRef(0);
+  const qrTrigger = useRef<HTMLElement | null>(null);
+  const { user } = useAuth();
+  const transferCode = user?.customer_profile?.transfer_code;
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     membershipCardApi
       .list()
       .then((data) => {
-        if (!cancelled) setCards(data);
+        if (!cancelled) {
+          setCards(data);
+          setActiveIdx((idx) => Math.min(idx, Math.max(0, data.length - 1)));
+        }
       })
-      .catch((e: any) => {
-        if (!cancelled) setError(e.message || "Failed to load cards");
+      .catch((error: unknown) => {
+        if (!cancelled) setError(error instanceof Error ? error.message : "Failed to load cards");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -124,294 +51,260 @@ export function MembershipCardStack() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  useEffect(() => {
-    if (activeIdx >= cards.length) setActiveIdx(Math.max(0, cards.length - 1));
-  }, [cards.length, activeIdx]);
-
-  const goTo = useCallback(
-    (idx: number) => {
-      setActiveIdx(Math.max(0, Math.min(idx, cards.length - 1)));
-    },
-    [cards.length],
-  );
-
-  const prev = useCallback(() => goTo(activeIdx - 1), [activeIdx, goTo]);
-  const next = useCallback(() => goTo(activeIdx + 1), [activeIdx, goTo]);
-
-  const openDetail = useCallback(
-    (slug: string) => {
-      navigate({ to: "/cards/$merchantSlug", params: { merchantSlug: slug } });
-    },
-    [navigate],
-  );
-
-  const openQr = useCallback((slug: string, name: string) => {
-    setQrModal({ slug, name });
-  }, []);
-
-  /* ── Touch drag ── */
-  const onTouchStart = useCallback((e: React.TouchEvent) => {
-    dragRef.current = { startY: e.touches[0].clientY, active: true };
-    setDragOffset(0);
-  }, []);
-
-  const onTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!dragRef.current.active) return;
-    const dy = e.touches[0].clientY - dragRef.current.startY;
-    setDragOffset(dy * 0.4); // dampened drag
-  }, []);
-
-  const onTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      if (!dragRef.current.active) return;
-      dragRef.current.active = false;
-      const dy = e.changedTouches[0].clientY - dragRef.current.startY;
-      setDragOffset(0);
-      if (dy < -40) next();
-      else if (dy > 40) prev();
-    },
-    [next, prev],
-  );
-
-  /* ── Mouse wheel to cycle through cards ── */
-  const onWheel = useCallback(
-    (e: React.WheelEvent) => {
-      if (wheelCooldown.current) return;
-      const absY = Math.abs(e.deltaY);
-      if (absY < 15) return;
-      wheelCooldown.current = true;
-      if (e.deltaY > 0) next();
-      else prev();
-      setTimeout(() => {
-        wheelCooldown.current = false;
-      }, 300);
-    },
-    [next, prev],
-  );
-
-  /* ── Keyboard ── */
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        prev();
-      }
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-        e.preventDefault();
-        next();
-      }
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        const card = cards[activeIdx];
-        if (card) openQr(card.merchant.slug, card.merchant.name);
-      }
-    },
-    [prev, next, cards, activeIdx, openQr],
-  );
-
-  /* ── Stack layout ── */
-  function stackStyle(idx: number): React.CSSProperties {
-    const dist = idx - activeIdx;
-    if (dist < 0) return { display: "none" };
-    if (dist === 0) {
-      return {
-        transform: `translateY(${dragOffset}px) scale(1)`,
-        opacity: 1,
-        zIndex: 100 - dist,
-        boxShadow: "0 20px 50px -12px rgba(0,0,0,0.35), 0 4px 12px -4px rgba(0,0,0,0.15)",
-        transition:
-          dragOffset !== 0
-            ? "none"
-            : `transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease`,
-      };
-    }
-    if (dist === 1) {
-      return {
-        transform: `translateY(${PEEK_1}px) scale(0.97)`,
-        opacity: 1,
-        zIndex: 100 - dist,
-        boxShadow: "0 8px 24px -8px rgba(0,0,0,0.25)",
-        transition: `transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease`,
-      };
-    }
-    if (dist === 2) {
-      return {
-        transform: `translateY(${PEEK_1 + PEEK_2}px) scale(0.94)`,
-        opacity: 0.9,
-        zIndex: 100 - dist,
-        boxShadow: "0 4px 16px -6px rgba(0,0,0,0.2)",
-        transition: `transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease`,
-      };
-    }
-    return {
-      transform: `translateY(${PEEK_1 + PEEK_2 + STACK_GAP + 20}px) scale(0.92)`,
-      opacity: 0,
-      zIndex: 0,
-      pointerEvents: "none",
-      transition: `transform 0.4s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease`,
-    };
-  }
-
-  const walletHeight =
-    cards.length <= 1
-      ? 250
-      : cards.length === 2
-        ? 250 + PEEK_1 + 8
-        : 250 + PEEK_1 + PEEK_2 + STACK_GAP + 8;
+  }, [attempt]);
 
   const activeCard = cards[activeIdx];
+  const behind = cards.slice(activeIdx + 1, activeIdx + 3);
+  const peekHeight = peekOffsets[behind.length - 1] ?? 0;
+  const moreCards = cards.length > 1;
+
+  function step(delta: number) {
+    setActiveIdx((idx) => Math.max(0, Math.min(idx + delta, cards.length - 1)));
+  }
+
+  function openQr(trigger: HTMLElement) {
+    qrTrigger.current = trigger;
+    setQrCard(activeCard);
+  }
+
+  function onDeckKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.currentTarget !== event.target) return;
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      step(-1);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      event.preventDefault();
+      step(1);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openQr(event.currentTarget);
+    }
+  }
+
+  function endDrag(event: TouchEvent<HTMLDivElement>) {
+    if (drag.current == null) return;
+    const dy = event.changedTouches[0].clientY - drag.current;
+    drag.current = null;
+    setDragOffset(0);
+    if (Math.abs(dy) > 40) step(dy < 0 ? 1 : -1);
+  }
 
   return (
-    <section className="flex flex-col">
-      {/* Header */}
-      <div className="flex items-baseline justify-between px-1">
+    <section className="flex flex-col" aria-labelledby="my-cards-title">
+      <header className="flex items-baseline justify-between px-1">
         <div>
-          <h1 className="font-display text-[28px] leading-tight text-foreground">My Cards</h1>
+          <h1
+            id="my-cards-title"
+            className="font-display text-[28px] leading-tight text-foreground"
+          >
+            My Cards
+          </h1>
           {!loading && !error && (
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               {cards.length === 0 ? "No memberships yet" : `${cards.length} joined`}
             </p>
           )}
         </div>
-        {cards.length > 1 && (
-          <p className="text-[11px] text-muted-foreground">
+        {moreCards && !loading && !error && (
+          <p role="status" aria-label="Card position" className="text-[11px] text-muted-foreground">
             {activeIdx + 1} / {cards.length}
           </p>
         )}
-      </div>
+      </header>
 
-      {error && (
-        <div className="mt-4 glass rounded-2xl p-5 text-center">
-          <p className="text-sm text-rose-500">{error}</p>
+      {error ? (
+        <div role="alert" className="glass mt-4 rounded-2xl p-5 text-center">
+          <p className="text-sm font-bold text-foreground">Couldn’t load your cards</p>
+          <p className="mt-1 wrap-break-word text-sm text-muted-foreground">{error}</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="mt-2 min-h-[44px] px-3 text-sm font-bold text-ember underline-offset-4 hover:underline"
+          >
+            Try again
+          </button>
         </div>
-      )}
-
-      {!loading && !error && cards.length === 0 && (
-        <div className="mt-6 glass rounded-3xl px-6 py-14 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ember-soft">
-            <Sparkles className="h-6 w-6 text-ember" />
-          </div>
-          <p className="mt-4 text-sm font-medium text-foreground">No cards yet</p>
+      ) : loading ? (
+        <div role="status" className={`relative mt-4 ${cardFrame} motion-safe:animate-pulse`}>
+          <span className="sr-only">Loading membership cards</span>
+          <div className="absolute inset-x-4 top-0 h-11 rounded-t-[20px] bg-muted/60" />
+          <div className="absolute inset-x-2 top-7 h-11 rounded-t-[20px] bg-muted/80" />
+          <div className="absolute inset-x-0 top-12 bottom-0 rounded-[20px] bg-muted" />
+        </div>
+      ) : !activeCard ? (
+        <div className="glass mt-6 rounded-3xl px-6 py-14 text-center">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-ember-soft text-ember">
+            <Sparkles className="size-6" aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 text-sm font-medium text-foreground">No cards yet</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Join a merchant to start collecting points.
           </p>
           <Link
             to="/map"
-            className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground transition-transform hover:scale-[1.03] active:scale-95"
+            className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-full bg-primary px-5 text-xs font-medium text-primary-foreground hover:opacity-90"
           >
             Discover merchants
           </Link>
         </div>
-      )}
-
-      {loading && (
-        <div className="mt-4">
-          <CardSkeletonStack />
-        </div>
-      )}
-
-      {/* ── Wallet Stack ────────────────────────────────────────────── */}
-      {!loading && !error && cards.length > 0 && (
+      ) : (
         <>
           <div
-            ref={containerRef}
-            className="relative mt-5 w-full select-none outline-none"
-            style={{ height: walletHeight }}
-            onTouchStart={onTouchStart}
-            onTouchMove={onTouchMove}
-            onTouchEnd={onTouchEnd}
-            onWheel={onWheel}
-            onKeyDown={onKeyDown}
+            className={`relative isolate mt-5 select-none rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary ${moreCards ? "touch-[pan-x_pinch-zoom]" : ""}`}
+            aria-label={`${activeCard.merchant.name} card ${activeIdx + 1} of ${cards.length}. ${moreCards ? "Use arrow keys to change cards. " : ""}Press Enter to show QR.`}
+            role="group"
             tabIndex={0}
-            role="listbox"
-            aria-label="Membership cards — swipe or use arrow keys to browse"
-            aria-activedescendant={
-              activeCard ? `wallet-card-${activeCard.merchant.slug}` : undefined
-            }
+            style={{ marginBottom: peekHeight }}
+            onKeyDown={onDeckKey}
+            onTouchStart={(event) => {
+              if (moreCards && event.touches.length === 1) drag.current = event.touches[0].clientY;
+            }}
+            onTouchMove={(event) => {
+              if (event.touches.length !== 1) {
+                drag.current = null;
+                setDragOffset(0);
+              } else if (drag.current != null) {
+                setDragOffset(
+                  Math.max(-16, Math.min(16, (event.touches[0].clientY - drag.current) * 0.25)),
+                );
+              }
+            }}
+            onTouchEnd={endDrag}
+            onTouchCancel={() => {
+              drag.current = null;
+              setDragOffset(0);
+            }}
+            onWheel={(event) => {
+              if (!moreCards || Math.abs(event.deltaY) < 15 || Date.now() - lastWheel.current < 300)
+                return;
+              lastWheel.current = Date.now();
+              step(event.deltaY > 0 ? 1 : -1);
+            }}
           >
-            {cards.map((card, idx) => {
-              const dist = idx - activeIdx;
-              const s = stackStyle(idx);
-              const isActive = dist === 0;
-              const merchantName = card.merchant?.name || "Zentro";
-
-              return (
-                <div
-                  key={card.merchant.slug}
-                  id={`wallet-card-${card.merchant.slug}`}
-                  role="option"
-                  aria-label={`${merchantName} membership card — ${card.wallet?.points_balance ?? 0} points, ${card.wallet?.tier ?? "bronze"} tier`}
-                  aria-selected={isActive}
-                  className="absolute left-0 right-0 cursor-pointer overflow-hidden rounded-[20px]"
-                  style={{
-                    top: 0,
-                    aspectRatio: "1.586 / 1",
-                    ...s,
-                  }}
-                  onClick={() => {
-                    if (isActive) {
-                      navigate({ to: "/m/$slug", params: { slug: card.merchant.slug } });
-                    } else {
-                      goTo(idx);
-                    }
-                  }}
-                >
-                  <LoyaltyCard
-                    card={card}
-                    compact={false}
-                    isActive={isActive}
-                    onQrTap={isActive ? () => openQr(card.merchant.slug, merchantName) : undefined}
-                  />
-                </div>
-              );
-            })}
+            {behind.map((card, index) => (
+              <div
+                key={card.merchant.slug}
+                aria-hidden="true"
+                onClick={() => step(index + 1)}
+                className={`absolute inset-x-0 top-0 cursor-pointer shadow-card ${cardFrame}`}
+                style={{
+                  transform: `translateY(${peekOffsets[index]}px) scale(${index === 0 ? 0.97 : 0.94})`,
+                  zIndex: 2 - index,
+                }}
+              >
+                <LoyaltyCard
+                  card={card}
+                  cardNumber={card.membership.membership_number_masked}
+                  isActive={false}
+                />
+              </div>
+            ))}
+            <div
+              className={`relative z-10 shadow-elevated ${cardFrame} ${dragOffset === 0 ? "motion-safe:transition-transform" : ""}`}
+              style={{ transform: dragOffset ? `translateY(${dragOffset}px)` : undefined }}
+            >
+              <Link
+                to="/m/$slug"
+                params={{ slug: activeCard.merchant.slug }}
+                aria-label={`Visit ${activeCard.merchant.name}`}
+                className="block h-full rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <LoyaltyCard
+                  card={activeCard}
+                  cardNumber={activeCard.membership.membership_number_masked}
+                  isActive
+                />
+              </Link>
+              <button
+                type="button"
+                aria-label="Show QR"
+                onClick={(event) => openQr(event.currentTarget)}
+                className="absolute right-4 bottom-7 inline-flex min-h-[32px] items-center gap-1 rounded-full border border-white/25 bg-black/65 px-2.5 text-[10px] font-semibold uppercase text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <QrCode className="size-3.5" aria-hidden="true" /> QR
+              </button>
+            </div>
           </div>
 
-          {/* Dot indicator */}
-          {cards.length > 1 && (
+          {moreCards && (
             <div
-              className="mt-3 flex items-center justify-center gap-2"
-              role="tablist"
-              aria-label="Card position"
+              role="group"
+              aria-label="Choose a membership card"
+              className="mt-2 flex flex-wrap justify-center"
             >
-              {cards.map((c, i) => (
+              {cards.map((card, index) => (
                 <button
-                  key={c.merchant.slug}
-                  onClick={() => goTo(i)}
-                  className="rounded-full"
-                  role="tab"
-                  aria-selected={i === activeIdx}
-                  aria-label={c.merchant?.name || `Card ${i + 1}`}
-                  style={{
-                    width: i === activeIdx ? 20 : 7,
-                    height: 7,
-                    background: i === activeIdx ? "var(--ember)" : "var(--muted-foreground)",
-                    opacity: i === activeIdx ? 1 : 0.35,
-                    transition:
-                      "width 0.3s cubic-bezier(0.16,1,0.3,1), background 0.3s, opacity 0.3s",
-                  }}
-                />
+                  key={card.merchant.slug}
+                  type="button"
+                  aria-label={card.merchant.name}
+                  aria-pressed={index === activeIdx}
+                  onClick={() => setActiveIdx(index)}
+                  className="group grid min-h-[30px] min-w-[28px] place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <span className="h-[7px] w-[7px] rounded-full bg-muted-foreground/40 group-aria-pressed:w-5 group-aria-pressed:bg-ember motion-safe:transition-all" />
+                </button>
               ))}
             </div>
           )}
-
-          {/* Hint */}
-          {activeCard && (
-            <p className="mt-3 text-center text-[11px] text-muted-foreground">
-              Tap card to visit store
-            </p>
-          )}
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Tap card to visit store
+          </p>
         </>
       )}
 
-      {qrModal && (
-        <QrModal
-          merchantSlug={qrModal.slug}
-          merchantName={qrModal.name}
-          onClose={() => setQrModal(null)}
-        />
+      <div className="mt-2 flex flex-wrap justify-center gap-x-5 text-xs font-semibold text-foreground">
+        {activeCard && !loading && !error && (
+          <Link
+            to="/cards/$merchantSlug"
+            params={{ merchantSlug: activeCard.merchant.slug }}
+            className="inline-flex min-h-[44px] items-center gap-1 hover:text-ember"
+          >
+            Card details <ChevronRight className="size-3" aria-hidden="true" />
+          </Link>
+        )}
+        <Link
+          to="/offers/mine"
+          className="inline-flex min-h-[44px] items-center gap-1 hover:text-ember"
+        >
+          <Ticket className="size-4" aria-hidden="true" /> Saved offers
+        </Link>
+      </div>
+
+      {qrCard && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setQrCard(null);
+          }}
+        >
+          <DialogContent
+            className="w-[calc(100%-2rem)] max-w-sm glass-strong rounded-3xl text-center"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              qrTrigger.current?.focus();
+            }}
+          >
+            <DialogTitle className="wrap-break-word px-4 font-display text-base">
+              {qrCard.merchant.name}
+            </DialogTitle>
+            <DialogDescription>
+              {transferCode
+                ? "Show this QR code at the café to earn or redeem points."
+                : "No transfer code available."}
+            </DialogDescription>
+            {transferCode && (
+              <div className="mx-auto rounded-xl bg-white p-4">
+                <QRCodeSVG
+                  title="Your membership QR code"
+                  value={`zentro-transfer:${transferCode}`}
+                  size={180}
+                  bgColor="#ffffff"
+                  fgColor="#000000"
+                />
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       )}
     </section>
   );

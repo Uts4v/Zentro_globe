@@ -1,16 +1,18 @@
-// src/features/stores/StoreDetailPage.tsx
-// (or wherever your StoreDetailPage component lives)
-import { Link, useNavigate } from "@tanstack/react-router";
-import { MobileShell, TopBar } from "@/components/MobileShell";
-import { ArrowLeft, Plus, ShoppingCart, Loader2, Star } from "lucide-react";
-import { merchantApi, menuApi, type MerchantProfile, type MenuItem } from "@/lib/api";
-import { useStore, cartTotal, cartPoints } from "@/lib/store";
-import { TodaySpecialPopup } from "@/components/TodaySpecialPopup";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
+import { ArrowLeft, ShoppingCart, Loader2 } from "lucide-react";
+import { merchantApi } from "@/features/merchant-management/api/merchants";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MerchantProfile, type MenuItem } from "@/shared/types/api.types";
+import { useStore, cartTotal, cartPoints } from "@/shared/lib/store";
+import { TodaySpecialPopup } from "@/features/merchant-management/components/TodaySpecialPopup";
 import { useState, useEffect, useMemo } from "react";
-import { Route } from "@/routes/stores_.$id";
+import { StoreMenuList } from "../components/StoreMenuList";
+
+const routeApi = getRouteApi("/stores_/$id");
 
 export function StoreDetailPage() {
-  const { id } = Route.useParams();
+  const { id } = routeApi.useParams();
   const [merchant, setMerchant] = useState<MerchantProfile | null>(null);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -143,7 +145,7 @@ export function StoreDetailPage() {
       />
 
       {/* Hero banner */}
-      <div className="relative h-40 overflow-hidden bg-gradient-to-br from-ember/30 to-ember-soft">
+      <div className="relative h-40 overflow-hidden bg-linear-to-br from-ember/30 to-ember-soft">
         {merchant.banner_url ? (
           <img src={merchant.banner_url} alt="" className="h-full w-full object-cover" />
         ) : (
@@ -151,7 +153,7 @@ export function StoreDetailPage() {
             {getEmoji(merchant.business_type ?? "")}
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/80 to-transparent p-4">
+        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-background/80 to-transparent p-4">
           <h1 className="font-display text-2xl text-white drop-shadow-md">
             {merchant.business_name}
           </h1>
@@ -177,77 +179,13 @@ export function StoreDetailPage() {
       )}
 
       {/* Menu */}
-      <div className="mt-6 px-5 pb-32">
-        <h2 className="font-display text-xl text-foreground">Menu</h2>
-
-        {items.length === 0 ? (
-          <div className="glass mt-4 rounded-3xl py-16 text-center">
-            <p className="text-4xl">📋</p>
-            <p className="mt-3 text-sm text-muted-foreground">No items on the menu yet</p>
-          </div>
-        ) : (
-          Object.entries(categories).map(([cat, catItems]) => (
-            <div key={cat} className="mt-5">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">{cat}</p>
-              <div className="mt-2 space-y-2">
-                {catItems.map((item) => {
-                  const inCart = cart.find((c) => c.itemId === item.id);
-                  const justAdded = addedId === item.id;
-                  return (
-                    <div
-                      key={item.id}
-                      id={`menu-item-${item.id}`}
-                      className="glass flex items-center gap-3 rounded-2xl p-3"
-                    >
-                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-mist text-2xl">
-                        {item.emoji || "🍽️"}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-foreground">
-                          {item.name}
-                        </p>
-                        {item.description && (
-                          <p className="line-clamp-1 text-xs text-muted-foreground">
-                            {item.description}
-                          </p>
-                        )}
-                        <div className="mt-1 flex items-center gap-2">
-                          <span className="font-display text-base text-foreground">
-                            NPR {Number(item.price).toLocaleString()}
-                          </span>
-                          {item.points_per_item > 0 && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-ember-soft px-2 py-0.5 text-[10px] font-medium text-ember">
-                              <Star className="h-2.5 w-2.5 fill-ember" /> {item.points_per_item} pts
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleAdd(item)}
-                        className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-all ${
-                          justAdded
-                            ? "bg-emerald-500 text-white scale-110"
-                            : inCart
-                              ? "bg-ink text-primary-foreground"
-                              : "glass hover:bg-ink hover:text-primary-foreground"
-                        }`}
-                      >
-                        {justAdded ? (
-                          <span className="text-sm">✓</span>
-                        ) : inCart ? (
-                          <span className="text-xs font-bold">{inCart.qty}</span>
-                        ) : (
-                          <Plus className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <StoreMenuList
+        items={items}
+        categories={categories}
+        cart={cart}
+        addedId={addedId}
+        handleAdd={handleAdd}
+      />
 
       {/* Floating cart bar */}
       {cartCount > 0 && (

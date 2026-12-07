@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posCreateCashMovement } from "../api";
 import { X, ArrowDownToLine, ArrowUpFromLine, Landmark, Loader2 } from "lucide-react";
 

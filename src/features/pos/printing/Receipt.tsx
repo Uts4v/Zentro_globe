@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { PosReceiptData } from "../api";
-import { formatCurrency } from "@/lib/currency";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { formatCurrency } from "@/shared/lib/currency";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import { receiptToEscPos } from "./escpos";
 import { dispatchPrint } from "./print-bridge";
 import { tableLabel } from "./table-label";

@@ -1,4 +1,4 @@
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import type { PosPaymentQr } from "../api";
 import { evaluateSplitPayment, type SplitPaymentState } from "../split-payment";
 import PaymentQrBlock from "./PaymentQrBlock";

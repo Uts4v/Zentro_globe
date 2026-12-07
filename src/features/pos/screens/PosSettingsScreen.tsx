@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { usePosStore } from "../store";
 import { posGetSettings, posUpdateSettings, PosSettings } from "../api";
 import { Info, Settings, Save, Loader2, Trash2, Wifi, WifiOff, Bell } from "lucide-react";
-import { ClearCacheDialog } from "@/components/ClearCacheControl";
+import { ClearCacheDialog } from "@/shared/components/ClearCacheControl";
 import { useOnlineStatus } from "../offline/hooks";
 import { PrinterSettingsSection } from "../printing/PrinterSettingsSection";
 import { VoiceAnnouncementSettings } from "../voice/VoiceAnnouncementSettings";
@@ -11,7 +11,7 @@ import {
   getLocalNotificationSoundEnabled,
   setLocalNotificationSoundEnabled,
   setMerchantNotificationSoundEnabled,
-} from "@/lib/notification-sound";
+} from "@/shared/lib/notification-sound";
 
 export default function PosSettingsScreen() {
   const posSettings = usePosStore((s) => s.posSettings);

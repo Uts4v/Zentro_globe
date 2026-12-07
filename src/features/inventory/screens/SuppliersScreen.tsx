@@ -9,8 +9,8 @@ import {
   type InventoryLocation,
   type PurchaseOrder,
   type Supplier,
-} from "@/lib/api";
-import { Button } from "@/components/ui/button";
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@/shared/components/ui/dialog";
 import {
   ErrorBlock,
   Field,

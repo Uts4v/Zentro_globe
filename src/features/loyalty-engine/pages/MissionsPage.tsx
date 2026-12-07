@@ -1,18 +1,8 @@
-import { missionApi, type MissionView } from "@/lib/api";
-import { MobileShell, TopBar } from "@/components/MobileShell";
-import { useEffect, useState } from "react";
+import { useMissions } from "../../missions/hooks/useMissions";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 
 export function MissionsPage() {
-  const [missions, setMissions] = useState<MissionView[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    missionApi
-      .myMissions()
-      .then(setMissions)
-      .catch(() => setMissions([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const { missions, loading } = useMissions();
 
   return (
     <MobileShell>

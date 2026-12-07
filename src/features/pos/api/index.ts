@@ -1,6 +1,7 @@
-import { apiUrl, djangoFetch, tokenStore } from "@/lib/django-api-base";
-import type { MenuOptionGroup, MenuSelection } from "@/lib/api/types";
-import { staffHeaders, staffSession } from "@/lib/staff-session";
+import { apiUrl, djangoFetch, tokenStore } from "@/shared/lib/django-api-base";
+import type { MenuOptionGroup, MenuSelection } from "@/shared/types/api.types";
+import { staffHeaders, staffSession } from "@/shared/lib/staff-session";
+import { posApiRoutes } from "./routes";
 
 const headers = () => {
   const staff = staffSession.get();
@@ -16,12 +17,12 @@ const headers = () => {
 
 // ── Health ────────────────────────────────────────────────────────────────────
 export const posWsToken = () =>
-  djangoFetch<{ token: string; expires_in: number }>(apiUrl("/pos/ws-token/"), {
+  djangoFetch<{ token: string; expires_in: number }>(apiUrl(posApiRoutes.wsToken), {
     headers: headers(),
   });
 
 export const posHealth = () =>
-  djangoFetch<{ status: string; server_time: string }>(apiUrl("/pos/health/"), {
+  djangoFetch<{ status: string; server_time: string }>(apiUrl(posApiRoutes.health), {
     headers: headers(),
   });
 
@@ -46,7 +47,7 @@ export const posLogin = (email: string, password: string) =>
       credit_accounts_enabled: boolean;
       receipt_printing_enabled: boolean;
     };
-  }>(apiUrl("/pos/auth/login/"), {
+  }>(apiUrl(posApiRoutes.login), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -58,7 +59,7 @@ export const posAuthorizeDevice = (
   userAgent?: string,
   existingToken?: string,
 ) =>
-  djangoFetch<{ device: PosDevice; device_token: string }>(apiUrl("/pos/auth/device/authorize/"), {
+  djangoFetch<{ device: PosDevice; device_token: string }>(apiUrl(posApiRoutes.authorizeDevice), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -70,14 +71,14 @@ export const posAuthorizeDevice = (
   });
 
 export const posBootstrap = (deviceId: string) =>
-  djangoFetch<PosBootstrapResponse>(apiUrl("/pos/auth/bootstrap/"), {
+  djangoFetch<PosBootstrapResponse>(apiUrl(posApiRoutes.bootstrap), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ device_id: deviceId }),
   });
 
 export const posDeviceBootstrap = (deviceId: string, deviceToken: string) =>
-  djangoFetch<PosBootstrapResponse>(apiUrl("/pos/auth/device-bootstrap/"), {
+  djangoFetch<PosBootstrapResponse>(apiUrl(posApiRoutes.deviceBootstrap), {
     method: "GET",
     headers: {
       "X-Pos-Device-Id": deviceId,
@@ -88,7 +89,7 @@ export const posDeviceBootstrap = (deviceId: string, deviceToken: string) =>
 
 // ── Device ────────────────────────────────────────────────────────────────────
 export const posVerifyDevice = (deviceId: string, deviceToken: string) =>
-  djangoFetch<{ device: PosDevice }>(apiUrl("/pos/device/verify/"), {
+  djangoFetch<{ device: PosDevice }>(apiUrl(posApiRoutes.verifyDevice), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ device_id: deviceId, device_token: deviceToken }),
@@ -96,7 +97,7 @@ export const posVerifyDevice = (deviceId: string, deviceToken: string) =>
 
 // ── Workers ───────────────────────────────────────────────────────────────────
 export const posListWorkers = () =>
-  djangoFetch<ShiftWorker[]>(apiUrl("/pos/workers/"), {
+  djangoFetch<ShiftWorker[]>(apiUrl(posApiRoutes.listWorkers), {
     headers: headers(),
   });
 
@@ -114,7 +115,7 @@ export const posCreateWorker = (data: {
   can_view_reports?: boolean;
   permissions?: string[];
 }) =>
-  djangoFetch<ShiftWorker>(apiUrl("/pos/workers/create/"), {
+  djangoFetch<ShiftWorker>(apiUrl(posApiRoutes.createWorker), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -137,14 +138,14 @@ export const posUpdateWorker = (
     permissions: string[];
   }>,
 ) =>
-  djangoFetch<ShiftWorker>(apiUrl(`/pos/workers/${workerId}/update/`), {
+  djangoFetch<ShiftWorker>(apiUrl(posApiRoutes.updateWorker(workerId)), {
     method: "PATCH",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posDeleteWorker = (workerId: string) =>
-  djangoFetch<{ message?: string }>(apiUrl(`/pos/workers/team/${workerId}/`), {
+  djangoFetch<{ message?: string }>(apiUrl(posApiRoutes.deleteWorker(workerId)), {
     method: "DELETE",
     headers: headers(),
   });
@@ -161,7 +162,7 @@ export const posWorkerLogin = (workerIdOrStaffCode: string, pin: string, isStaff
     token?: string;
     permissions?: string[];
     message: string;
-  }>(apiUrl("/pos/worker/login/"), {
+  }>(apiUrl(posApiRoutes.workerLogin), {
     method: "POST",
     headers: {
       "X-Pos-Device-Id": deviceId,
@@ -198,7 +199,7 @@ export const posStaffLogin = (payload: {
     device?: PosDevice | null;
     device_token?: string | null;
     message: string;
-  }>(apiUrl("/pos/auth/staff-login/"), {
+  }>(apiUrl(posApiRoutes.staffLogin), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -212,7 +213,7 @@ export const posStaffLogin = (payload: {
 export const posWorkerLogout = (workerId: string) => {
   const deviceId = localStorage.getItem("pos_device_id") || "";
   const deviceToken = localStorage.getItem("pos_device_token") || "";
-  return djangoFetch<{ message: string }>(apiUrl("/pos/worker/logout/"), {
+  return djangoFetch<{ message: string }>(apiUrl(posApiRoutes.workerLogout), {
     method: "POST",
     headers: {
       "X-Pos-Device-Id": deviceId,
@@ -225,18 +226,18 @@ export const posWorkerLogout = (workerId: string) => {
 
 // ── Shifts ────────────────────────────────────────────────────────────────────
 export const posGetActiveShift = (deviceId: string) =>
-  djangoFetch<{ shift: CashShift | null }>(apiUrl(`/pos/shift/active/?device_id=${deviceId}`), {
+  djangoFetch<{ shift: CashShift | null }>(apiUrl(posApiRoutes.activeShift(deviceId)), {
     headers: headers(),
   });
 
 export const posGetLastClosedShift = (deviceId: string) =>
   djangoFetch<{ shift: CashShift | null }>(
-    apiUrl(`/pos/shift/last-closed/?device_id=${deviceId}`),
+    apiUrl(posApiRoutes.lastClosedShift(deviceId)),
     { headers: headers() },
   );
 
 export const posOpenShift = (deviceId: string, workerId: string, openingCash: number) =>
-  djangoFetch<CashShift>(apiUrl("/pos/shift/open/"), {
+  djangoFetch<CashShift>(apiUrl(posApiRoutes.openShift), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -247,7 +248,7 @@ export const posOpenShift = (deviceId: string, workerId: string, openingCash: nu
   });
 
 export const posCloseShift = (shiftId: string, workerId: string, closingCash: number) =>
-  djangoFetch<CashShift>(apiUrl("/pos/shift/close/"), {
+  djangoFetch<CashShift>(apiUrl(posApiRoutes.closeShift), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -271,20 +272,20 @@ export interface ShiftSummary {
 }
 
 export const posShiftSummary = (shiftId: string) =>
-  djangoFetch<ShiftSummary>(apiUrl(`/pos/shift/summary/?shift_id=${shiftId}`), {
+  djangoFetch<ShiftSummary>(apiUrl(posApiRoutes.shiftSummary(shiftId)), {
     headers: headers(),
   });
 
 // ── Orders ────────────────────────────────────────────────────────────────────
 export const posCreateOrder = (data: PosCreateOrderPayload) =>
-  djangoFetch<PosOrder>(apiUrl("/pos/order/create/"), {
+  djangoFetch<PosOrder>(apiUrl(posApiRoutes.createOrder), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posListOrders = (shiftId?: string) =>
-  djangoFetch<PosOrder[]>(apiUrl(`/pos/orders/${shiftId ? `?shift_id=${shiftId}` : ""}`), {
+  djangoFetch<PosOrder[]>(apiUrl(posApiRoutes.listOrders(shiftId ? `?shift_id=${shiftId}` : "")), {
     headers: headers(),
   });
 
@@ -310,7 +311,7 @@ export const posListOrdersPaged = (
   if (q?.trim()) params.set("q", q.trim());
   if (status?.trim()) params.set("status", status.trim());
   if (paymentStatus?.trim()) params.set("payment_status", paymentStatus.trim());
-  return djangoFetch<PosOrdersPage>(apiUrl(`/pos/orders/?${params.toString()}`), {
+  return djangoFetch<PosOrdersPage>(apiUrl(posApiRoutes.listOrdersPaged(params.toString())), {
     headers: headers(),
   });
 };
@@ -321,7 +322,7 @@ export const posUpdateOrderStatus = (
   workerId?: string,
   deviceId?: string,
 ) =>
-  djangoFetch<PosOrder>(apiUrl("/pos/order/status/"), {
+  djangoFetch<PosOrder>(apiUrl(posApiRoutes.updateOrderStatus), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -361,7 +362,7 @@ export interface PosTableStatusesResponse {
 }
 
 export const posListTableStatuses = () =>
-  djangoFetch<PosTableStatusesResponse>(apiUrl("/pos/tables/status/"), {
+  djangoFetch<PosTableStatusesResponse>(apiUrl(posApiRoutes.listTableStatuses), {
     headers: headers(),
   });
 
@@ -371,7 +372,7 @@ export const posMoveOrderTable = (
   workerId?: string,
   deviceId?: string,
 ) =>
-  djangoFetch<PosOrder>(apiUrl("/pos/order/table/move/"), {
+  djangoFetch<PosOrder>(apiUrl(posApiRoutes.moveOrderTable), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -404,14 +405,14 @@ export interface PosOrderItemPayload {
 }
 
 export const posAddItemsToOrder = (orderId: number, items: PosOrderItemPayload[]) =>
-  djangoFetch<PosOrder>(apiUrl(`/orders/${orderId}/add-items/`), {
+  djangoFetch<PosOrder>(apiUrl(posApiRoutes.addItemsToOrder(orderId)), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ items }),
   });
 
 export const posAssignCustomerToOrder = (orderId: string, customerId: string) =>
-  djangoFetch<{ message: string; points_earned: number }>(apiUrl("/pos/order/assign-customer/"), {
+  djangoFetch<{ message: string; points_earned: number }>(apiUrl(posApiRoutes.assignCustomerToOrder), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ order_id: orderId, customer_id: customerId }),
@@ -419,7 +420,7 @@ export const posAssignCustomerToOrder = (orderId: string, customerId: string) =>
 
 // ── Payments ──────────────────────────────────────────────────────────────────
 export const posCreatePayment = (data: PosCreatePaymentPayload) =>
-  djangoFetch<PosPayment>(apiUrl("/pos/payment/create/"), {
+  djangoFetch<PosPayment>(apiUrl(posApiRoutes.createPayment), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -431,7 +432,7 @@ export const posCreateSplitPayment = (data: PosSplitPaymentPayload) =>
     total_paid: string;
     remaining: string;
     order_payment_status: string;
-  }>(apiUrl("/pos/payment/split/"), {
+  }>(apiUrl(posApiRoutes.createSplitPayment), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -451,14 +452,14 @@ export interface PosBillPricing {
 }
 
 export const posApplyDiscount = (data: PosApplyDiscountPayload) =>
-  djangoFetch<PosDiscount & { pricing: PosBillPricing }>(apiUrl("/pos/discount/apply/"), {
+  djangoFetch<PosDiscount & { pricing: PosBillPricing }>(apiUrl(posApiRoutes.applyDiscount), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posRemoveDiscount = (data: { order_id: string; worker_id: string }) =>
-  djangoFetch<{ order_id: string; pricing: PosBillPricing }>(apiUrl("/pos/discount/remove/"), {
+  djangoFetch<{ order_id: string; pricing: PosBillPricing }>(apiUrl(posApiRoutes.removeDiscount), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -473,7 +474,7 @@ export const posUpdateOrderItem = (data: {
   worker_id?: string;
   reason?: string;
 }) =>
-  djangoFetch<PosOrder>(apiUrl("/pos/order/item/update/"), {
+  djangoFetch<PosOrder>(apiUrl(posApiRoutes.updateOrderItem), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -482,7 +483,7 @@ export const posUpdateOrderItem = (data: {
 // ── Free items ────────────────────────────────────────────────────────────────
 /** Checks the setting, this employee's permission and the PIN before an item is marked free. */
 export const posAuthorizeFreeItem = (data: { worker_id?: string; pin?: string }) =>
-  djangoFetch<{ allowed: boolean; pin_required: boolean }>(apiUrl("/pos/free-item/authorize/"), {
+  djangoFetch<{ allowed: boolean; pin_required: boolean }>(apiUrl(posApiRoutes.authorizeFreeItem), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -494,7 +495,7 @@ export const posSetFreeItemPin = (data: {
   current_pin?: string;
   account_password?: string;
 }) =>
-  djangoFetch<{ free_item_pin_set: boolean }>(apiUrl("/pos/settings/free-item-pin/"), {
+  djangoFetch<{ free_item_pin_set: boolean }>(apiUrl(posApiRoutes.setFreeItemPin), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -502,33 +503,33 @@ export const posSetFreeItemPin = (data: {
 
 // ── Debit Accounts (Prepaid / Wallet) ────────────────────────────────────────
 export const posListDebitAccounts = () =>
-  djangoFetch<DebitAccount[]>(apiUrl("/pos/debit/accounts/"), {
+  djangoFetch<DebitAccount[]>(apiUrl(posApiRoutes.listDebitAccounts), {
     headers: headers(),
   });
 
 export const posCreateDebitAccount = (data: PosCreateDebitAccountPayload) =>
-  djangoFetch<DebitAccount>(apiUrl("/pos/debit/accounts/"), {
+  djangoFetch<DebitAccount>(apiUrl(posApiRoutes.listDebitAccounts), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posDebitTopup = (data: PosDebitTopupPayload) =>
-  djangoFetch<DebitTransaction>(apiUrl("/pos/debit/topup/"), {
+  djangoFetch<DebitTransaction>(apiUrl(posApiRoutes.debitTopup), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posDebitPurchase = (data: PosDebitPurchasePayload) =>
-  djangoFetch<DebitTransaction>(apiUrl("/pos/debit/purchase/"), {
+  djangoFetch<DebitTransaction>(apiUrl(posApiRoutes.debitPurchase), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posDebitAdjustment = (data: PosDebitAdjustmentPayload) =>
-  djangoFetch<DebitTransaction>(apiUrl("/pos/debit/adjustment/"), {
+  djangoFetch<DebitTransaction>(apiUrl(posApiRoutes.debitAdjustment), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -536,18 +537,18 @@ export const posDebitAdjustment = (data: PosDebitAdjustmentPayload) =>
 
 // ── Receipt ───────────────────────────────────────────────────────────────────
 export const posReceiptData = (orderId: string) =>
-  djangoFetch<PosReceiptData>(apiUrl(`/pos/receipt/${orderId}/`), {
+  djangoFetch<PosReceiptData>(apiUrl(posApiRoutes.receiptData(orderId)), {
     headers: headers(),
   });
 
 // ── Settings ──────────────────────────────────────────────────────────────────
 export const posGetSettings = () =>
-  djangoFetch<PosSettings>(apiUrl("/pos/settings/"), {
+  djangoFetch<PosSettings>(apiUrl(posApiRoutes.settings), {
     headers: headers(),
   });
 
 export const posUpdateSettings = (data: Partial<PosSettings>) =>
-  djangoFetch<PosSettings>(apiUrl("/pos/settings/update/"), {
+  djangoFetch<PosSettings>(apiUrl(posApiRoutes.updateSettings), {
     method: "PATCH",
     headers: headers(),
     body: JSON.stringify(data),
@@ -555,7 +556,7 @@ export const posUpdateSettings = (data: Partial<PosSettings>) =>
 
 // ── Menu snapshot ─────────────────────────────────────────────────────────────
 export const posMenuSnapshot = () =>
-  djangoFetch<PosMenuSnapshot>(apiUrl("/pos/menu/snapshot/"), {
+  djangoFetch<PosMenuSnapshot>(apiUrl(posApiRoutes.menuSnapshot), {
     headers: headers(),
   });
 
@@ -565,33 +566,33 @@ export const posZReport = (params?: { shift_id?: string; date?: string }) => {
   if (params?.shift_id) qs.set("shift_id", params.shift_id);
   if (params?.date) qs.set("date", params.date);
   const query = qs.toString();
-  return djangoFetch<PosZReportData>(apiUrl(`/pos/z-report/${query ? `?${query}` : ""}`), {
+  return djangoFetch<PosZReportData>(apiUrl(posApiRoutes.zReport(query ? `?${query}` : "")), {
     headers: headers(),
   });
 };
 
 // ── Credit Accounts ─────────────────────────────────────────────────────────
 export const posListCreditAccounts = () =>
-  djangoFetch<CreditAccount[]>(apiUrl("/pos/credit/accounts/"), {
+  djangoFetch<CreditAccount[]>(apiUrl(posApiRoutes.listCreditAccounts), {
     headers: headers(),
   });
 
 export const posCreateCreditAccount = (data: PosCreateCreditAccountPayload) =>
-  djangoFetch<CreditAccount>(apiUrl("/pos/credit/accounts/"), {
+  djangoFetch<CreditAccount>(apiUrl(posApiRoutes.listCreditAccounts), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posCreditSale = (data: PosCreditSalePayload) =>
-  djangoFetch<CreditTransaction>(apiUrl("/pos/credit/sale/"), {
+  djangoFetch<CreditTransaction>(apiUrl(posApiRoutes.creditSale), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posCreditRepayment = (data: PosCreditRepaymentPayload) =>
-  djangoFetch<CreditTransaction>(apiUrl("/pos/credit/repayment/"), {
+  djangoFetch<CreditTransaction>(apiUrl(posApiRoutes.creditRepayment), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -604,7 +605,7 @@ export const posStaffDailyReport = (params?: { date?: string; worker_id?: string
   if (params?.worker_id) qs.set("worker_id", params.worker_id);
   const query = qs.toString();
   return djangoFetch<PosStaffDailyReportData>(
-    apiUrl(`/pos/staff-report/${query ? `?${query}` : ""}`),
+    apiUrl(posApiRoutes.staffDailyReport(query ? `?${query}` : "")),
     { headers: headers() },
   );
 };
@@ -1293,7 +1294,7 @@ export interface PosZReportData {
 // ── Customer Search (Phase 26) ─────────────────────────────────────────────
 
 export const posSearchCustomers = (query: string, signal?: AbortSignal) =>
-  djangoFetch<PosCustomer[]>(apiUrl(`/pos/customers/search/?q=${encodeURIComponent(query)}`), {
+  djangoFetch<PosCustomer[]>(apiUrl(posApiRoutes.searchCustomers(encodeURIComponent(query))), {
     headers: headers(),
     signal,
   });
@@ -1305,7 +1306,7 @@ export interface PosCreateCustomerPayload {
 }
 
 export const posCreateCustomer = (data: PosCreateCustomerPayload) =>
-  djangoFetch<PosCustomer>(apiUrl("/pos/customers/create/"), {
+  djangoFetch<PosCustomer>(apiUrl(posApiRoutes.createCustomer), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -1331,7 +1332,7 @@ export const posProcessRefund = (data: PosRefundPayload) =>
     refund_payment_id: string;
     refund_amount: string;
     order_status: string;
-  }>(apiUrl("/pos/refund/"), {
+  }>(apiUrl(posApiRoutes.processRefund), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -1348,19 +1349,19 @@ export interface PosRefundPayload {
 // ── Conflict Resolution (Phase 30) ─────────────────────────────────────────
 
 export const posListConflicts = () =>
-  djangoFetch<PosConflicts>(apiUrl("/pos/conflicts/"), {
+  djangoFetch<PosConflicts>(apiUrl(posApiRoutes.listConflicts), {
     headers: headers(),
   });
 
 export const posResolveConflict = (data: PosResolveConflictPayload) =>
-  djangoFetch<{ message: string }>(apiUrl("/pos/conflicts/resolve/"), {
+  djangoFetch<{ message: string }>(apiUrl(posApiRoutes.resolveConflict), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posClearMutations = (mutationIds?: number[]) =>
-  djangoFetch<{ message: string; count: number }>(apiUrl("/pos/conflicts/clear-mutations/"), {
+  djangoFetch<{ message: string; count: number }>(apiUrl(posApiRoutes.clearMutations), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(mutationIds ? { mutation_ids: mutationIds } : {}),
@@ -1405,7 +1406,7 @@ export interface PosResolveConflictPayload {
 // ── Table QR (Phase 28) — Public ───────────────────────────────────────────
 
 export const posTableMenu = (token: string) =>
-  djangoFetch<PosTableMenu>(apiUrl(`/pos/table/${token}/menu/`), {});
+  djangoFetch<PosTableMenu>(apiUrl(posApiRoutes.tableMenu(token)), {});
 
 export interface PosTableOption {
   id: number;
@@ -1439,7 +1440,7 @@ export const posTableOrder = (
   },
 ) =>
   djangoFetch<{ message: string; order_id: number; table: string; total: string }>(
-    apiUrl(`/pos/table/${token}/order/`),
+    apiUrl(posApiRoutes.tableOrder(token)),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1473,12 +1474,12 @@ export interface PosTableMenu {
 // ── Notifications (Phase 31) ──────────────────────────────────────────────
 
 export const posNotifications = () =>
-  djangoFetch<PosNotification[]>(apiUrl("/pos/notifications/"), {
+  djangoFetch<PosNotification[]>(apiUrl(posApiRoutes.notifications), {
     headers: headers(),
   });
 
 export const posMarkNotificationRead = (id: number) =>
-  djangoFetch<{ message: string }>(apiUrl(`/pos/notifications/${id}/read/`), {
+  djangoFetch<{ message: string }>(apiUrl(posApiRoutes.markNotificationRead(id)), {
     method: "POST",
     headers: headers(),
   });
@@ -1495,19 +1496,19 @@ export interface PosNotification {
 // ── Staff Scheduling (Phase 31+) ──────────────────────────────────────────
 
 export const posListSchedules = (week?: string) =>
-  djangoFetch<PosStaffSchedule[]>(apiUrl(`/pos/schedules/${week ? `?week=${week}` : ""}`), {
+  djangoFetch<PosStaffSchedule[]>(apiUrl(posApiRoutes.listSchedules(week ? `?week=${week}` : "")), {
     headers: headers(),
   });
 
 export const posCreateSchedule = (data: PosCreateSchedulePayload) =>
-  djangoFetch<PosStaffSchedule>(apiUrl("/pos/schedules/create/"), {
+  djangoFetch<PosStaffSchedule>(apiUrl(posApiRoutes.createSchedule), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
   });
 
 export const posDeleteSchedule = (id: number) =>
-  djangoFetch<{ message: string }>(apiUrl(`/pos/schedules/${id}/delete/`), {
+  djangoFetch<{ message: string }>(apiUrl(posApiRoutes.deleteSchedule(id)), {
     method: "DELETE",
     headers: headers(),
   });
@@ -1515,7 +1516,7 @@ export const posDeleteSchedule = (id: number) =>
 // ── Cash Movements (Pay-in / Pay-out / Cash Drop) ──────────────────────────
 
 export const posCreateCashMovement = (data: PosCashMovementPayload) =>
-  djangoFetch<PosCashMovement>(apiUrl("/pos/cash/movement/"), {
+  djangoFetch<PosCashMovement>(apiUrl(posApiRoutes.createCashMovement), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),
@@ -1523,7 +1524,7 @@ export const posCreateCashMovement = (data: PosCashMovementPayload) =>
 
 export const posListCashMovements = (shiftId?: string) =>
   djangoFetch<PosCashMovement[]>(
-    apiUrl(`/pos/cash/movements/${shiftId ? `?shift_id=${shiftId}` : ""}`),
+    apiUrl(posApiRoutes.listCashMovements(shiftId ? `?shift_id=${shiftId}` : "")),
     { headers: headers() },
   );
 
@@ -1610,12 +1611,12 @@ export interface PosMinusStockResult {
 }
 
 export const posGetInventoryProducts = () =>
-  djangoFetch<PosInventoryProduct[]>(apiUrl("/pos/inventory/products/"), {
+  djangoFetch<PosInventoryProduct[]>(apiUrl(posApiRoutes.inventoryProducts), {
     headers: headers(),
   });
 
 export const posMinusStock = (data: PosMinusStockPayload) =>
-  djangoFetch<PosMinusStockResult>(apiUrl("/pos/inventory/minus-stock/"), {
+  djangoFetch<PosMinusStockResult>(apiUrl(posApiRoutes.minusStock), {
     method: "POST",
     headers: headers(),
     body: JSON.stringify(data),

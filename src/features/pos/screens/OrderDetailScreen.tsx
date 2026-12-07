@@ -10,10 +10,11 @@ import {
   PosReceiptData,
 } from "../api";
 import DiscountModal from "./DiscountModal";
-import { menuApi, type MenuItem } from "@/lib/api";
-import { formatCurrency } from "@/lib/currency";
-import { cartKey, fromPrice, lineSelectionsText } from "@/lib/menu-utils";
-import type { MenuSelection } from "@/lib/api/types";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MenuItem } from "@/shared/types/api.types";
+import { formatCurrency } from "@/shared/lib/currency";
+import { cartKey, fromPrice, lineSelectionsText } from "@/shared/lib/menu-utils";
+import type { MenuSelection } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
@@ -52,13 +53,13 @@ import {
   Sparkles,
   Armchair,
 } from "lucide-react";
-import { safeUuid } from "@/lib/utils";
+import { safeUuid } from "@/shared/lib/utils";
 import CustomItemSheet, { type CustomItemDraft } from "./CustomItemSheet";
 import { markLocalBatch } from "../voice/coordinator";
 import CustomerSearchModal from "./CustomerSearchModal";
 import MinusStockModal from "./MinusStockModal";
 import ChangeTableDialog from "./ChangeTableDialog";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import { toast } from "sonner";
 import { offlineOrders, cachedServerOrders, type OfflineOrder } from "../offline/db";
 import { enqueueMutation } from "../offline/sync";
@@ -70,8 +71,8 @@ import {
   orderNumber,
   receiptFromOrder,
 } from "../offline/documents";
-import { isOnline as serverReachable } from "@/lib/connectivity";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { isOnline as serverReachable } from "@/shared/lib/connectivity";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { subscribePosRealtime } from "../realtime";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -327,9 +328,7 @@ export default function OrderDetailScreen({
         worker_id: currentWorker?.id,
       });
       applyBill(order.uuid, updated);
-      toast.success(
-        next === 0 ? `${item.name} removed` : `${item.name} changed to ${next}`,
-      );
+      toast.success(next === 0 ? `${item.name} removed` : `${item.name} changed to ${next}`);
     } catch (err: unknown) {
       toast.error(
         err instanceof Error && err.message ? err.message : "The order could not be changed.",
@@ -435,9 +434,7 @@ export default function OrderDetailScreen({
       );
 
       merged = [
-        ...waiting
-          .map(offlineOrderToPosOrder)
-          .filter((o) => matchesOrderFilter(o, filter)),
+        ...waiting.map(offlineOrderToPosOrder).filter((o) => matchesOrderFilter(o, filter)),
         ...serverList,
       ];
       setOrders(merged);
@@ -682,7 +679,7 @@ export default function OrderDetailScreen({
       <div className="mx-auto max-w-2xl p-4 lg:p-6">
         <button
           onClick={() => setReceiptData(null)}
-          className="mb-4 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          className="mb-2 flex min-h-[44px] items-center gap-2 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to orders
@@ -713,7 +710,9 @@ export default function OrderDetailScreen({
           <div className="mb-4 flex items-start justify-between">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold text-foreground">Order {orderNumber(order)}</h2>
+                <h2 className="numeric text-2xl font-extrabold tracking-tight text-foreground">
+                  Order {orderNumber(order)}
+                </h2>
                 {tableDisplay && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-400">
                     <Utensils className="h-3.5 w-3.5" />
@@ -1196,11 +1195,27 @@ export default function OrderDetailScreen({
   }
 
   // ── Orders list ──
+  const visibleOrders = orders.filter((o) => {
+    if (!matchesOrderFilter(o, filter)) return false;
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      String(o.id).includes(q) ||
+      (o.uuid ?? "").toLowerCase().includes(q) ||
+      (o.customer_name ?? "").toLowerCase().includes(q) ||
+      (o.customer_phone ?? "").toLowerCase().includes(q) ||
+      (o.table_name_snapshot ?? "").toLowerCase().includes(q) ||
+      String(o.table_number_snapshot ?? "").includes(q)
+    );
+  });
+
   return (
-    <div className="mx-auto max-w-4xl p-4 lg:p-6">
-      <div className="mb-6 flex items-center justify-between">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-bold text-foreground">Orders</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[2rem]">
+            Orders
+          </h1>
           {isOffline && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-600 dark:text-amber-400 border border-amber-500/30">
               <WifiOff className="h-3.5 w-3.5" />
@@ -1210,7 +1225,7 @@ export default function OrderDetailScreen({
         </div>
         <button
           onClick={() => void loadOrders()}
-          className="flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-bold text-foreground hover:bg-muted"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -1231,16 +1246,16 @@ export default function OrderDetailScreen({
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="text"
-          placeholder="Search by order #, customer, phone or table..."
+          placeholder="Search order #, customer, phone or table…"
           aria-label="Search orders"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-xl border border-border bg-muted/50 py-2.5 pl-10 pr-4 text-sm placeholder:text-muted-foreground focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
+          className="min-h-[46px] w-full rounded-lg border border-border bg-card py-2 pl-10 pr-4 text-base placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/50"
         />
       </div>
 
       {/* Quick filters — finding the bill to settle in a long list. */}
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div role="group" aria-label="Order filters" className="mb-4 flex flex-wrap gap-1.5">
         {ORDER_FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -1252,9 +1267,9 @@ export default function OrderDetailScreen({
                 setPage(1);
               }}
               aria-pressed={active}
-              className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`min-h-[44px] rounded-lg border px-3 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 active
-                  ? "border-ink bg-ink text-white"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card text-muted-foreground hover:bg-muted"
               }`}
             >
@@ -1264,52 +1279,57 @@ export default function OrderDetailScreen({
         })}
       </div>
 
-      {orders.length === 0 ? (
-        <div className="flex flex-col items-center py-16 text-muted-foreground">
-          <Clock className="mb-3 h-10 w-10 opacity-30" />
-          <p className="text-sm">No orders found</p>
+      {visibleOrders.length === 0 ? (
+        <div
+          role="status"
+          className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card p-4 text-center"
+        >
+          {loading ? (
+            <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" />
+          ) : (
+            <Clock className="size-5 text-muted-foreground" aria-hidden="true" />
+          )}
+          <p className="text-sm font-bold text-foreground">
+            {loading ? "Loading orders…" : "No orders found"}
+          </p>
+          {!loading && (filter !== "all" || search) && (
+            <p className="text-xs text-muted-foreground">Try another search or filter.</p>
+          )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {orders
-            .filter((o) => {
-              if (!matchesOrderFilter(o, filter)) return false;
-              if (!search) return true;
-              const q = search.toLowerCase();
-              return (
-                String(o.id).includes(q) ||
-                (o.uuid ?? "").toLowerCase().includes(q) ||
-                (o.customer_name ?? "").toLowerCase().includes(q) ||
-                (o.customer_phone ?? "").toLowerCase().includes(q) ||
-                (o.table_name_snapshot ?? "").toLowerCase().includes(q) ||
-                String(o.table_number_snapshot ?? "").includes(q)
-              );
-            })
-            .map((order) => {
+        <section
+          aria-label="Order results"
+          className="overflow-hidden rounded-xl border border-border bg-card"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/65 px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            <h2>
+              Order <span className="numeric ml-1">· {visibleOrders.length} shown</span>
+            </h2>
+            <span className="mr-6">Total</span>
+          </div>
+          <div className="divide-y divide-border">
+            {visibleOrders.map((order) => {
               const isOfflineOrder = isLocalOrder(order);
               const syncFailed = isOfflineOrder && order.uuid in syncErrors;
               const tableDisplay = getOrderDetailTableDisplay(order);
               const rowKey = order.uuid || String(order.id);
               const isExpanded = expandedId === rowKey;
               return (
-                <div
-                  key={rowKey}
-                  className="overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-sm"
-                >
+                <div key={rowKey} className={isExpanded ? "bg-muted/25" : undefined}>
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : rowKey)}
                     aria-expanded={isExpanded}
-                    className="w-full p-4 text-left"
+                    className="w-full px-4 py-3.5 text-left hover:bg-muted/35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-bold text-foreground">
+                          <span className="numeric mr-1 text-base font-extrabold text-foreground">
                             {orderNumber(order)}
                           </span>
                           {tableDisplay && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-0.5 text-xs font-bold text-secondary-foreground">
                               <Utensils className="h-3.5 w-3.5" />
                               {tableDisplay}
                             </span>
@@ -1321,11 +1341,11 @@ export default function OrderDetailScreen({
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                                ⚡ Pending Sync
+                                Pending sync
                               </span>
                             ))}
                           {order.kot_number && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-ember-soft px-2 py-0.5 text-xs font-bold text-ember">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
                               <Ticket className="h-2.5 w-2.5" />
                               KOT {String(order.kot_number).padStart(3, "0")}
                             </span>
@@ -1346,19 +1366,23 @@ export default function OrderDetailScreen({
                         <p className="mt-1 text-xs text-muted-foreground">
                           {order.customer_name || "Walk-in"}
                           {order.customer_phone ? ` · ${order.customer_phone}` : ""} ·{" "}
-                          {order.items.length} item(s) —{" "}
-                          {formatCurrency(Number(order.total_amount), currencySymbol)}
+                          {order.items.length} {order.items.length === 1 ? "item" : "items"}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(order.created_at).toLocaleTimeString("en-MY", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
+                        <span className="text-right">
+                          <span className="numeric block text-sm font-extrabold text-foreground">
+                            {formatCurrency(Number(order.total_amount), currencySymbol)}
+                          </span>
+                          <span className="numeric mt-0.5 block text-xs text-muted-foreground">
+                            {new Date(order.created_at).toLocaleTimeString("en-MY", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
                         </span>
                         <ChevronDown
-                          className={`h-4 w-4 text-muted-foreground transition-transform ${
+                          className={`size-4 shrink-0 text-muted-foreground transition-transform ${
                             isExpanded ? "rotate-180" : ""
                           }`}
                         />
@@ -1367,29 +1391,27 @@ export default function OrderDetailScreen({
                   </button>
 
                   {isExpanded && (
-                    <div className="border-t border-border px-4 pb-4 pt-3">
+                    <div className="border-t border-border bg-card px-4 pt-3 pb-4">
                       {/* Info grid */}
                       <div className="mb-3 grid grid-cols-2 gap-2 text-sm">
-                        <div className="rounded-xl bg-muted/50 p-2.5">
+                        <div className="rounded-lg bg-muted/55 p-2.5">
                           <p className="text-xs uppercase text-muted-foreground">Type</p>
                           <p className="font-medium capitalize">
                             {order.fulfillment_type.replace(/_/g, " ")}
                           </p>
                         </div>
-                        <div className="rounded-xl bg-muted/50 p-2.5">
+                        <div className="rounded-lg bg-muted/55 p-2.5">
                           <p className="text-xs uppercase text-muted-foreground">Payment</p>
                           <p className="font-medium capitalize">{order.payment_status}</p>
                         </div>
-                        <div className="rounded-xl bg-muted/50 p-2.5">
+                        <div className="rounded-lg bg-muted/55 p-2.5">
                           <p className="text-xs uppercase text-muted-foreground">Customer</p>
-                          <p className="font-medium truncate">
-                            {order.customer_name || "Walk-in"}
-                          </p>
+                          <p className="font-medium truncate">{order.customer_name || "Walk-in"}</p>
                           {order.customer_phone && (
                             <p className="text-xs text-muted-foreground">{order.customer_phone}</p>
                           )}
                         </div>
-                        <div className="rounded-xl bg-muted/50 p-2.5">
+                        <div className="rounded-lg bg-muted/55 p-2.5">
                           <p className="text-xs uppercase text-muted-foreground">Method</p>
                           <p className="font-medium">{paymentMethodLabel(order.payment_method)}</p>
                         </div>
@@ -1457,20 +1479,18 @@ export default function OrderDetailScreen({
                           <button
                             type="button"
                             onClick={() => setListCollectOrder(order)}
-                            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
+                            className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary-hover"
                           >
                             <CreditCard className="h-4 w-4" />
                             Collect Payment
                           </button>
                         )}
-                        {Boolean(
-                          order.kot_number || isOfflineOrder || order.kots?.length,
-                        ) && (
+                        {Boolean(order.kot_number || isOfflineOrder || order.kots?.length) && (
                           <button
                             type="button"
                             onClick={() => handlePrintKOT(order)}
                             disabled={loadingReceipt}
-                            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-ink/20 px-3 py-2.5 text-sm font-medium text-ink hover:bg-ink/5 disabled:opacity-50"
+                            className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-primary/20 px-3 py-2.5 text-sm font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"
                           >
                             {loadingReceipt ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1484,7 +1504,7 @@ export default function OrderDetailScreen({
                           type="button"
                           onClick={() => handleViewReceipt(order)}
                           disabled={loadingReceipt}
-                          className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
+                          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-border px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
                         >
                           {loadingReceipt ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1498,7 +1518,7 @@ export default function OrderDetailScreen({
                       <button
                         type="button"
                         onClick={() => setSelectedOrder(order)}
-                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-ink/30 py-2.5 text-sm font-bold text-ink hover:bg-ink/5"
+                        className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-dashed border-primary/30 py-2.5 text-sm font-bold text-primary hover:bg-primary/5"
                       >
                         Open full details
                       </button>
@@ -1507,7 +1527,8 @@ export default function OrderDetailScreen({
                 </div>
               );
             })}
-        </div>
+          </div>
+        </section>
       )}
 
       {listCollectOrder && (

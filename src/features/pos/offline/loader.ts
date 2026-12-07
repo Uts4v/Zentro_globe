@@ -15,7 +15,7 @@ import {
   posDeviceBootstrap,
   type PosBootstrapResponse,
 } from "../api";
-import { tokenStore } from "@/lib/django-api-base";
+import { tokenStore } from "@/shared/lib/django-api-base";
 import { isConnectionError } from "../store";
 import { loadSavedBootstrap, saveSavedBootstrap, savedMerchantId } from "./cache";
 

@@ -2,11 +2,10 @@
 // One Reports page: pick a report, filter, preview, download CSV or PDF.
 // Files are generated on the server from authoritative data.
 import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileSpreadsheet, FileText, Loader2 } from "lucide-react";
-import { inventoryApi } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { inventoryApi } from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ErrorBlock,
   Field,
@@ -17,7 +16,9 @@ import {
   inputCls,
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
-import { useCategories, useInventory, useLocations } from "@/features/inventory/context";
+import { useInventory } from "@/features/inventory/context";
+import { useCategories, useLocations } from "@/features/inventory/hooks/useInventoryQueries";
+import { useInventoryReport } from "../hooks/useInventoryQueries";
 
 const r = copy.reports;
 const REPORTS = [
@@ -97,11 +98,7 @@ export function ReportsScreen() {
     location: location || undefined,
     category: CATEGORY.has(report) ? category || undefined : undefined,
   };
-  const data = useQuery({
-    queryKey: ["inventory", "report", report, filters, page],
-    queryFn: () => inventoryApi.report(report, { ...filters, page, page_size: 25 }),
-    placeholderData: keepPreviousData,
-  });
+  const data = useInventoryReport(report, filters, page);
 
   return (
     <div className="space-y-5">
@@ -251,7 +248,7 @@ export function ReportsScreen() {
           <div className={data.isFetching ? "opacity-70" : ""}>
             <p className="mb-2 text-sm text-muted-foreground">{r.rows(data.data.total_count)}</p>
             <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-              <table className="w-full min-w-[40rem] text-left text-sm">
+              <table className="w-full min-w-160 text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-muted-foreground">
                     {data.data.columns.map((col) => (

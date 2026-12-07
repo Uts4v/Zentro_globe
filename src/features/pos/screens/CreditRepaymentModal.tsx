@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posCreditRepayment, CreditAccount } from "../api";
 import { Loader2, X, CheckCircle, Minus } from "lucide-react";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 
 interface Props {
   open: boolean;

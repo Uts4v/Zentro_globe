@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { cartKey } from "@/lib/menu-utils";
-import { isGatewayError } from "@/lib/connectivity";
+import { cartKey } from "@/shared/lib/menu-utils";
+import { isGatewayError } from "@/shared/lib/connectivity";
 import {
   PosBootstrapResponse,
   PosDevice,
@@ -14,7 +14,7 @@ import {
 } from "./api";
 import { clearAllSavedBootstrap, saveSavedBootstrap } from "./offline/cache";
 import type { PosOrderItem } from "./cart-payload";
-import { setMerchantNotificationSoundEnabled } from "@/lib/notification-sound";
+import { setMerchantNotificationSoundEnabled } from "@/shared/lib/notification-sound";
 
 export { cartToOfferLines, cartToOrderItems } from "./cart-payload";
 export type { PosOrderItem } from "./cart-payload";

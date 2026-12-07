@@ -1,7 +1,6 @@
-import "./lib/error-capture";
-
-import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import "./shared/lib/error-capture";
+import { consumeLastCapturedError } from "./shared/lib/error-capture";
+import { renderErrorPage } from "./shared/lib/error-page";
 import { rewriteManifestLink } from "./features/pwa/pos-manifest";
 
 type ServerEntry = {

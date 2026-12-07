@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Lock, Settings, ClipboardList, Ban } from "lucide-react";
 import { usePosStore } from "@/features/pos/store";
-import { usePreparationSettings, usePreparationAreas, useStaffAreas } from "../hooks";
+import { usePreparationSettings, usePreparationAreas, useStaffAreas } from "../hooks/usePreparation";
 
 const ALL_ACCESS_ROLES = ["manager", "admin"];
 

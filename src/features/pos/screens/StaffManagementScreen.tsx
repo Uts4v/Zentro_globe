@@ -8,13 +8,13 @@ import {
   posDeleteWorker,
   ShiftWorker,
 } from "../api";
-import { hasStaffPermission } from "@/lib/staff-session";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import {
   listPreparationAreas,
   getStaffPreparationAreas,
   setStaffPreparationAreas,
-} from "@/features/preparation/api";
-import type { PreparationArea } from "@/features/preparation/types";
+} from "@/features/preparation/api/preparation";
+import type { PreparationArea } from "@/features/preparation/types/preparation.types";
 import {
   Users,
   Plus,

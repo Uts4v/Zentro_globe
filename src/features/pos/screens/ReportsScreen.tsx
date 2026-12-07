@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { usePosStore } from "../store";
 import { posListOrders, posListDebitAccounts, PosOrder, DebitAccount } from "../api";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   BarChart3,
   TrendingUp,
@@ -15,7 +15,7 @@ import {
   FileText,
   Users,
 } from "lucide-react";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 
 export default function ReportsScreen() {
   const activeShift = usePosStore((s) => s.activeShift);

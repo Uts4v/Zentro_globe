@@ -1,0 +1,851 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+
+  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ink: var(--ink);
+  --color-ember: var(--ember);
+  --color-ember-soft: var(--ember-soft);
+  --color-mist: var(--mist);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-spruce: var(--brand-primary);
+  --color-on-spruce: var(--brand-on-primary);
+
+  /* ── Zentro signature accents ───────────────────────── */
+  --color-bordeaux: var(--bordeaux);
+  --color-bordeaux-soft: var(--bordeaux-soft);
+  --color-olive: var(--olive);
+  --color-olive-soft: var(--olive-soft);
+  --color-periwinkle: var(--periwinkle);
+  --color-periwinkle-soft: var(--periwinkle-soft);
+  --color-butter: var(--butter);
+  --color-butter-soft: var(--butter-soft);
+  --color-butter-strong: var(--butter-strong);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-oat: var(--oat);
+
+  /* ── Offers / voucher ticket (always light paper, readable in both themes) ── */
+  --color-ticket: var(--ticket-bg);
+  --color-ticket-ink: var(--ticket-ink);
+  --color-ticket-muted: var(--ticket-muted);
+  --color-ticket-line: var(--ticket-line);
+
+  /* ── Semantic states ───────────────────────────────── */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* Zentro: spruce, warm paper, and brass. */
+  --brand-primary: #173e33;
+  --brand-primary-hover: #123328;
+  --brand-primary-active: #0c281f;
+  --brand-on-primary: #fff9ed;
+
+  --bordeaux: #761c26;
+  --bordeaux-hover: #651821;
+  --bordeaux-soft: #f7e9ea;
+
+  --olive: #596b32;
+  --olive-hover: #4a5a2a;
+  --olive-soft: #edf0e3;
+
+  --periwinkle: #949ab1;
+  --periwinkle-soft: #e9ebf1;
+
+  --butter: #f3d98b;
+  --butter-strong: #d6a925;
+  --butter-soft: #fbf1d9;
+
+  /* Luxury accent: muted champagne gold. Signals "special"; use sparingly. */
+  --gold: #d7b04a;
+  --gold-soft: #f3d98b;
+  --oat: #f3e7d5; /* Oat Cream */
+
+  /* Claimed voucher ticket */
+  --ticket-bg: #fffaf0;
+  --ticket-ink: #0f3d3a;
+  --ticket-muted: #74746f;
+  --ticket-line: rgba(215, 176, 74, 0.55);
+
+  /* Backgrounds / surfaces */
+  --background: #f5f3eb;
+  --foreground: #1d2b25;
+  --ink: var(--foreground);
+  --mist: #edece2;
+  --surface: #fdfcf8;
+  --surface-elevated: #ffffff;
+
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+
+  --primary: var(--brand-primary);
+  --primary-hover: var(--brand-primary-hover);
+  --primary-active: var(--brand-primary-active);
+  --primary-foreground: var(--brand-on-primary);
+
+  /* Secondary — Oat Cream */
+  --secondary: #f3e7d5;
+  --secondary-hover: #e9dac5;
+  --secondary-foreground: #172a2b;
+
+  --muted: var(--mist);
+  --muted-foreground: #575f56;
+
+  --accent: #e5ece2;
+  --accent-foreground: var(--foreground);
+
+  /* Legacy warm accent → Bordeaux (luxury accent). Kept for compatibility. */
+  --ember: #761c26;
+  --ember-soft: #f7e9ea;
+
+  /* Semantic states */
+  --success: #596b32;
+  --warning: #b98134;
+  --danger: #a63d40;
+  --info: #6d7896;
+
+  --destructive: #a63d40;
+  --destructive-foreground: #fff9f0;
+
+  --border: #e1dfd3;
+  --input: #cbcfc1;
+  --ring: #4d7866;
+
+  --chart-1: var(--brand-primary);
+  --chart-2: #761c26;
+  --chart-3: #596b32;
+  --chart-4: #949ab1;
+  --chart-5: #d6a925;
+
+  /* Premium card shadow system (warm, restrained) */
+  --shadow-card: 0 1px 2px rgba(33, 36, 32, 0.06), 0 8px 24px -8px rgba(33, 36, 32, 0.1);
+  --shadow-card-hover: 0 2px 6px rgba(33, 36, 32, 0.06), 0 12px 32px -6px rgba(33, 36, 32, 0.14);
+  --shadow-elevated: 0 4px 12px rgba(33, 36, 32, 0.06), 0 20px 48px -12px rgba(33, 36, 32, 0.18);
+
+  /* Glass system (kept for backward compat) */
+  --glass-bg: color-mix(in oklab, var(--surface) 60%, transparent);
+  --glass-border: color-mix(in oklab, var(--surface) 70%, transparent);
+  --glass-strong-bg: var(--surface);
+  --glass-strong-border: var(--border);
+  --glass-shadow: 0 1px 2px rgba(29, 43, 37, 0.04), 0 4px 14px -8px rgba(29, 43, 37, 0.14);
+
+  --shadow-soft:
+    0 1px 2px color-mix(in oklab, oklch(0.24 0.02 200) 6%, transparent),
+    0 8px 24px -8px color-mix(in oklab, oklch(0.24 0.02 200) 12%, transparent);
+  --shadow-ember: 0 10px 40px -10px color-mix(in oklab, var(--primary) 45%, transparent);
+
+  --gradient-warm:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      color-mix(in oklab, var(--butter) 14%, transparent) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      100% 70% at 100% 100%,
+      color-mix(in oklab, var(--periwinkle) 9%, transparent) 0%,
+      transparent 50%
+    );
+  --gradient-ember: linear-gradient(135deg, #761c26, #651821);
+  --gradient-teal: linear-gradient(135deg, #0f3d3a, #0b302e);
+
+  /* ── Zentro typography system ─────────────────────────────────────────
+     Manrope = UI (≈95%). Instrument Serif = rare editorial accents.
+     Sizes/weights/tracking/leading are the single source of truth;
+     components should consume these vars instead of hardcoding values. */
+  --font-ui: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --text-display-xl: clamp(2.25rem, 5vw, 3rem);
+  --text-display: clamp(2rem, 4vw, 2.5rem);
+  --text-page-title: 1.75rem; /* 28px */
+  --text-section-title: 1.25rem; /* 20px */
+  --text-card-title: 1rem; /* 16px */
+  --text-body-lg: 1rem; /* 16px */
+  --text-body: 0.9375rem; /* 15px */
+  --text-small: 0.8125rem; /* 13px */
+  --text-xs: 0.75rem; /* 12px */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-display: -0.035em;
+  --tracking-heading: -0.02em;
+  --tracking-body: -0.005em;
+
+  --leading-display: 1.08;
+  --leading-heading: 1.22;
+  --leading-body: 1.55;
+}
+
+.dark {
+  --background: #131e1a;
+  --foreground: #f4eee0;
+  --ink: var(--foreground);
+  --mist: #24352d;
+  --surface: #1c2b24;
+  --surface-elevated: #283c32;
+
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+
+  --primary: #a2c6ac;
+  --primary-hover: #b0cfb9;
+  --primary-active: #94b69c;
+  --primary-foreground: #172b20;
+
+  --secondary: #213839;
+  --secondary-hover: #263e3f;
+  --secondary-foreground: #f7efe2;
+
+  --muted: var(--mist);
+  --muted-foreground: #bbbfb0;
+
+  --accent: #2b4035;
+  --accent-foreground: var(--foreground);
+
+  /* Legacy warm accent → dark Bordeaux */
+  --ember: #a94b57;
+  --ember-soft: rgba(169, 75, 87, 0.16);
+
+  --bordeaux: #a94b57;
+  --bordeaux-hover: #b95b66;
+  --bordeaux-soft: rgba(169, 75, 87, 0.16);
+
+  --olive: #899a60;
+  --olive-hover: #97a96f;
+  --olive-soft: rgba(137, 154, 96, 0.16);
+
+  --periwinkle: #aeb4cc;
+  --periwinkle-soft: rgba(174, 180, 204, 0.14);
+
+  --butter: #e8ce85;
+  --butter-strong: #f2dfa4;
+  --butter-soft: rgba(232, 206, 133, 0.16);
+
+  --gold: #d9b95e;
+  --gold-soft: rgba(217, 185, 94, 0.18);
+  --oat: #213839;
+
+  /* The ticket stays paper-light in dark mode (the QR needs a light ground). */
+  --ticket-bg: #f7f0e1;
+  --ticket-ink: #0f3d3a;
+  --ticket-muted: #6b6a64;
+  --ticket-line: rgba(215, 176, 74, 0.7);
+
+  /* Semantic states */
+  --success: #899a60;
+  --warning: #c99a54;
+  --danger: #c25b5f;
+  --info: #aeb4cc;
+
+  --destructive: #c25b5f;
+  --destructive-foreground: #f7efe2;
+
+  --border: #35473d;
+  --input: #53685b;
+  --ring: #a2c6ac;
+
+  --chart-1: var(--primary);
+  --chart-2: #a94b57;
+  --chart-3: #899a60;
+  --chart-4: #aeb4cc;
+  --chart-5: #e8ce85;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px -8px rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px -6px rgba(0, 0, 0, 0.5);
+  --shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.3), 0 20px 48px -12px rgba(0, 0, 0, 0.6);
+
+  /* Glass system (dark mode) */
+  --glass-bg: color-mix(in oklab, white 4%, transparent);
+  --glass-border: color-mix(in oklab, white 8%, transparent);
+  --glass-strong-bg: var(--surface);
+  --glass-strong-border: var(--border);
+  --glass-shadow:
+    0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
+    0 10px 40px -12px color-mix(in oklab, black 50%, transparent),
+    0 2px 6px -2px color-mix(in oklab, black 30%, transparent);
+
+  --shadow-soft:
+    0 1px 2px color-mix(in oklab, black 20%, transparent),
+    0 8px 24px -8px color-mix(in oklab, black 40%, transparent);
+  --shadow-ember: 0 10px 40px -10px color-mix(in oklab, var(--primary) 25%, transparent);
+
+  --gradient-warm:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      color-mix(in oklab, var(--primary) 18%, transparent) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      100% 70% at 100% 100%,
+      color-mix(in oklab, var(--bordeaux) 12%, transparent) 0%,
+      transparent 50%
+    );
+  --gradient-ember: linear-gradient(135deg, #a94b57, #832f3b);
+  --gradient-teal: linear-gradient(135deg, #6fa29a, #5d9189);
+}
+
+/* Restore the café palette for customer routes without changing the merchant or POS theme. */
+html:is([data-customer-ui], :has([data-customer-shell])) {
+  --radius: 1rem;
+  --brand-primary: #0f3d3a;
+  --brand-primary-hover: #0b302e;
+  --brand-primary-active: #082725;
+  --brand-on-primary: #fff9f0;
+
+  --background: #fbf7ef;
+  --foreground: #172a2b;
+  --mist: #efe8dd;
+  --surface: #fffdf9;
+  --muted-foreground: #74746f;
+  --accent: #f3e7d5;
+  --border: #eae3d6;
+  --input: #f2ece2;
+  --ring: rgba(15, 61, 58, 0.35);
+
+  --glass-strong-bg: color-mix(in oklab, var(--surface) 78%, transparent);
+  --glass-strong-border: color-mix(in oklab, var(--surface) 85%, transparent);
+  --glass-shadow:
+    0 1px 0 0 color-mix(in oklab, white 80%, transparent) inset,
+    0 10px 40px -12px color-mix(in oklab, oklch(0.24 0.02 200) 16%, transparent),
+    0 2px 6px -2px color-mix(in oklab, oklch(0.24 0.02 200) 8%, transparent);
+  --splash-background: #faf9f5;
+  --splash-ink: #073f4b;
+}
+
+html.dark:is([data-customer-ui], :has([data-customer-shell])) {
+  --background: #122122;
+  --foreground: #f7efe2;
+  --mist: #192d2e;
+  --surface: #192d2e;
+  --surface-elevated: #213839;
+  --primary: #6fa29a;
+  --primary-hover: #82b0a9;
+  --primary-active: #5d9189;
+  --primary-foreground: #102322;
+  --muted: #213839;
+  --muted-foreground: #b5b3aa;
+  --accent: #213839;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: #213839;
+  --ring: rgba(111, 162, 154, 0.5);
+  --glass-strong-bg: #192d2e;
+  --glass-strong-border: oklch(1 0 0 / 8%);
+  --glass-shadow:
+    0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
+    0 10px 40px -12px color-mix(in oklab, black 50%, transparent),
+    0 2px 6px -2px color-mix(in oklab, black 30%, transparent);
+  --splash-background: #122122;
+  --splash-ink: #f7efe2;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html,
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    font-weight: var(--weight-regular);
+    line-height: var(--leading-body);
+    letter-spacing: var(--tracking-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    min-height: 100dvh;
+  }
+
+  html:is([data-customer-ui], :has([data-customer-shell])) body {
+    background: none;
+  }
+
+  html:is([data-customer-ui], :has([data-customer-shell])) body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--gradient-warm);
+    pointer-events: none;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+@utility workspace-title {
+  color: var(--foreground);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+@utility workspace-kicker {
+  color: var(--primary);
+  margin-bottom: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Fades the right edge of a horizontal scroller to hint there is more. */
+@utility edge-fade-x {
+  mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+}
+
+/* Very low-opacity paper grain for the voucher ticket (never under the QR). */
+@utility ticket-paper {
+  background-color: var(--ticket-bg);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(15, 61, 58, 0.045) 1px, transparent 0),
+    radial-gradient(120% 90% at 100% 0%, rgba(215, 176, 74, 0.1), transparent 55%);
+  background-size:
+    14px 14px,
+    100% 100%;
+}
+
+/* Wide customer shell: the sidebar carries the logo on desktop. */
+@media (min-width: 1024px) {
+  .zentro-wide .zentro-topbar-logo {
+    display: none;
+  }
+}
+
+@utility card-shadow {
+  box-shadow: var(--shadow-card);
+}
+
+@utility card-shadow-hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+@utility shadow-elevated {
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Headings / display — Manrope, strong but calm. Applied wherever the old
+   serif display style was used so existing markup upgrades automatically. */
+@utility font-display {
+  font-family: var(--font-ui);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-heading);
+  line-height: var(--leading-heading);
+}
+
+/* Editorial accent — Instrument Serif. Use sparingly: customer heroes,
+   membership welcome, premium reward moments. Never in POS/KDS/forms. */
+@utility font-editorial {
+  font-family: var(--font-editorial);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+/* Numeric data — stable digits for money, points, timers, percentages,
+   counts. Prevents layout jitter when values update (POS/KDS/analytics). */
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+@utility glass {
+  /* NOTE: backdrop-filter (blur/saturate) was removed from the shared glass
+     utilities — it forces the browser to re-sample the backdrop for every
+     element on every scroll frame and is the #1 cause of scroll jank in apps
+     that use dozens of glass cards. The translucent background + shadow keeps
+     the layered look at a fraction of the cost. */
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+@utility glass-strong {
+  background: var(--glass-strong-bg, color-mix(in oklab, white 78%, transparent));
+  border: 1px solid var(--glass-strong-border, color-mix(in oklab, white 85%, transparent));
+  box-shadow: var(--glass-shadow);
+}
+
+@utility cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
+}
+
+@utility shadow-ember {
+  box-shadow: var(--shadow-ember);
+}
+
+@utility gradient-ember {
+  background: var(--gradient-ember);
+}
+
+@utility gradient-teal {
+  background: var(--gradient-teal);
+}
+
+@utility gradient-special {
+  background: var(--gradient-ember);
+}
+
+@utility hairline {
+  border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+@utility shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, white 40%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2.4s linear infinite;
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@utility float-soft {
+  animation: float-soft 6s ease-in-out infinite;
+}
+
+@keyframes card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@utility animate-card-enter {
+  animation: card-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ══ Premium Loyalty Card — Organic / Glassmorphism ═══════════════════════ */
+
+@keyframes mascot-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@utility animate-mascot-bounce {
+  animation: mascot-bounce 3s ease-in-out infinite;
+}
+
+@keyframes loyalty-card-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  33% {
+    transform: translateY(-4px) rotate(0.15deg);
+  }
+  66% {
+    transform: translateY(-2px) rotate(-0.1deg);
+  }
+}
+@utility animate-loyalty-float {
+  animation: loyalty-card-float 6s ease-in-out infinite;
+}
+
+@keyframes progress-fill {
+  from {
+    width: 0;
+  }
+}
+@utility animate-progress-fill {
+  animation: progress-fill 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.4s;
+}
+
+@keyframes blob-drift {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(12px, -8px) scale(1.05);
+  }
+  66% {
+    transform: translate(-8px, 6px) scale(0.97);
+  }
+}
+
+@keyframes gentle-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-up-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-fade-up-in {
+  animation: fade-up-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slide-up {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-slide-up {
+  animation: slide-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+@utility animate-pulse-soft {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Thermal Printing / Receipt CSS
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+.receipt-print {
+  font-family: "Courier New", "Lucida Console", "Consolas", monospace;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-font-smoothing: none;
+  text-rendering: optimizeSpeed;
+}
+
+/* 58mm thermal (default) */
+.receipt-58mm {
+  width: 48mm;
+  padding: 3mm;
+  font-size: 10px;
+}
+
+/* 80mm thermal */
+.receipt-80mm {
+  width: 72mm;
+  padding: 4mm;
+  font-size: 12px;
+}
+
+/* A4 / standard paper */
+.receipt-a4 {
+  width: 190mm;
+  padding: 10mm;
+  font-size: 12px;
+}
+
+/* ── Print overrides ───────────────────────────────────────────────────────── */
+@media print {
+  /* Hide everything except the receipt */
+  body * {
+    visibility: hidden !important;
+  }
+
+  .receipt-print,
+  .receipt-print * {
+    visibility: visible !important;
+  }
+
+  .receipt-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  .receipt-header,
+  .receipt-header * {
+    text-align: center !important;
+  }
+
+  .receipt-header .receipt-logo {
+    display: block !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  /* 58mm */
+  @page {
+    size: 58mm auto;
+    margin: 2mm;
+  }
+}
+
+/* 80mm print */
+@media print and (min-width: 70mm) {
+  @page {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+  .receipt-print {
+    width: 72mm;
+    font-size: 12px;
+  }
+}
+
+/* A4 print */
+@media print and (min-width: 150mm) {
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+  .receipt-print {
+    width: 100%;
+    max-width: 190mm;
+    font-size: 12px;
+  }
+}
+
+/* ── Card Designer Grid ──────────────────────────────────────────────── */
+.card-designer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .card-designer-grid {
+    grid-template-columns: 360px 1fr;
+    gap: 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .card-designer-grid {
+    grid-template-columns: 420px 1fr;
+    gap: 48px;
+  }
+}

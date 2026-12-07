@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Reward, MenuItem } from "@/lib/api";
-import { Modal, FL, inputCls } from "@/components/LoyaltyShared";
+import { Reward, MenuItem } from "@/shared/types/api.types";
+import { Modal, FL, inputCls } from "@/shared/components/LoyaltyShared";
 
 const STICKERS = ["🥤", "🍰", "🎂", "☕", "🧋", "🍩", "🍦", "🧁", "🍪", "🍫", "🍕", "🎁"];
 

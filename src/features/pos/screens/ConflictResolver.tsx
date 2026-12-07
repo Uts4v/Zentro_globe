@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePosStore } from "../store";
-import { formatCurrency } from "@/lib/currency";
+import { formatCurrency } from "@/shared/lib/currency";
 import { posListConflicts, posResolveConflict, posClearMutations, PosConflicts } from "../api";
 import {
   AlertTriangle,
@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { syncQueue } from "../offline/db";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 
 export default function ConflictResolver() {
   const [data, setData] = useState<PosConflicts | null>(null);

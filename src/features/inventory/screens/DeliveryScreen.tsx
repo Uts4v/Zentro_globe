@@ -4,8 +4,12 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { inventoryApi, type InventoryItem, type Receiving } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  inventoryApi,
+  type InventoryItem,
+  type Receiving,
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ChoiceGroup,
   ErrorBlock,
@@ -23,7 +27,8 @@ import {
 import { ItemPicker, LocationSelect } from "@/features/inventory/components/ItemPicker";
 import { usePreselectedItem } from "@/features/inventory/components/usePreselectedItem";
 import { copy } from "@/features/inventory/copy";
-import { P, useInventory, useLocations, useSuppliers } from "@/features/inventory/context";
+import { P, useInventory } from "@/features/inventory/context";
+import { useLocations, useSuppliers } from "@/features/inventory/hooks/useInventoryQueries";
 
 const c = copy.delivery;
 

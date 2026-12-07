@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { posSearchCustomers, posCreateCustomer, PosCustomer } from "../api";
 import { Search, User, Star, X, Loader2, UserPlus, Check } from "lucide-react";
-import { useDebouncedValue } from "@/lib/use-debounce";
+import { useDebouncedValue } from "@/shared/hooks/use-debounce";
 
 interface CustomerSearchModalProps {
   onSelect: (customer: PosCustomer) => void;
