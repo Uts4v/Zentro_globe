@@ -166,13 +166,19 @@ function RootComponent() {
 
 // ── Shell ─────────────────────────────────────────────────────────────────────
 function RootShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The signed-in home is scoped by MobileShell; the same URL also serves the public landing page.
+  const customerUi =
+    pathname !== "/" &&
+    pathname !== "/offline" &&
+    !/^\/(?:merchant|pos|auth\/merchant)(?:\/|$)/.test(pathname);
   // Splash plays once per app session (first open of a tab/launch), never on reload
   // or in-app navigation. An inline script in <head> checks sessionStorage before
   // the first paint:
   // - On fresh open: splash is visible immediately from frame 0 (no home page flash)
   // - On reload: .zentro-splash-seen hides the splash instantly before paint
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-customer-ui={customerUi || undefined} suppressHydrationWarning>
       <head>
         <HeadContent />
         <script

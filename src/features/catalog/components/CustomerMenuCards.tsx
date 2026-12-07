@@ -1,10 +1,10 @@
-import { type MenuItem, type TodaySpecial } from "@/shared/types/api.types";
-import { ArrowRight, Coffee, Plus, Sparkles } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { MenuItem, TodaySpecial } from "@/shared/types/api.types";
+import { ArrowRight, Plus } from "lucide-react";
+import { useState } from "react";
 import { formatCurrency } from "@/shared/lib/currency";
 import { fromPrice, baseDiscount } from "@/shared/lib/menu-utils";
 
-export function menuPrice(amount: number, symbol: string) {
+function menuPrice(amount: number, symbol: string) {
   return formatCurrency(amount, symbol, Number.isInteger(amount) ? 0 : 2);
 }
 
@@ -18,24 +18,19 @@ export function MenuItemCard({
   onTap: () => void;
 }) {
   const [failedImage, setFailedImage] = useState<string>();
-  const hasImage = item.image_url && failedImage !== item.image_url;
   const soldOut = !item.is_available;
   const price = fromPrice(item);
   const discount = baseDiscount(item);
-  const hasPricedVariant = item.groups
-    ?.find((g) => g.kind === "variant")
-    ?.options.some((o) => Number.isFinite(parseFloat(o.price ?? "")));
-  const description = item.short_description || item.description;
 
   return (
     <button
       type="button"
       onClick={onTap}
       aria-label={`View ${item.name}${soldOut ? " (sold out)" : ""}`}
-      className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="group relative block w-full cursor-pointer overflow-hidden rounded-[20px] bg-mist text-left motion-safe:transition-transform motion-safe:active:scale-[0.97]"
     >
-      <span className="relative block aspect-16/10 w-full overflow-hidden bg-muted">
-        {hasImage ? (
+      {item.image_url && failedImage !== item.image_url ? (
+        <span className="relative block aspect-4/3 overflow-hidden">
           <img
             src={item.image_url}
             alt=""
@@ -43,70 +38,47 @@ export function MenuItemCard({
             onError={() => setFailedImage(item.image_url)}
             loading="lazy"
           />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_center,var(--card),transparent_75%)] text-4xl sm:text-5xl"
-          >
-            <span className="absolute size-20 rounded-full border border-primary/10 ring-8 ring-primary/5 sm:size-24" />
-            <span className="relative">
-              {item.emoji || <Coffee className="size-9 text-primary/70" strokeWidth={1.2} />}
-            </span>
-          </span>
-        )}
-        <span className="absolute inset-x-2 top-2 flex flex-wrap gap-1 sm:inset-x-3 sm:top-3">
-          {soldOut || item.status === "archived" ? (
-            <span className="rounded-full bg-card px-2 py-1 text-[11px] font-bold text-foreground">
-              {item.status === "archived" ? "Archived" : "Sold out"}
-            </span>
-          ) : item.is_featured ? (
-            <span className="rounded-full border border-gold/30 bg-card px-2 py-1 text-[11px] font-bold text-foreground">
-              Featured
-            </span>
-          ) : null}
-          {discount?.percentLabel && (
-            <span className="rounded-full bg-primary px-2 py-1 text-[11px] font-bold text-primary-foreground">
-              {discount.percentLabel}
-            </span>
-          )}
         </span>
-      </span>
-      <span className="flex w-full flex-1 flex-col px-3 pb-3 pt-2.5 sm:p-4">
-        {item.category && (
-          <span className="mb-1 line-clamp-1 text-[10px] font-bold uppercase tracking-[0.13em] text-muted-foreground">
-            {item.category}
-          </span>
-        )}
-        <span className="wrap-break-word font-editorial text-[23px] leading-none text-card-foreground sm:text-[27px]">
-          {item.name}
+      ) : (
+        <span aria-hidden="true" className="relative grid aspect-4/3 place-items-center text-6xl">
+          {item.emoji || "☕"}
         </span>
-        {description && (
-          <span className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">
-            {description}
-          </span>
-        )}
-        <span className="mt-auto flex flex-wrap items-end justify-between gap-x-1 gap-y-1 pt-3">
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 self-center">
-            {hasPricedVariant && <span className="text-[11px] text-muted-foreground">From</span>}
-            <span className="text-[15px] font-extrabold tabular-nums text-card-foreground">
+      )}
+      <span className="flex flex-col p-3">
+        <span className="line-clamp-1 text-[13px] font-semibold text-foreground">{item.name}</span>
+        <span className="mt-0.5 flex items-center justify-between gap-1">
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="font-display text-[15px] text-foreground">
               {menuPrice(price, currencySymbol)}
             </span>
             {discount && (
-              <span className="text-[11px] tabular-nums text-muted-foreground line-through">
+              <span className="text-[11px] text-muted-foreground line-through">
                 {menuPrice(discount.original, currencySymbol)}
               </span>
             )}
           </span>
-          {!soldOut && (
-            <span
-              aria-hidden="true"
-              className="ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-            >
-              <Plus className="size-4" />
+          {soldOut ? (
+            <span className="shrink-0 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-bold text-white">
+              Sold out
+            </span>
+          ) : (
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-foreground text-background">
+              <Plus className="size-3.5" strokeWidth={2.4} aria-hidden="true" />
             </span>
           )}
         </span>
       </span>
+      {discount?.percentLabel && (
+        <span className="absolute top-2.5 right-2.5 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[9px] font-bold tracking-wide text-white shadow-sm">
+          {discount.percentLabel}
+        </span>
+      )}
+      {(item.is_featured ||
+        (item.status && item.status !== "active" && item.status !== "draft")) && (
+        <span className="absolute top-2.5 left-2.5 rounded-full bg-[#E85D3A] px-2.5 py-0.5 text-[9px] font-bold tracking-wide text-white shadow-sm">
+          {item.status === "archived" ? "Archived" : "Featured"}
+        </span>
+      )}
     </button>
   );
 }
@@ -135,78 +107,64 @@ export function SpecialBanner({
   return (
     <section
       aria-label="Today's special"
-      className="grid min-w-0 grid-cols-[1fr_auto] items-stretch overflow-hidden rounded-2xl border border-gold/30 bg-card"
+      className="relative overflow-hidden rounded-[24px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-foreground"
+      style={{ boxShadow: "var(--shadow-card)" }}
     >
-      <div className="min-w-0 self-center p-3.5 sm:p-5">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
-          <Sparkles className="size-3.5" aria-hidden="true" /> Today&apos;s special
+      {special.image_url && failedImage !== special.image_url ? (
+        <img
+          src={special.image_url}
+          alt=""
+          className="h-40 w-full object-cover"
+          onError={() => setFailedImage(special.image_url)}
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="grid h-40 w-full place-items-center bg-linear-to-br from-ember to-[#E85D3A] text-6xl"
+        >
+          {special.linked_menu_item_name ? "⭐" : "✨"}
+        </div>
+      )}
+      <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/30 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-4">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
+          Today&apos;s special
         </p>
-        <h2 className="mt-1 wrap-break-word font-editorial text-[28px] leading-none sm:text-4xl">
+        <h2 className="font-display mt-1 line-clamp-2 text-2xl leading-tight text-white">
           {special.title}
         </h2>
         {special.description && (
-          <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
-            {special.description}
-          </p>
+          <p className="mt-1 line-clamp-1 text-xs text-white/70">{special.description}</p>
         )}
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mt-2 flex items-center justify-between gap-2">
           {Number.isFinite(price) && (
-            <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-bold tabular-nums">
-              {discounted != null && <span>{menuPrice(discounted, currencySymbol)}</span>}
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              {discounted != null && (
+                <span className="text-lg font-bold text-emerald-300">
+                  {menuPrice(discounted, currencySymbol)}
+                </span>
+              )}
               <span
                 className={
-                  discounted != null ? "text-xs text-muted-foreground line-through" : undefined
+                  discounted != null ? "text-xs text-white/60 line-through" : "text-sm text-white"
                 }
               >
                 {menuPrice(price, currencySymbol)}
               </span>
-            </p>
+            </div>
           )}
           {onOrder && (
             <button
               type="button"
               onClick={onOrder}
-              className="inline-flex min-h-[44px] items-center gap-1.5 text-left text-sm font-bold text-primary underline-offset-4 hover:underline"
+              className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-black outline-none after:absolute after:inset-0 after:cursor-pointer"
             >
-              {special.cta_label || "Order special"}{" "}
-              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              {special.cta_label || "Order now"}{" "}
+              <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
-      <div className="relative grid w-24 place-items-center overflow-hidden border-l border-gold/20 bg-muted sm:w-40 lg:w-52">
-        {special.image_url && failedImage !== special.image_url ? (
-          <img
-            src={special.image_url}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover"
-            onError={() => setFailedImage(special.image_url)}
-          />
-        ) : (
-          <Sparkles className="size-10 text-primary/60" strokeWidth={1.1} aria-hidden="true" />
-        )}
-      </div>
     </section>
-  );
-}
-
-export function CatalogState({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="grid justify-items-center rounded-2xl border border-dashed border-border bg-card px-5 py-10 text-center sm:py-14">
-      <span className="grid size-12 place-items-center rounded-full bg-muted text-primary">
-        <Coffee className="size-5" aria-hidden="true" />
-      </span>
-      <h2 className="mt-3 font-editorial text-3xl leading-none">{title}</h2>
-      <p className="mt-2 max-w-sm text-sm text-muted-foreground">{detail}</p>
-      {children}
-    </div>
   );
 }

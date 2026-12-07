@@ -1,8 +1,10 @@
-import { Loader2, AlertCircle, Sparkles } from "lucide-react";
+import { Loader2, AlertCircle, Utensils, ShoppingBag, Truck } from "lucide-react";
 import type { OrderPreview } from "@/shared/types/api.types";
-import { Row } from "./CartLine";
+import type { TableOrderContext, FulfillmentType } from "@/shared/lib/store";
 
 type CartCheckoutSummaryProps = {
+  fulfillmentType: FulfillmentType;
+  activeTable: TableOrderContext | null;
   previewing: boolean;
   money: (amount: number | string) => string;
   subtotal: number;
@@ -16,6 +18,8 @@ type CartCheckoutSummaryProps = {
 };
 
 export function CartCheckoutSummary({
+  fulfillmentType,
+  activeTable,
   previewing,
   money,
   subtotal,
@@ -28,39 +32,52 @@ export function CartCheckoutSummary({
   placing,
 }: CartCheckoutSummaryProps) {
   return (
-    <section
-      aria-labelledby="bag-summary"
-      className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card lg:sticky lg:top-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/25 bg-primary px-4 py-4 text-primary-foreground sm:px-5">
-        <h2 id="bag-summary" className="font-editorial text-[30px] leading-none">
-          Order summary
-        </h2>
-        {previewing && (
-          <span role="status" className="inline-flex items-center gap-1.5 text-xs">
-            <Loader2 className="size-3.5 motion-safe:animate-spin" /> Updating
-          </span>
-        )}
-      </div>
-      <div className="p-4 sm:p-5">
-        <dl className="space-y-1">
+    <div className="mt-8 px-5">
+      <section aria-label="Order summary" className="glass-strong rounded-3xl p-5">
+        <div className="mb-3 flex items-center gap-2">
+          {fulfillmentType === "dine_in" && activeTable && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-medium text-blue-700">
+              <Utensils className="size-3 shrink-0" aria-hidden="true" /> {activeTable.tableName}
+            </span>
+          )}
+          {fulfillmentType === "pickup" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-[10px] font-medium text-green-700">
+              <ShoppingBag className="size-3" aria-hidden="true" /> Pickup
+            </span>
+          )}
+          {fulfillmentType === "delivery" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-medium text-orange-700">
+              <Truck className="size-3" aria-hidden="true" /> Delivery
+            </span>
+          )}
+          {previewing && (
+            <span role="status" className="ml-auto">
+              <Loader2
+                className="size-3.5 text-muted-foreground motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+              <span className="sr-only">Updating order summary</span>
+            </span>
+          )}
+        </div>
+        <dl>
           <Row label="Subtotal" value={money(subtotal)} />
           {preview && Number(preview.discount_amount ?? 0) > 0 && (
             <Row label="Discount" value={`−${money(preview.discount_amount ?? 0)}`} />
           )}
           {preview?.charges
-            ?.filter((c) => Number(c.amount) > 0)
-            .map((c) => (
-              <Row key={c.kind} label={c.label} value={money(c.amount)} />
+            ?.filter((charge) => Number(charge.amount) > 0)
+            .map((charge) => (
+              <Row key={charge.kind} label={charge.label} value={money(charge.amount)} />
             ))}
           {preview &&
             taxValue > 0 &&
             (preview.tax_breakdown.length > 0 ? (
-              preview.tax_breakdown.map((t) => (
+              preview.tax_breakdown.map((tax) => (
                 <Row
-                  key={t.name}
-                  label={`${t.name || "Tax"} (${t.rate}%)${preview.prices_include_tax ? " incl." : ""}`}
-                  value={money(t.amount)}
+                  key={tax.name}
+                  label={`${tax.name || "Tax"} (${tax.rate}%)${preview.prices_include_tax ? " incl." : ""}`}
+                  value={money(tax.amount)}
                 />
               ))
             ) : (
@@ -68,38 +85,51 @@ export function CartCheckoutSummary({
             ))}
           <Row label={preview ? "Total" : "Estimated total"} value={money(total)} bold />
         </dl>
-        <p className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2.5 text-sm">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <Sparkles className="size-4 text-primary" aria-hidden="true" /> You’ll earn
-          </span>
-          <span className="font-bold tabular-nums text-primary">+{points} pts</span>
-        </p>
+        <div className="mt-3 flex items-center justify-between rounded-2xl bg-ember-soft px-4 py-3">
+          <span className="text-xs text-foreground">You&apos;ll earn</span>
+          <span className="font-display text-lg text-ember">+{points} pts</span>
+        </div>
         {error && (
           <div
             role="alert"
-            className="mt-3 flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+            className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700"
           >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {error}
+            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" /> {error}
           </div>
         )}
         <button
           type="button"
           onClick={handlePlaceOrder}
           disabled={placing || !!error}
-          className="mt-4 flex min-h-[52px] w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+          className="shadow-ember mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink text-base font-medium text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           {placing ? (
-            <span className="flex items-center gap-2">
-              <Loader2 className="size-4 motion-safe:animate-spin" /> Placing order…
-            </span>
-          ) : (
             <>
-              <span>Place order</span>
-              <span className="tabular-nums">{money(total)}</span>
+              <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" /> Placing
+              order…
             </>
+          ) : (
+            `Place order · ${money(total)}`
           )}
         </button>
-      </div>
-    </section>
+      </section>
+    </div>
+  );
+}
+
+function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <div
+      className={`flex items-center justify-between gap-2 py-1 ${bold ? "mt-3 border-t border-border pt-3" : ""}`}
+    >
+      <dt className={`text-sm ${bold ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+        {label}
+      </dt>
+      <dd
+        className={`numeric shrink-0 text-right ${bold ? "text-2xl font-bold tracking-tight text-foreground" : "text-sm text-foreground"}`}
+      >
+        {value}
+      </dd>
+    </div>
   );
 }

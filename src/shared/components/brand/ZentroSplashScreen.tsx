@@ -88,8 +88,8 @@ const REDUCED_TOTAL = 1900;
 export function ZentroSplashScreen({
   onFinish,
   autoUnmount = true,
-  backgroundColor = "var(--background)",
-  inkColor = "var(--primary)",
+  backgroundColor = "var(--splash-background, var(--background))",
+  inkColor = "var(--splash-ink, var(--primary))",
 }: ZentroSplashScreenProps) {
   const [visible, setVisible] = useState(true);
   const [dismissed, setDismissed] = useState(false);

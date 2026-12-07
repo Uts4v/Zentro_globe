@@ -1,27 +1,23 @@
 import { Ticket } from "lucide-react";
-import { type OfferClaim } from "@/features/offers/api/offers";
+import type { OfferClaim } from "@/features/offers/api/offers";
 import type { OrderPreview } from "@/shared/types/api.types";
-import type { Dispatch, SetStateAction } from "react";
 
-const offerOption =
-  "min-h-[44px] max-w-full break-words rounded-full border border-border bg-background px-3 py-1.5 text-sm font-bold text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground";
+type RewardChoice = {
+  menu_item_id: number;
+  selections?: Array<{ group_id: number; option_id: number }>;
+};
 
 type CartOfferPickerProps = {
-  setClaimId: Dispatch<SetStateAction<number | null>>;
-  setRewardChoice: Dispatch<
-    SetStateAction<{
-      menu_item_id: number;
-      selections?: Array<{ group_id: number; option_id: number }>;
-    } | null>
-  >;
+  setClaimId: (claimId: number | null) => void;
+  setRewardChoice: (choice: RewardChoice | null) => void;
   claimId: number | null;
   claims: OfferClaim[];
   preview: OrderPreview | null;
-  rewardChoice: {
-    menu_item_id: number;
-    selections?: Array<{ group_id: number; option_id: number }>;
-  } | null;
+  rewardChoice: RewardChoice | null;
 };
+
+const offerOption =
+  "max-w-full wrap-break-word rounded-full bg-mist px-3.5 py-1.5 text-xs font-bold text-foreground aria-pressed:bg-ink aria-pressed:text-primary-foreground";
 
 export function CartOfferPicker({
   setClaimId,
@@ -32,74 +28,73 @@ export function CartOfferPicker({
   rewardChoice,
 }: CartOfferPickerProps) {
   return (
-    <section
-      aria-labelledby="bag-offers"
-      className="rounded-2xl border border-border bg-card p-4 sm:p-5"
-    >
-      <h2
-        id="bag-offers"
-        className="mb-3 flex items-center gap-2 font-editorial text-[27px] leading-none"
-      >
-        <Ticket className="size-5 text-primary" aria-hidden="true" /> Saved offers
-      </h2>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an offer">
-        <button
-          type="button"
-          onClick={() => {
-            setClaimId(null);
-            setRewardChoice(null);
-          }}
-          aria-pressed={claimId === null}
-          className={offerOption}
+    <div className="mt-6 px-5">
+      <section aria-labelledby="bag-offers" className="glass-strong rounded-2xl p-4">
+        <h2
+          id="bag-offers"
+          className="mb-3 flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] text-muted-foreground"
         >
-          No offer
-        </button>
-        {claims.map((c) => (
+          <Ticket className="size-3.5" aria-hidden="true" /> Offer
+        </h2>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an offer">
           <button
-            key={c.id}
             type="button"
             onClick={() => {
-              setClaimId(c.id);
+              setClaimId(null);
               setRewardChoice(null);
             }}
-            aria-pressed={claimId === c.id}
+            aria-pressed={claimId === null}
             className={offerOption}
           >
-            {c.offer.summary}
+            No offer
           </button>
-        ))}
-      </div>
-      {claimId && preview?.offer && !preview.offer.eligible && (
-        <div className="mt-3">
-          <p role="status" className="text-sm text-destructive">
-            {preview.offer.error}
-          </p>
-          {(preview.offer.reward_options?.length ?? 0) > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {preview.offer.reward_options!.map((o) => (
-                <button
-                  type="button"
-                  key={`${o.menu_item_id}-${o.selections.map((x) => x.option_id).join(".")}`}
-                  onClick={() =>
-                    setRewardChoice({
-                      menu_item_id: o.menu_item_id,
-                      selections: o.selections,
-                    })
-                  }
-                  className={offerOption}
-                >
-                  {o.name}
-                </button>
-              ))}
-            </div>
-          )}
+          {claims.map((claim) => (
+            <button
+              key={claim.id}
+              type="button"
+              onClick={() => {
+                setClaimId(claim.id);
+                setRewardChoice(null);
+              }}
+              aria-pressed={claimId === claim.id}
+              className={offerOption}
+            >
+              {claim.offer.summary}
+            </button>
+          ))}
         </div>
-      )}
-      {claimId && preview?.offer?.eligible && (
-        <p role="status" className="mt-3 text-sm font-bold text-primary">
-          Offer applied{rewardChoice ? " with your free item" : ""}.
-        </p>
-      )}
-    </section>
+        {claimId && preview?.offer && !preview.offer.eligible && (
+          <div className="mt-3">
+            <p role="status" className="text-xs text-ember">
+              {preview.offer.error}
+            </p>
+            {!!preview.offer.reward_options?.length && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {preview.offer.reward_options.map((option) => (
+                  <button
+                    type="button"
+                    key={`${option.menu_item_id}-${option.selections.map((selection) => selection.option_id).join(".")}`}
+                    onClick={() =>
+                      setRewardChoice({
+                        menu_item_id: option.menu_item_id,
+                        selections: option.selections,
+                      })
+                    }
+                    className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
+                  >
+                    {option.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {claimId && preview?.offer?.eligible && (
+          <p role="status" className="mt-3 text-xs font-semibold text-emerald-700">
+            Offer applied{rewardChoice ? " with your free item" : ""}.
+          </p>
+        )}
+      </section>
+    </div>
   );
 }

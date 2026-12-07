@@ -67,11 +67,13 @@ export function GoogleAuthButton({
   onError,
   label = "Continue with Google",
   className = "",
+  appearance = "default",
 }: {
   onToken: (idToken: string) => void;
   onError?: (message: string) => void;
   label?: string;
   className?: string;
+  appearance?: "default" | "customer";
 }) {
   const [busy, setBusy] = useState(false);
   const clientId = getGoogleClientId();
@@ -156,7 +158,9 @@ export function GoogleAuthButton({
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-lg focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
+    <div
+      className={`relative w-full overflow-hidden ${appearance === "customer" ? "rounded-2xl" : "rounded-lg"} focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}
+    >
       {/* Custom stylized Zentro button (visible to user) */}
       <button
         type="button"
@@ -164,7 +168,11 @@ export function GoogleAuthButton({
         aria-busy={busy}
         disabled={busy}
         onClick={handleFallbackClick}
-        className={`grid h-[46px] w-full cursor-pointer place-items-center gap-2.5 rounded-lg border border-input bg-surface text-sm font-semibold text-foreground transition-colors hover:bg-mist disabled:opacity-50 ${className}`}
+        className={
+          appearance === "customer"
+            ? `grid h-14 w-full place-items-center gap-2.5 rounded-2xl border border-input bg-background text-sm font-medium text-ink transition-all hover:bg-mist/60 disabled:opacity-50 ${className}`
+            : `grid h-[46px] w-full cursor-pointer place-items-center gap-2.5 rounded-lg border border-input bg-surface text-sm font-semibold text-foreground transition-colors hover:bg-mist disabled:opacity-50 ${className}`
+        }
       >
         {busy ? (
           <Loader2

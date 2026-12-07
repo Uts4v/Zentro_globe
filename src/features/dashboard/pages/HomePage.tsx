@@ -21,14 +21,16 @@ import { Loader2, ArrowRight, Store, ChevronDown } from "lucide-react";
 import { Suspense, useState, useEffect, useMemo } from "react";
 import { TodaySpecialPopup } from "@/features/merchant-management/components/TodaySpecialPopup";
 
-
 import { PremiumPunchCard } from "@/features/punch-cards/components/PremiumPunchCard";
 import { PunchCardProofModal } from "@/features/punch-cards/components/PunchCardProofModal";
 import {
   RewardRedemptionModal,
   type RewardRedemptionDetails,
 } from "@/features/rewards/components/RewardRedemptionModal";
-import { resolveMerchantPreset, type MerchantThemePreset } from "@/shared/lib/merchant-theme-presets";
+import {
+  resolveMerchantPreset,
+  type MerchantThemePreset,
+} from "@/shared/lib/merchant-theme-presets";
 import { toast } from "sonner";
 
 import { QuickActions } from "@/features/dashboard/components/QuickActions";
@@ -59,6 +61,10 @@ export function HomePage() {
   }
 
   return <CustomerDashboard />;
+}
+
+function storeList(response: MerchantProfile[] | { results?: MerchantProfile[] }) {
+  return Array.isArray(response) ? response : (response.results ?? []);
 }
 
 function CustomerDashboard() {
@@ -122,9 +128,7 @@ function CustomerDashboard() {
               .list()
               .then((merchants) => {
                 if (cancelled) return;
-                const list = Array.isArray(merchants)
-                  ? merchants
-                  : ((merchants as any).results ?? []);
+                const list = storeList(merchants);
                 if (list.length > 0) {
                   setSelectedMerchant(String(list[list.length - 1].id));
                 }
@@ -144,10 +148,7 @@ function CustomerDashboard() {
     if (showStoreSwitcher) {
       merchantApi
         .list()
-        .then((data) => {
-          const list = Array.isArray(data) ? data : ((data as any).results ?? []);
-          setAllStores(list);
-        })
+        .then((data) => setAllStores(storeList(data)))
         .catch(() => {});
     }
   }, [showStoreSwitcher]);
@@ -308,8 +309,8 @@ function CustomerDashboard() {
           })
           .catch(() => {});
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to redeem reward");
+    } catch (error) {
+      toast.error((error instanceof Error && error.message) || "Failed to redeem reward");
     } finally {
       setRedeemingRewardId(null);
     }
@@ -339,8 +340,11 @@ function CustomerDashboard() {
       setJoined(true);
       setPoints(w?.points_balance ?? 0);
       setStreak(w?.streak_days ?? 0);
-    } catch {}
-    setJoining(false);
+    } catch {
+      // Leave the existing membership state unchanged so joining can be retried.
+    } finally {
+      setJoining(false);
+    }
   }
 
   const allPunchCards = [...punchCards.completed, ...punchCards.active];
@@ -388,19 +392,19 @@ function CustomerDashboard() {
         />
       )}
 
-      <div className="relative flex min-w-0 flex-col gap-5 pb-6 pt-3">
+      <div className="relative flex min-w-0 flex-col gap-3 overflow-x-hidden pb-6 pt-1">
         {/* Café Quick Switcher Bar */}
         <section
           aria-label="Café selection"
-          className="flex items-center justify-between gap-2 px-5"
+          className="mx-auto flex w-full max-w-[550px] items-center justify-between gap-2 px-3"
         >
           <button
             type="button"
             onClick={() => setShowStoreSwitcher(true)}
-            className="inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
+            className="inline-flex min-h-[36px] min-w-0 items-center gap-2 rounded-full border border-border/80 bg-background/90 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm backdrop-blur-md transition-all hover:bg-background active:scale-95"
           >
-            <Store className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate">{merchantName || "Choose a café"}</span>
+            <Store className="size-3.5 shrink-0 text-ember" aria-hidden="true" />
+            <span className="max-w-[170px] truncate">{merchantName || "Select Café"}</span>
             <ChevronDown
               className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
               aria-hidden="true"
@@ -408,7 +412,7 @@ function CustomerDashboard() {
           </button>
           <Link
             to="/stores"
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-[13px] font-semibold text-primary hover:underline"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
             All cafés <ArrowRight className="h-3 w-3" />
           </Link>
@@ -436,35 +440,10 @@ function CustomerDashboard() {
           joining={joining}
         />
 
-        {/* Active Table Dine-In Indicator */}
-        {activeTable && (
-          <ActiveTableBanner activeTable={activeTable} clearTable={clearTable} />
-        )}
-
-        {/* Quick Actions */}
-        {joined && (
-          <QuickActions
-            onScanQR={() => setShowTableScanner(true)}
-            onTransfer={() => setShowTransfer((open) => !open)}
-            transferOpen={showTransfer}
-          />
-        )}
-
-        {/* Transfer expanded panel */}
-        {showTransfer && selectedMerchantId && (
-          <WalletTransferDialog
-            setShowTransfer={setShowTransfer}
-            setTransferMode={setTransferMode}
-            transferMode={transferMode}
-            selectedMerchantId={selectedMerchantId}
-            setPoints={setPoints}
-          />
-        )}
-
         {selectedMerchantId && allPunchCards.length > 0 && (
           <section className="px-5">
-            <h2 className="mb-3 font-editorial text-[27px] leading-none text-foreground">
-              Punch cards
+            <h2 className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
+              Punch Cards
             </h2>
             <div className="space-y-3">
               {allPunchCards.map((card) => (
@@ -479,9 +458,37 @@ function CustomerDashboard() {
           </section>
         )}
 
+        {/* Active Table Dine-In Indicator */}
+        {activeTable && <ActiveTableBanner activeTable={activeTable} clearTable={clearTable} />}
+
+        {/* Quick Actions */}
+        {joined && (
+          <QuickActions
+            onScanQR={() => setShowTableScanner(true)}
+            onTransfer={() => setShowTransfer((open) => !open)}
+            transferOpen={showTransfer}
+            availablePoints={points}
+          />
+        )}
+
+        {/* Transfer expanded panel */}
+        {showTransfer && selectedMerchantId && (
+          <WalletTransferDialog
+            setShowTransfer={setShowTransfer}
+            setTransferMode={setTransferMode}
+            transferMode={transferMode}
+            selectedMerchantId={selectedMerchantId}
+            setPoints={setPoints}
+          />
+        )}
+
         {/* Today's Special Carousel */}
         {selectedMerchantId && todaySpecials.length > 0 && (
-          <HomeSpecialOffers todaySpecials={todaySpecials} currencySymbol={currencySymbol} handleSpecialClick={handleSpecialClick} />
+          <HomeSpecialOffers
+            todaySpecials={todaySpecials}
+            currencySymbol={currencySymbol}
+            handleSpecialClick={handleSpecialClick}
+          />
         )}
 
         {/* Real Missions Section (Ultra-Premium Modern Style) */}

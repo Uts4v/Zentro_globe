@@ -1,5 +1,4 @@
 import { useRewards } from "../hooks/useRewards";
-import { Link } from "@tanstack/react-router";
 import { rewardApi } from "@/features/rewards/api/rewards";
 import { customerApi } from "@/features/customer-management/api/customer";
 import { useStore } from "@/shared/lib/store";
@@ -49,60 +48,49 @@ export function RewardsRoutePage() {
   };
 
   return (
-    <MobileShell wide>
-      <TopBar compact />
-      <main className="mx-5 space-y-5 pb-8 pt-5 sm:mx-7 sm:pt-7 lg:mx-8">
-        <header className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-gold/25 bg-primary px-5 py-5 text-primary-foreground sm:px-7 sm:py-7">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em]">Café loyalty</p>
-            <h1 className="mt-1 font-editorial text-[48px] leading-none sm:text-[62px]">Rewards</h1>
-            <p className="mt-2 text-sm text-primary-foreground/85">
-              Use your points for rewards at this café.
-            </p>
+    <MobileShell>
+      <TopBar />
+      <main>
+        <header className="px-5">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Redeem</p>
+          <h1 className="font-display mt-1 text-4xl text-foreground">Rewards</h1>
+          <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-ember-soft px-4 py-2">
+            <span className="text-xs text-foreground">Balance</span>
+            <span className="font-display text-lg text-ember">{points} pts</span>
           </div>
-          {selectedMerchantId && !loading && (
-            <div className="shrink-0 rounded-xl border border-primary-foreground/25 px-4 py-2">
-              <p className="text-xs text-primary-foreground/85">Available points</p>
-              <p className="mt-0.5 text-xl font-bold tabular-nums">{points.toLocaleString()}</p>
-            </div>
-          )}
         </header>
 
-        {loading ? (
-          <p
-            role="status"
-            className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground"
-          >
-            Loading rewards…
-          </p>
-        ) : !selectedMerchantId || rewards.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-5">
-            <h2 className="font-editorial text-3xl">
-              {selectedMerchantId ? "No rewards available yet" : "Choose a café"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {selectedMerchantId
-                ? "Check back later for new ways to use your points."
-                : "Pick a café to see what you can redeem."}
+        <div className="mt-6 space-y-3 px-5 pb-8">
+          {loading ? (
+            <p role="status" className="text-center text-sm text-muted-foreground">
+              Loading rewards…
             </p>
-            {!selectedMerchantId && (
-              <Link
-                to="/stores"
-                className="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground"
-              >
-                Browse cafés
-              </Link>
-            )}
-          </div>
-        ) : (
-          <AvailableRewardsList
-            rewards={rewards}
-            points={points}
-            redeeming={redeeming}
-            successId={successId}
-            handleRedeem={handleRedeem}
-          />
-        )}
+          ) : (
+            <>
+              {!selectedMerchantId && (
+                <p className="text-center text-sm text-muted-foreground">
+                  Scan a store QR code or open a merchant link to see rewards.
+                </p>
+              )}
+              {rewards.length === 0 ? (
+                <div className="glass rounded-3xl py-16 text-center">
+                  <p aria-hidden="true" className="text-4xl">
+                    🎁
+                  </p>
+                  <p className="mt-3 text-sm text-muted-foreground">No rewards available yet.</p>
+                </div>
+              ) : (
+                <AvailableRewardsList
+                  rewards={rewards}
+                  points={points}
+                  redeeming={redeeming}
+                  successId={successId}
+                  handleRedeem={handleRedeem}
+                />
+              )}
+            </>
+          )}
+        </div>
       </main>
 
       {redemption && (

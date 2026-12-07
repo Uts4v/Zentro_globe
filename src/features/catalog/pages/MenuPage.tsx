@@ -3,23 +3,30 @@ import { useStore, cartTotals, cartCount } from "@/shared/lib/store";
 import { menuApi } from "@/features/catalog/api/menu";
 import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { specialApi } from "@/features/catalog/api/specials";
-import {
-  type MenuCatalog,
-  type MenuItem,
-  type TodaySpecial,
-} from "@/shared/types/api.types";
+import type { MenuCatalog, MenuItem, TodaySpecial } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
 import { MobileShell, TopBar } from "@/shared/components/MobileShell";
-import { ArrowRight, Coffee, Loader2, ShoppingBag, Store } from "lucide-react";
-import { useState, useEffect, useMemo } from "react";
+import { formatCurrency } from "@/shared/lib/currency";
+import { ArrowRight, Loader2, ShoppingBag } from "lucide-react";
+import { useState, useEffect, useMemo, type CSSProperties } from "react";
 
-
-import { CatalogState, SpecialBanner, menuPrice } from "../components/CustomerMenuCards";
+import { SpecialBanner } from "../components/CustomerMenuCards";
 import { CustomerMenuFilters } from "../components/CustomerMenuFilters";
 import { CustomerMenuResults } from "../components/CustomerMenuResults";
-import { stateAction } from "../components/MenuPresentation";
+
+function getMerchantAccent(color: string | null | undefined): CSSProperties | undefined {
+  if (!color || !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(color)) return;
+  const hex = color.length === 4 ? color.slice(1).replace(/./g, "$&$&") : color.slice(1);
+  const [r, g, b] = [0, 2, 4].map((offset) => {
+    const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Choose the stronger contrast independent of the customer's light/dark theme.
+  return { backgroundColor: color, color: luminance > 0.179 ? "#000" : "#fff" };
+}
 
 export function MenuPage() {
   const { cart, addLine, pruneCart, selectedMerchantId, setSelectedMerchant } = useStore();
@@ -96,16 +103,20 @@ export function MenuPage() {
   const merchant = catalog?.merchant;
   const items = useMemo(() => catalog?.items ?? [], [catalog]);
   const currencySymbol = merchant?.currency_symbol || "Rs";
-  const categories = useMemo(
-    () => [
-      ...new Set([
-        ...(catalog?.categories ?? []).filter((c) => c.is_active !== false).map((c) => c.name),
-        ...items.map((item) => item.category).filter(Boolean),
-      ]),
-    ],
-    [catalog, items],
-  );
-  const category = cat && categories.includes(cat) ? cat : null;
+  const merchantAccent = getMerchantAccent(merchant?.store_theme_color);
+  const categories = useMemo(() => {
+    const categoryEmojis = new Map<string, string>();
+    for (const entry of catalog?.categories ?? []) {
+      if (entry.is_active !== false && !categoryEmojis.has(entry.name)) {
+        categoryEmojis.set(entry.name, entry.emoji || "🍽️");
+      }
+    }
+    for (const { category } of items) {
+      if (category && !categoryEmojis.has(category)) categoryEmojis.set(category, "🍽️");
+    }
+    return Array.from(categoryEmojis, ([name, emoji]) => ({ name, emoji }));
+  }, [catalog, items]);
+  const category = categories.some(({ name }) => name === cat) ? cat : null;
   const query = search.trim();
   const filteredItems = useMemo(() => {
     const q = query.toLowerCase();
@@ -123,9 +134,9 @@ export function MenuPage() {
     special?.linked_menu_item != null
       ? items.find((item) => String(item.id) === String(special.linked_menu_item))
       : undefined;
-  const busy = findingStore || Boolean(selectedMerchantId && loading);
   const count = cartCount(cart);
   const total = cartTotals(cart);
+  const bagTotal = formatCurrency(total, currencySymbol, Number.isInteger(total) ? 0 : 2);
 
   function handleAdd(draft: ProductDraft) {
     addLine({
@@ -138,73 +149,36 @@ export function MenuPage() {
   }
 
   return (
-    <MobileShell wide>
-      <TopBar compact />
-      <main className={`mx-5 pt-5 sm:mx-7 sm:pt-7 lg:mx-8 ${count > 0 ? "pb-24" : "pb-8"}`}>
-        <header className="relative isolate flex flex-wrap items-end justify-between gap-x-5 gap-y-3 overflow-hidden rounded-2xl bg-primary px-5 py-5 text-primary-foreground sm:px-7 sm:py-7">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-12 -top-20 -z-10 grid size-64 rotate-[-17deg] place-items-center rounded-full border border-gold/30 ring-12 ring-primary-foreground/5 lg:right-20"
-          >
-            <Coffee className="mt-20 size-20 text-primary-foreground/15" strokeWidth={0.7} />
-          </div>
-          <div className="min-w-0 max-w-2xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em]">The café menu</p>
-            <h1 className="mt-1 wrap-break-word font-editorial text-[44px] leading-none sm:text-[60px]">
-              {merchant?.name || "Explore the menu"}
-            </h1>
-            <p className="mt-2 hidden text-sm leading-snug text-primary-foreground/85 sm:block">
-              Browse the menu and customize your order.
-            </p>
-          </div>
-          {selectedMerchantId && (
-            <Link
-              to="/stores"
-              className="relative inline-flex min-h-[44px] items-center gap-2 rounded-full border border-primary-foreground/30 bg-primary px-3 text-sm font-bold hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground sm:px-4"
-            >
-              <Store className="size-4" aria-hidden="true" /> Change café{" "}
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
-          )}
-        </header>
-
-        {busy ? (
-          <div
-            role="status"
-            className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-border bg-card py-12 text-sm text-muted-foreground"
-          >
-            <Loader2 className="size-4 motion-safe:animate-spin" /> Loading menu…
+    <MobileShell>
+      <TopBar title="Menu" />
+      <main className={`flex flex-col gap-4 ${count > 0 ? "pb-24" : "pb-6"}`}>
+        {!selectedMerchantId && findingStore ? (
+          <div role="status" className="flex justify-center py-12">
+            <Loader2
+              className="size-6 text-muted-foreground motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+            <span className="sr-only">Loading menu…</span>
           </div>
         ) : !selectedMerchantId ? (
-          <div className="mt-5">
-            <CatalogState
-              title="Choose a café"
-              detail="Find a café nearby to browse its menu and start an order."
-            >
-              <Link to="/map" className={stateAction}>
-                Discover cafés <ArrowRight className="size-4" />
-              </Link>
-            </CatalogState>
-          </div>
-        ) : !catalog ? (
-          <div className="mt-5">
-            <CatalogState
-              title="Menu unavailable"
-              detail="We couldn’t load this café’s menu right now."
-            >
-              <button
-                type="button"
-                className={stateAction}
-                onClick={() => setAttempt((n) => n + 1)}
+          <section className="px-5">
+            <div className="rounded-[24px] bg-mist p-8 text-center">
+              <p className="text-sm font-semibold text-foreground">No store selected</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Pick a store from the map to view its menu.
+              </p>
+              <Link
+                to="/map"
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-foreground px-6 text-xs font-medium text-background transition-transform active:scale-95"
               >
-                Try again
-              </button>
-            </CatalogState>
-          </div>
+                Discover stores
+              </Link>
+            </div>
+          </section>
         ) : (
           <>
             {special && (
-              <div className="mt-4 sm:mt-5">
+              <div className="px-5">
                 <SpecialBanner
                   key={special.id}
                   special={special}
@@ -213,19 +187,44 @@ export function MenuPage() {
                 />
               </div>
             )}
+            {(merchant || !loading) && (
+              <div className="flex items-center justify-between gap-2 px-5">
+                {merchant && (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-6 shrink-0 place-items-center rounded-lg bg-ember/15 text-xs text-ember"
+                    >
+                      ☕
+                    </span>
+                    <p className="truncate text-xs font-semibold text-foreground">
+                      {merchant.name}
+                    </p>
+                  </div>
+                )}
+                <Link
+                  to="/stores"
+                  className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Change café <ArrowRight className="size-3" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
             <CustomerMenuFilters
               search={search}
               setSearch={setSearch}
+              merchantName={merchant?.name}
+              merchantAccent={merchantAccent}
               categories={categories}
               category={category}
               setCat={setCat}
             />
             <CustomerMenuResults
               query={query}
-              category={category}
+              loading={loading}
+              hasCatalog={!!catalog}
+              onRetry={() => setAttempt((n) => n + 1)}
               filteredItems={filteredItems}
-              setSearch={setSearch}
-              setCat={setCat}
               currencySymbol={currencySymbol}
               setActiveItem={setActiveItem}
             />
@@ -236,17 +235,20 @@ export function MenuPage() {
       {count > 0 && (
         <Link
           to="/cart"
-          className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-[52px] w-[calc(100%-2.5rem)] max-w-[410px] items-center justify-between gap-2 rounded-full border border-primary-foreground/20 bg-primary px-4 py-2 text-primary-foreground shadow-lg hover:bg-primary/95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inset-x-auto lg:bottom-6 lg:right-8 lg:w-auto lg:gap-7"
+          aria-label={`View bag: ${count} ${count === 1 ? "item" : "items"}, ${bagTotal}`}
+          className="fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[400px] items-center justify-between gap-2 rounded-full bg-foreground px-5 py-3.5 text-background transition-colors"
+          style={{
+            ...merchantAccent,
+            boxShadow: "0 8px 32px -4px rgba(0,0,0,0.25)",
+            width: "calc(100% - 40px)",
+          }}
         >
-          <span className="flex items-center gap-2 text-sm font-bold">
-            <ShoppingBag className="size-4 shrink-0" aria-hidden="true" /> View bag{" "}
-            <span className="grid min-w-5 place-items-center rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-xs tabular-nums">
-              {count}
-            </span>
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <ShoppingBag className="size-4 shrink-0" aria-hidden="true" /> {count}{" "}
+            {count === 1 ? "item" : "items"}
           </span>
-          <span className="flex items-center gap-2 text-sm font-bold tabular-nums">
-            {menuPrice(total, currencySymbol)}{" "}
-            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+          <span className="font-display text-lg">
+            {bagTotal} <span aria-hidden="true">→</span>
           </span>
         </Link>
       )}

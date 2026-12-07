@@ -337,6 +337,60 @@
   --gradient-teal: linear-gradient(135deg, #6fa29a, #5d9189);
 }
 
+/* Restore the café palette for customer routes without changing the merchant or POS theme. */
+html:is([data-customer-ui], :has([data-customer-shell])) {
+  --radius: 1rem;
+  --brand-primary: #0f3d3a;
+  --brand-primary-hover: #0b302e;
+  --brand-primary-active: #082725;
+  --brand-on-primary: #fff9f0;
+
+  --background: #fbf7ef;
+  --foreground: #172a2b;
+  --mist: #efe8dd;
+  --surface: #fffdf9;
+  --muted-foreground: #74746f;
+  --accent: #f3e7d5;
+  --border: #eae3d6;
+  --input: #f2ece2;
+  --ring: rgba(15, 61, 58, 0.35);
+
+  --glass-strong-bg: color-mix(in oklab, var(--surface) 78%, transparent);
+  --glass-strong-border: color-mix(in oklab, var(--surface) 85%, transparent);
+  --glass-shadow:
+    0 1px 0 0 color-mix(in oklab, white 80%, transparent) inset,
+    0 10px 40px -12px color-mix(in oklab, oklch(0.24 0.02 200) 16%, transparent),
+    0 2px 6px -2px color-mix(in oklab, oklch(0.24 0.02 200) 8%, transparent);
+  --splash-background: #faf9f5;
+  --splash-ink: #073f4b;
+}
+
+html.dark:is([data-customer-ui], :has([data-customer-shell])) {
+  --background: #122122;
+  --foreground: #f7efe2;
+  --mist: #192d2e;
+  --surface: #192d2e;
+  --surface-elevated: #213839;
+  --primary: #6fa29a;
+  --primary-hover: #82b0a9;
+  --primary-active: #5d9189;
+  --primary-foreground: #102322;
+  --muted: #213839;
+  --muted-foreground: #b5b3aa;
+  --accent: #213839;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: #213839;
+  --ring: rgba(111, 162, 154, 0.5);
+  --glass-strong-bg: #192d2e;
+  --glass-strong-border: oklch(1 0 0 / 8%);
+  --glass-shadow:
+    0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
+    0 10px 40px -12px color-mix(in oklab, black 50%, transparent),
+    0 2px 6px -2px color-mix(in oklab, black 30%, transparent);
+  --splash-background: #122122;
+  --splash-ink: #f7efe2;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -356,6 +410,19 @@
   }
   body {
     min-height: 100dvh;
+  }
+
+  html:is([data-customer-ui], :has([data-customer-shell])) body {
+    background: none;
+  }
+
+  html:is([data-customer-ui], :has([data-customer-shell])) body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--gradient-warm);
+    pointer-events: none;
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {

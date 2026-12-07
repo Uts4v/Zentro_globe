@@ -9,7 +9,9 @@ export function HomeMissions({ missions }: HomeMissionsProps) {
   return (
     <section className="px-5">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-editorial text-[27px] leading-none text-foreground">Active missions</h2>
+        <h2 className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
+          Active Missions
+        </h2>
         <Link to="/missions" className="text-[11px] font-extrabold text-primary hover:underline">
           View all
         </Link>

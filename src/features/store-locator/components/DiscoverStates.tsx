@@ -42,20 +42,20 @@ export function LocationPrompt({
   return (
     <div
       role="status"
-      className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center sm:py-14"
+      className="glass flex flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center"
     >
       {status === "locating" ? (
-        <Loader2 className="size-7 text-primary motion-safe:animate-spin" />
+        <Loader2 className="size-7 text-muted-foreground motion-safe:animate-spin" />
       ) : (
-        <MapPinOff className="size-7 text-primary" />
+        <MapPinOff className="size-7 text-muted-foreground" />
       )}
-      <p className="font-editorial text-3xl leading-none text-foreground">{title}</p>
+      <p className="font-medium text-foreground">{title}</p>
       <p className="max-w-xs text-sm text-muted-foreground">{body}</p>
       {canRetry && (
         <button
           onClick={onRetry}
           disabled={refreshing}
-          className="mt-1 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {refreshing ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -98,18 +98,18 @@ export function LocationChip({
 
 export function NoCafesNearby({ radiusKm, onWiden }: { radiusKm: number; onWiden: () => void }) {
   return (
-    <div className="rounded-xl px-6 py-10 text-center">
-      <MapPin className="mx-auto size-7 text-primary" aria-hidden="true" />
-      <p className="mt-3 font-editorial text-3xl leading-none text-foreground">
-        No cafés within {radiusKm} km
+    <div className="glass rounded-3xl px-6 py-12 text-center">
+      <p className="text-4xl" aria-hidden="true">
+        ☕
       </p>
+      <p className="mt-3 font-medium text-foreground">No cafés within {radiusKm} km of you yet</p>
       <p className="mt-1 text-sm text-muted-foreground">
         Zentro cafés appear here once they're near your current location.
       </p>
       {radiusKm < DISCOVERY_WIDE_RADIUS_KM && (
         <button
           onClick={onWiden}
-          className="mt-4 inline-flex min-h-[44px] items-center rounded-full border border-border bg-card px-5 text-sm font-bold text-primary hover:bg-muted"
+          className="mt-4 inline-flex h-10 items-center rounded-full border border-border px-5 text-sm font-medium text-foreground hover:border-ink"
         >
           Search within {DISCOVERY_WIDE_RADIUS_KM} km
         </button>

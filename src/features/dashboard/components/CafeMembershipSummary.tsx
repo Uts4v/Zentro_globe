@@ -47,12 +47,12 @@ export function CafeMembershipSummary({
   joining,
 }: CafeMembershipSummaryProps) {
   return (
-    <div className="px-5">
+    <section className="mx-auto w-full max-w-[550px] px-2" aria-label="Membership summary">
       {loading ? (
         <MainPageLoyaltyCardSkeleton />
       ) : !merchantSlug ? (
         <section className="rounded-[24px] border border-border bg-card p-5">
-          <h2 className="font-editorial text-[31px] leading-none text-foreground">
+          <h2 className="font-display text-[28px] font-bold leading-none text-foreground">
             Find your café
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -96,6 +96,6 @@ export function CafeMembershipSummary({
           joining={joining}
         />
       )}
-    </div>
+    </section>
   );
 }

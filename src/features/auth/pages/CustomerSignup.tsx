@@ -2,9 +2,13 @@ import { appRoutes } from "@/shared/lib/routes";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAuth } from "@/shared/lib/auth";
-import { AuthError, AuthGoogle, AuthScreen, authLink } from "@/features/auth/components/AuthScreen";
 import { DEFAULT_DIAL_CODE } from "@/shared/lib/country-codes";
 
+import {
+  CustomerAuthError,
+  CustomerAuthGoogle,
+  CustomerAuthScreen,
+} from "../components/CustomerAuthScreen";
 import { CustomerSignupFields } from "../components/CustomerSignupFields";
 
 export function CustomerSignup() {
@@ -71,25 +75,18 @@ export function CustomerSignup() {
   };
 
   return (
-    <AuthScreen
-      context="Customer account"
-      title="Create your customer account"
-      description="Join café loyalty programs and keep your rewards in one place."
-      footer={
-        <>
-          <p className="flex flex-wrap items-center gap-x-2">
-            Already have an account?
-            <Link to={appRoutes.customerLogin} search={{ redirect: undefined }} className={authLink}>
-              Sign in
-            </Link>
-          </p>
-          <Link to={appRoutes.merchantSignup} search={{ redirect: undefined }} className={authLink}>
-            Register your business
-          </Link>
-        </>
-      }
-    >
-      <AuthError message={error} />
+    <CustomerAuthScreen>
+      <div className="mt-12">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">New here</p>
+        <h1 className="font-editorial mt-2 text-5xl leading-[1.08] text-ink">
+          Join the loyalty club.
+        </h1>
+        <p className="mt-3 max-w-[300px] text-sm text-muted-foreground">
+          Earn from your first order. No card needed.
+        </p>
+      </div>
+
+      <CustomerAuthError message={error} />
       <CustomerSignupFields
         handleSubmit={handleSubmit}
         name={name}
@@ -106,7 +103,31 @@ export function CustomerSignup() {
         setConfirmPassword={setConfirmPassword}
         busy={busy}
       />
-      <AuthGoogle label="Sign up with Google" onToken={handleGoogleToken} onError={setError} />
-    </AuthScreen>
+
+      <CustomerAuthGoogle
+        label="Sign up with Google"
+        onToken={handleGoogleToken}
+        onError={setError}
+      />
+
+      <p className="mt-auto pt-8 text-center text-xs text-muted-foreground">
+        Already have an account?{" "}
+        <Link
+          to={appRoutes.customerLogin}
+          search={{ redirect: undefined }}
+          className="font-medium text-ink underline-offset-4 hover:underline"
+        >
+          Sign in
+        </Link>
+      </p>
+
+      <Link
+        to={appRoutes.merchantSignup}
+        search={{ redirect: undefined }}
+        className="mt-3 block text-center text-xs text-muted-foreground hover:text-ink hover:underline"
+      >
+        Register your business →
+      </Link>
+    </CustomerAuthScreen>
   );
 }

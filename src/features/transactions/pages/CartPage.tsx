@@ -1,23 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useStore, type CartItem } from "@/shared/lib/store";
+import { useStore, cartCount, type CartItem } from "@/shared/lib/store";
 import { TopBar, MobileShell } from "@/shared/components/MobileShell";
-import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/shared/lib/auth";
 import { offersApi, type OfferClaim } from "@/features/offers/api/offers";
 import { menuApi } from "@/features/catalog/api/menu";
 import { orderApi } from "@/features/transactions/api/orders";
-import type {
-  MenuCatalog,
-  MenuItem,
-  OrderPreview,
-} from "@/shared/types/api.types";
+import type { MenuCatalog, MenuItem, OrderPreview } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { formatCurrency } from "@/shared/lib/currency";
-
-
 
 import { CartFulfillmentOptions } from "../components/CartFulfillmentOptions";
 import { CartItemsSection } from "../components/CartItemsSection";
@@ -184,77 +178,67 @@ export function CartPage() {
     }
   }
 
-  const quantity = cart.reduce((sum, line) => sum + line.qty, 0);
-  const storeName = catalog?.merchant.name;
+  const quantity = cartCount(cart);
   const money = (amount: number | string) =>
     formatCurrency(amount, symFromCatalog, Number.isInteger(Number(amount)) ? 0 : 2);
 
   return (
-    <MobileShell wide>
-      <TopBar compact />
-      <main className="mx-5 pb-10 pt-4 sm:mx-7 sm:pt-5 lg:mx-8">
-        <header className="mb-5 border-b border-border pb-4 sm:mb-6 sm:pb-5">
+    <MobileShell>
+      <TopBar
+        right={
           <Link
             to="/menu"
-            className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-primary underline-offset-4 hover:underline"
+            aria-label="Back to menu"
+            className="glass grid size-9 place-items-center rounded-full"
           >
-            <ArrowLeft className="size-4" aria-hidden="true" /> Back to menu
+            <ArrowLeft className="size-4" aria-hidden="true" />
           </Link>
-          <h1 className="font-editorial text-[48px] leading-none sm:text-[62px]">Your bag</h1>
-          {quantity > 0 && (
-            <p className="mt-2 wrap-break-word text-sm text-muted-foreground">
-              {quantity} {quantity === 1 ? "item" : "items"}
-              {storeName ? ` · ${storeName}` : ""}
-            </p>
-          )}
+        }
+      />
+      <main>
+        <header className="px-5">
+          <h1 className="font-display text-4xl text-foreground">Your bag</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {quantity === 0
+              ? "Quiet for now. Add something lovely."
+              : `${quantity} ${quantity === 1 ? "item" : "items"} ready to brew.`}
+          </p>
         </header>
 
-        {cart.length === 0 ? (
-          <section className="grid justify-items-center rounded-2xl border border-dashed border-border bg-card px-5 py-14 text-center sm:py-20">
-            <span className="grid size-14 place-items-center rounded-full bg-muted text-primary">
-              <ShoppingBag className="size-6" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 font-editorial text-4xl leading-none">Your bag is empty</h2>
-            <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-              Anything you add from the menu will appear here.
-            </p>
-            <Link
-              to="/menu"
-              className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
-            >
-              Browse menu
-            </Link>
-          </section>
-        ) : (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-7">
-            <div className="min-w-0 space-y-5">
-              <CartFulfillmentOptions fulfillmentType={fulfillmentType} setFulfillmentType={setFulfillmentType} activeTable={activeTable} />
+        <CartFulfillmentOptions
+          fulfillmentType={fulfillmentType}
+          setFulfillmentType={setFulfillmentType}
+          activeTable={activeTable}
+        />
 
-              <CartItemsSection
-                loading={loading}
-                catalog={catalog}
-                loadMenu={loadMenu}
-                cart={cart}
-                itemsById={itemsById}
-                money={money}
-                setQty={setQty}
-                removeLine={removeLine}
-                setEditing={setEditing}
+        {cart.length > 0 && (
+          <>
+            <CartItemsSection
+              loading={loading}
+              hasCatalog={!!catalog}
+              loadMenu={loadMenu}
+              cart={cart}
+              itemsById={itemsById}
+              money={money}
+              setQty={setQty}
+              removeLine={removeLine}
+              setEditing={setEditing}
+            />
+
+            {claims.length > 0 && (
+              <CartOfferPicker
+                setClaimId={setClaimId}
+                setRewardChoice={setRewardChoice}
+                claimId={claimId}
+                claims={claims}
+                preview={preview}
+                rewardChoice={rewardChoice}
               />
-
-              {claims.length > 0 && (
-                <CartOfferPicker
-                  setClaimId={setClaimId}
-                  setRewardChoice={setRewardChoice}
-                  claimId={claimId}
-                  claims={claims}
-                  preview={preview}
-                  rewardChoice={rewardChoice}
-                />
-              )}
-            </div>
+            )}
 
             <CartCheckoutSummary
+              fulfillmentType={fulfillmentType}
+              activeTable={activeTable}
               previewing={previewing}
               money={money}
               subtotal={subtotal}
@@ -266,7 +250,7 @@ export function CartPage() {
               handlePlaceOrder={handlePlaceOrder}
               placing={placing}
             />
-          </div>
+          </>
         )}
       </main>
 

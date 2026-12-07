@@ -4,6 +4,6 @@ import { CardsPage } from "@/features/cards/pages/CardsPage";
 
 export const Route = createFileRoute("/cards")({
   beforeLoad: requireCustomer,
-  head: () => ({ meta: [{ title: "Wallet · Zentro" }] }),
+  head: () => ({ meta: [{ title: "My Cards · Zentro" }] }),
   component: CardsPage,
 });

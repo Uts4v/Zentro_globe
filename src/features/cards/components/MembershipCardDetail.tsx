@@ -54,7 +54,7 @@ function tierBadgeColor(tier: string) {
 
 function DetailSkeleton() {
   return (
-    <div role="status" className="max-w-2xl space-y-4 pb-10">
+    <div role="status" className="space-y-4 pb-10 pt-5">
       <span className="sr-only">Loading membership card</span>
       <div className="h-10 w-40 animate-pulse rounded-xl bg-muted" />
       <div className="h-[260px] animate-pulse rounded-[28px] bg-muted" />
@@ -136,14 +136,14 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
 
   if (error || !card) {
     return (
-      <section className="grid justify-items-center rounded-2xl border border-dashed border-border bg-card px-5 py-14 text-center">
-        <h1 className="font-editorial text-4xl">Card unavailable</h1>
+      <section className="grid justify-items-center px-5 pb-10 pt-20 text-center">
+        <h1 className="font-display text-2xl font-semibold">Card unavailable</h1>
         <p className="mt-2 text-sm text-muted-foreground">{error || "Card not found"}</p>
         <Link
           to="/cards"
-          className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground"
+          className="mt-4 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-ember underline"
         >
-          <ArrowLeft className="size-4" aria-hidden="true" /> Back to wallet
+          <ArrowLeft className="size-4" aria-hidden="true" /> Back to cards
         </Link>
       </section>
     );
@@ -159,12 +159,12 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
 
   return (
     <>
-      <div className="mx-auto max-w-2xl pb-8">
+      <div className="pb-8">
         <Link
           to="/cards"
-          className="mb-3 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-primary underline-offset-4 hover:underline"
+          className="mb-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to wallet
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> My Cards
         </Link>
 
         {/* Full card */}
@@ -195,7 +195,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
                     className="h-10 w-10 shrink-0 rounded-xl object-cover"
                   />
                 )}
-                <h1 className="min-w-0 wrap-break-word font-editorial text-[34px] leading-tight sm:text-5xl">
+                <h1 className="min-w-0 wrap-break-word font-display text-3xl leading-tight">
                   {merchantName}
                 </h1>
               </div>
@@ -207,11 +207,11 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
             </span>
           </div>
 
-          <div className="relative mt-6">
+          <div className="relative mt-8">
             <p className="text-[10px] uppercase tracking-[0.2em] opacity-50">
               {design?.points_label || "Points balance"}
             </p>
-            <p className="mt-0.5 wrap-break-word text-[52px] font-semibold leading-none tracking-tight tabular-nums sm:text-[64px]">
+            <p className="mt-0.5 wrap-break-word font-display text-[64px] leading-none tracking-tight tabular-nums">
               {points.toLocaleString()}
             </p>
             <p className="mt-1 text-xs opacity-40">
@@ -269,11 +269,11 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
             type="button"
             aria-expanded={showQr}
             onClick={() => setShowQr(!showQr)}
-            className="flex w-full items-center justify-between rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted"
+            className="glass flex w-full items-center justify-between rounded-2xl p-4 transition-colors hover:bg-muted/50"
           >
             <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-muted">
-                <QrCode className="h-5 w-5 text-primary" />
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-ember-soft">
+                <QrCode className="h-5 w-5 text-ember" />
               </div>
               <div className="text-left">
                 <p className="text-sm font-medium text-foreground">
@@ -288,7 +288,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
           </button>
 
           {showQr && (
-            <div className="mt-2 flex flex-col items-center rounded-2xl border border-border bg-card px-3 py-5">
+            <div className="glass-strong mt-2 flex flex-col items-center rounded-3xl px-3 py-8">
               {transferCode ? (
                 <div className="flex flex-col items-center rounded-2xl bg-white p-4">
                   <QRCodeSVG

@@ -1,24 +1,23 @@
-import { type CartItem } from "@/shared/lib/store";
+import type { CartItem } from "@/shared/lib/store";
 import { Loader2 } from "lucide-react";
-import type { MenuCatalog, MenuItem } from "@/shared/types/api.types";
+import type { MenuItem } from "@/shared/types/api.types";
 import { CartLine } from "./CartLine";
-import type { Dispatch, SetStateAction } from "react";
 
 type CartItemsSectionProps = {
   loading: boolean;
-  catalog: MenuCatalog | null;
+  hasCatalog: boolean;
   loadMenu: () => Promise<void>;
   cart: CartItem[];
   itemsById: Map<string, MenuItem>;
   money: (amount: number | string) => string;
   setQty: (key: string, qty: number) => void;
   removeLine: (key: string) => void;
-  setEditing: Dispatch<SetStateAction<{ line: CartItem; item: MenuItem } | null>>;
+  setEditing: (selection: { line: CartItem; item: MenuItem }) => void;
 };
 
 export function CartItemsSection({
   loading,
-  catalog,
+  hasCatalog,
   loadMenu,
   cart,
   itemsById,
@@ -28,33 +27,25 @@ export function CartItemsSection({
   setEditing,
 }: CartItemsSectionProps) {
   return (
-    <section
-      aria-labelledby="bag-items"
-      className="overflow-hidden rounded-2xl border border-border bg-card"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-3 sm:px-5">
-        <h2 id="bag-items" className="font-editorial text-[27px] leading-none">
-          Items in your bag
-        </h2>
-        {loading && (
-          <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Loader2 className="size-3 motion-safe:animate-spin" /> Loading details…
-          </span>
-        )}
-      </div>
-      {!loading && !catalog && (
-        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border bg-muted px-4 py-1 text-sm">
-          <span>Item details couldn’t be loaded.</span>
+    <section aria-label="Items in your bag" className="mt-6 space-y-3 px-5">
+      {loading ? (
+        <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden="true" /> Loading
+          details…
+        </span>
+      ) : !hasCatalog ? (
+        <div className="glass flex flex-wrap items-center justify-between gap-1 rounded-xl px-3 py-2 text-xs text-muted-foreground">
+          <span role="status">Item details couldn’t be loaded.</span>
           <button
             type="button"
             onClick={loadMenu}
-            className="min-h-[44px] px-1 font-bold text-primary underline-offset-4 hover:underline"
+            className="font-semibold text-foreground underline"
           >
             Try again
           </button>
         </div>
-      )}
-      <ul className="divide-y divide-border border-t border-border">
+      ) : null}
+      <ul className="space-y-3">
         {cart.map((line) => {
           const item = itemsById.get(String(line.itemId));
           return (
@@ -62,7 +53,7 @@ export function CartItemsSection({
               key={line.key}
               line={line}
               item={item}
-              total={line.unitPrice === 0 ? "Free" : money(line.unitPrice * line.qty)}
+              total={money(line.unitPrice * line.qty)}
               onQuantity={(qty) => setQty(line.key, qty)}
               onRemove={() => removeLine(line.key)}
               onEdit={item ? () => setEditing({ line, item }) : undefined}

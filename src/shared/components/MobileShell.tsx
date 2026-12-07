@@ -1,7 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
-  Ellipsis,
   Gift,
   Home,
   Map,
@@ -18,19 +17,19 @@ import { useQuery } from "@tanstack/react-query";
 import { notificationApi } from "@/features/notifications/api/notifications";
 import { useState, type ReactNode } from "react";
 import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/shared/components/ui/sheet";
 
 type NavItem = {
   to: "/" | "/map" | "/menu" | "/cards" | "/rewards" | "/leaderboard" | "/profile";
   label: string;
   icon: typeof Home;
+  center?: boolean;
 
   /** Other paths that belong to this tab (e.g. Offers lives under Discover). */
   also?: (path: string) => boolean;
 };
 const isUnder = (path: string, route: string) => path === route || path.startsWith(`${route}/`);
 const isMyOffers = (path: string) => isUnder(path, "/offers/mine");
-const primaryNav: NavItem[] = [
+const nav: NavItem[] = [
   { to: "/", label: "Home", icon: Home },
   {
     to: "/map",
@@ -40,11 +39,9 @@ const primaryNav: NavItem[] = [
   },
   { to: "/menu", label: "Menu", icon: UtensilsCrossed, also: (path) => isUnder(path, "/cart") },
   // Saved membership cards and saved offers are both "Wallet".
-  { to: "/cards", label: "Wallet", icon: WalletCards, also: isMyOffers },
-];
-const moreNav: NavItem[] = [
+  { to: "/cards", label: "Wallet", icon: WalletCards, center: true, also: isMyOffers },
   { to: "/rewards", label: "Rewards", icon: Gift },
-  { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
+  { to: "/leaderboard", label: "Ranks", icon: Trophy },
   { to: "/profile", label: "Profile", icon: User },
 ];
 
@@ -53,47 +50,46 @@ function isActive(item: NavItem, path: string) {
   return isUnder(path, item.to) || Boolean(item.also?.(path));
 }
 
-const bottomItem =
-  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[12px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground data-[current=true]:bg-primary/10 data-[current=true]:text-primary focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
 const sidebarItem =
   "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground data-[current=true]:bg-primary/10 data-[current=true]:font-bold data-[current=true]:text-primary";
 
 function BottomNav({ path }: { path: string }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto grid max-w-[460px] grid-cols-5 gap-1 border-t border-border bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[460px]"
       aria-label="Customer navigation"
     >
-      {primaryNav.map((item) => (
-        <CustomerNavLink key={item.to} item={item} path={path} className={bottomItem} />
-      ))}
-      <Sheet>
-        <SheetTrigger
-          className={bottomItem}
-          data-current={moreNav.some((item) => isActive(item, path))}
-        >
-          <Ellipsis size={20} aria-hidden="true" />
-          More
-        </SheetTrigger>
-        <SheetContent
-          side="bottom"
-          aria-describedby={undefined}
-          className="mx-auto max-h-[85dvh] max-w-[460px] overflow-y-auto rounded-t-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
-        >
-          <SheetTitle className="mb-3 px-3">More</SheetTitle>
-          <div className="space-y-1">
-            {moreNav.map((item) => (
-              <CustomerNavLink
-                key={item.to}
-                item={item}
-                path={path}
-                className={sidebarItem}
-                closeSheet
-              />
-            ))}
-          </div>
-        </SheetContent>
-      </Sheet>
+      <div className="pointer-events-auto mx-3 mb-[max(10px,env(safe-area-inset-bottom))] flex h-16 items-center justify-between rounded-[32px] border border-border bg-card px-2 shadow-elevated">
+        {nav.map((item) => {
+          const active = isActive(item, path);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: item.to === "/", includeSearch: false }}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-full font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                item.center
+                  ? "-mt-6 shrink-0 text-foreground"
+                  : `min-w-0 flex-1 py-1 ${active ? "text-foreground" : "text-muted-foreground"}`
+              }`}
+            >
+              {item.center ? (
+                <span className="grid size-14 place-items-center rounded-full bg-black text-white shadow-[0_10px_25px_rgba(0,0,0,0.3)] motion-safe:transition-transform active:scale-90">
+                  <Icon size={24} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+              ) : (
+                <Icon size={20} strokeWidth={active ? 2.2 : 1.6} aria-hidden="true" />
+              )}
+              <span className="mt-0.5 text-[9px]">{item.label}</span>
+              {active && !item.center && (
+                <span aria-hidden="true" className="mt-0.5 size-1 rounded-full bg-foreground" />
+              )}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -102,16 +98,14 @@ function CustomerNavLink({
   item,
   path,
   className,
-  closeSheet,
 }: {
   item: NavItem;
   path: string;
   className: string;
-  closeSheet?: boolean;
 }) {
   const active = isActive(item, path);
   const Icon = item.icon;
-  const link = (
+  return (
     <Link
       to={item.to}
       activeOptions={{ exact: item.to === "/", includeSearch: false }}
@@ -123,7 +117,6 @@ function CustomerNavLink({
       {item.label}
     </Link>
   );
-  return closeSheet ? <SheetClose asChild>{link}</SheetClose> : link;
 }
 /** Desktop (lg+) navigation for pages that opt into the wide layout. */
 function DesktopSidebar({ path }: { path: string }) {
@@ -133,13 +126,7 @@ function DesktopSidebar({ path }: { path: string }) {
         <ZentroLogo className="h-7 w-auto" title="" />
       </Link>
       <nav aria-label="Customer navigation" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
-        {primaryNav.map((item) => (
-          <CustomerNavLink key={item.to} item={item} path={path} className={sidebarItem} />
-        ))}
-        <p className="mt-3 border-t border-border px-3 pt-3 text-xs font-semibold text-muted-foreground">
-          More
-        </p>
-        {moreNav.map((item) => (
+        {nav.map((item) => (
           <CustomerNavLink key={item.to} item={item} path={path} className={sidebarItem} />
         ))}
       </nav>
@@ -164,9 +151,9 @@ export function MobileShell({
 
   if (wide) {
     return (
-      <div className="zentro-wide min-h-dvh overflow-x-clip bg-background">
+      <div data-customer-shell className="zentro-wide min-h-dvh overflow-x-clip bg-background">
         <DesktopSidebar path={path} />
-        <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl lg:ml-60 lg:max-w-none lg:pb-16">
+        <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col pb-[calc(6rem+env(safe-area-inset-bottom))] md:max-w-3xl lg:ml-60 lg:max-w-none lg:pb-16">
           <div className="mx-auto flex w-full flex-1 flex-col lg:max-w-[1240px] lg:px-4">
             {children}
           </div>
@@ -180,7 +167,7 @@ export function MobileShell({
 
   if (homeMode) {
     return (
-      <div className="zh-shell pb-[calc(5rem+env(safe-area-inset-bottom))]">
+      <div data-customer-shell className="zh-shell pb-[calc(6rem+env(safe-area-inset-bottom))]">
         {children}
         <BottomNav path={path} />
       </div>
@@ -188,7 +175,10 @@ export function MobileShell({
   }
 
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col overflow-x-hidden bg-background pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <div
+      data-customer-shell
+      className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col overflow-x-hidden bg-background pb-[calc(6rem+env(safe-area-inset-bottom))]"
+    >
       <div className="relative z-10 flex min-h-dvh flex-col">{children}</div>
       <BottomNav path={path} />
     </div>
@@ -334,7 +324,7 @@ export function TopBar({
 
   return (
     <header className="relative z-40 px-6 pb-1 pt-[max(20px,env(safe-area-inset-top))]">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4 max-[359px]:gap-2">
         {/* Left: Logo + Greeting */}
         <div className="min-w-0 flex-1">
           <Link
@@ -358,7 +348,7 @@ export function TopBar({
           )}
         </div>
         {/* Right: Action buttons */}
-        <div className="flex shrink-0 items-center gap-2.5 pt-1">
+        <div className="flex shrink-0 items-center gap-2.5 pt-1 max-[359px]:gap-1.5">
           {right}
           <button
             type="button"

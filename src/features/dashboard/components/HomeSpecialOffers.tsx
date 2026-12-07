@@ -16,7 +16,7 @@ export function HomeSpecialOffers({
   return (
     <section className="px-5">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-editorial text-[27px] leading-none text-foreground">
+        <h2 className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
           Today's Special{todaySpecials.length > 1 ? "s" : ""}
         </h2>
         {todaySpecials.length > 1 && (

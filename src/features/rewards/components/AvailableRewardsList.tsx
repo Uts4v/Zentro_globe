@@ -1,5 +1,5 @@
 import type { Reward } from "@/shared/types/api.types";
-import { Gift } from "lucide-react";
+import { Lock } from "lucide-react";
 
 type AvailableRewardsListProps = {
   rewards: Reward[];
@@ -17,66 +17,64 @@ export function AvailableRewardsList({
   handleRedeem,
 }: AvailableRewardsListProps) {
   return (
-    <section aria-labelledby="reward-list-title">
-      <h2 id="reward-list-title" className="mb-3 font-editorial text-3xl">
-        Available rewards
-      </h2>
-      <div className="grid gap-3 md:grid-cols-2">
-        {rewards.map((r) => {
-          const affordable = points >= r.points_cost;
-          const isRedeeming = redeeming === r.id;
-          const justRedeemed = successId === r.id;
-          return (
-            <article
-              key={r.id}
-              className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"
-            >
-              <div className="flex min-w-0 flex-[1_1_10rem] items-start gap-3">
-                <div
-                  className="grid size-[42px] shrink-0 place-items-center rounded-lg bg-muted text-xl text-primary"
-                  aria-hidden="true"
-                >
-                  {r.emoji || <Gift className="size-5" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="wrap-break-word text-sm font-bold text-foreground">{r.name}</h3>
-                  {r.description && (
-                    <p className="wrap-break-word text-xs text-muted-foreground">{r.description}</p>
-                  )}
-                  {r.linked_menu_item_name && (
-                    <p className="wrap-break-word text-xs font-medium text-muted-foreground">
-                      {r.linked_menu_item_name}
-                    </p>
-                  )}
-                  <span className="mt-1 inline-block text-xs font-bold tabular-nums text-primary">
-                    {r.points_cost.toLocaleString()} pts
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={!affordable || redeeming !== null}
-                onClick={() => handleRedeem(r.id)}
-                className={`min-h-[44px] shrink-0 rounded-lg px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed ${
-                  justRedeemed
-                    ? "bg-accent text-accent-foreground"
-                    : affordable
-                      ? "bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
-                      : "bg-muted text-muted-foreground cursor-not-allowed"
-                }`}
+    <section aria-label="Available rewards" className="space-y-3">
+      {rewards.map((r) => {
+        const affordable = points >= r.points_cost;
+        const isRedeeming = redeeming === r.id;
+        const justRedeemed = successId === r.id;
+        return (
+          <article
+            key={r.id}
+            className={`flex items-center justify-between rounded-[26px] border border-border bg-card p-4 transition-all ${!affordable ? "opacity-70" : ""}`}
+            style={{ boxShadow: "var(--shadow-card)" }}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3.5 pr-3">
+              <div
+                className="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-mist text-2xl"
+                aria-hidden="true"
               >
-                {isRedeeming
-                  ? "Redeeming…"
-                  : justRedeemed
-                    ? "Redeemed"
-                    : affordable
-                      ? "Redeem"
-                      : "Not enough points"}
-              </button>
-            </article>
-          );
-        })}
-      </div>
+                <span className="brightness-0 grayscale">{r.emoji || "🎁"}</span>
+                {!affordable && (
+                  <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-ink/80 text-primary-foreground">
+                    <Lock className="size-2.5" />
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-[14px] font-extrabold text-foreground">{r.name}</h2>
+                {r.description && (
+                  <p className="truncate text-[11px] font-medium text-muted-foreground">
+                    {r.description}
+                  </p>
+                )}
+                {r.linked_menu_item_name && (
+                  <p className="truncate text-[11px] font-medium text-ember">
+                    {r.linked_menu_item_name}
+                  </p>
+                )}
+                <span className="mt-1 inline-block font-display text-base text-primary">
+                  {r.points_cost} pts
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={!affordable || redeeming !== null}
+              onClick={() => handleRedeem(r.id)}
+              className={`shrink-0 rounded-full px-4 py-2 text-[11px] font-extrabold transition-all active:scale-95 disabled:cursor-not-allowed ${
+                justRedeemed
+                  ? "bg-emerald-500 text-white"
+                  : affordable
+                    ? "bg-primary text-primary-foreground shadow-md hover:opacity-90 disabled:opacity-60"
+                    : "bg-muted text-muted-foreground"
+              }`}
+              aria-label={isRedeeming ? "Redeeming" : justRedeemed ? "Redeemed" : undefined}
+            >
+              {isRedeeming ? "…" : justRedeemed ? "✓" : affordable ? "Redeem" : "Locked"}
+            </button>
+          </article>
+        );
+      })}
     </section>
   );
 }

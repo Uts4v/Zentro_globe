@@ -13,26 +13,25 @@ export function CardsPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   return (
-    <MobileShell wide>
-      <TopBar
-        compact
-        right={
-          <button
-            type="button"
-            onClick={() => setScannerOpen(true)}
-            aria-label="Scan QR"
-            className="grid size-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-primary transition-colors hover:bg-muted"
-          >
-            <Scan className="h-4 w-4" />
-          </button>
-        }
-      />
-      <main className="mx-5 pb-10 pt-5 sm:mx-7 sm:pt-7 lg:mx-8">
-        {isIndex ? <MembershipCardStack /> : <Outlet />}
-      </main>
+    <>
+      <MobileShell>
+        <TopBar
+          right={
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              aria-label="Scan QR"
+              className="grid size-[44px] shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted"
+            >
+              <Scan className="h-4 w-4" />
+            </button>
+          }
+        />
+        <main className="px-5 pb-10 pt-2">{isIndex ? <MembershipCardStack /> : <Outlet />}</main>
 
-      <InstallBanner />
-      <UpdateBanner />
+        <InstallBanner />
+        <UpdateBanner />
+      </MobileShell>
 
       {scannerOpen && (
         <QRScanner
@@ -43,6 +42,6 @@ export function CardsPage() {
           onClose={() => setScannerOpen(false)}
         />
       )}
-    </MobileShell>
+    </>
   );
 }

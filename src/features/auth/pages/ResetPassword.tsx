@@ -1,15 +1,15 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Lock } from "lucide-react";
 import { appRoutes } from "@/shared/lib/routes";
 import { usePasswordRecovery } from "../hooks/usePasswordRecovery";
 import {
-  AuthError,
-  AuthField,
-  AuthScreen,
-  AuthSubmit,
-  AuthSuccess,
-  authLink,
-} from "@/features/auth/components/AuthScreen";
+  CustomerAuthError,
+  CustomerAuthField,
+  CustomerAuthScreen,
+  CustomerAuthSubmit,
+  CustomerAuthSuccess,
+} from "../components/CustomerAuthScreen";
 
 const routeApi = getRouteApi("/auth/reset-password");
 
@@ -26,50 +26,58 @@ export function ResetPassword() {
 
   if (!token) {
     return (
-      <AuthScreen
-        context="Account recovery"
-        title="Invalid reset link"
-        description="Request a new link to reset your password."
-      >
-        <Link to={appRoutes.forgotPassword} className={authLink}>
+      <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col items-center justify-center px-5">
+        <h1 className="text-sm text-destructive">Invalid reset link.</h1>
+        <Link to={appRoutes.forgotPassword} className="mt-4 text-xs text-ink underline">
           Request a new link
         </Link>
-      </AuthScreen>
+      </main>
     );
   }
 
   return (
-    <AuthScreen
-      context="Account recovery"
-      title="Set a new password"
-      description="Use at least 8 characters for your new password."
-    >
-      <AuthError message={error} />
+    <CustomerAuthScreen>
+      <div className="mt-12">
+        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">New password</p>
+        <h1 className="font-display mt-2 text-5xl leading-[1.05] text-ink">
+          Set your new
+          <br />
+          password.
+        </h1>
+      </div>
+
+      <CustomerAuthError message={error} />
       {success ? (
-        <AuthSuccess title="Password updated">
+        <CustomerAuthSuccess title="Password updated!" linkLabel="Sign in">
           You can now sign in with your new password.
-        </AuthSuccess>
+        </CustomerAuthSuccess>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <AuthField
+        <form onSubmit={handleSubmit} className="mt-10 space-y-3">
+          <CustomerAuthField
             label="New password"
             name="password"
             type="password"
             autoComplete="new-password"
+            placeholder="••••••••"
+            icon={<Lock className="h-4 w-4" />}
             value={password}
             onChange={setPassword}
           />
-          <AuthField
+          <CustomerAuthField
             label="Confirm password"
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
+            placeholder="••••••••"
+            icon={<Lock className="h-4 w-4" />}
             value={confirm}
             onChange={setConfirm}
           />
-          <AuthSubmit busy={busy}>Update password</AuthSubmit>
+          <CustomerAuthSubmit busy={busy} arrow>
+            Update password
+          </CustomerAuthSubmit>
         </form>
       )}
-    </AuthScreen>
+    </CustomerAuthScreen>
   );
 }
