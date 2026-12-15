@@ -101,7 +101,7 @@ export default function AccountList({
         </div>
         <button
           onClick={tab === "debit" ? onCreateDebit : onCreateCredit}
-          className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
+          className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-(--primary-hover)"
         >
           <UserPlus className="h-4 w-4" />
           New Account
