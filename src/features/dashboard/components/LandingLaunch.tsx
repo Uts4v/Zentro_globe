@@ -112,7 +112,7 @@ export function LandingSignup() {
             <Link
               to="/auth/merchant/signup"
               search={{ redirect: undefined }}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#202239] transition-transform active:scale-95"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-[#16382b] transition-transform active:scale-95"
             >
               Launch your store free <ArrowRight className="h-4 w-4" />
             </Link>

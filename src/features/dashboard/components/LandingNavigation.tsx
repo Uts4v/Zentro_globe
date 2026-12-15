@@ -61,36 +61,36 @@ export function LandingSectionIndex() {
 
 export function LandingFooter() {
   return (
-    <footer className="border-t border-[#e2d6d0]/40 bg-background px-4 py-10 sm:px-6">
+    <footer className="border-t border-[#d6e7dd]/40 bg-background px-4 py-10 sm:px-6">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 md:flex-row">
         <div className="flex items-center gap-2">
-          <ZentroLogo className="h-6 w-auto text-[#202239]" title="Zentro" />
+          <ZentroLogo className="h-6 w-auto text-[#16382b]" title="Zentro" />
           <span className="text-xs text-muted-foreground">
             © {new Date().getFullYear()} Zentro Globe. All rights reserved.
           </span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-muted-foreground">
-          <Link to="/stores" className="transition-colors hover:text-[#202239]">
+          <Link to="/stores" className="transition-colors hover:text-[#16382b]">
             Discover Cafés
           </Link>
-          <Link to="/offers" className="transition-colors hover:text-[#202239]">
+          <Link to="/offers" className="transition-colors hover:text-[#16382b]">
             Special Offers
           </Link>
           <Link
             to="/auth/signup"
             search={{ redirect: undefined }}
-            className="transition-colors hover:text-[#202239]"
+            className="transition-colors hover:text-[#16382b]"
           >
             Customer Sign Up
           </Link>
           <Link
             to="/auth/merchant/signup"
             search={{ redirect: undefined }}
-            className="transition-colors hover:text-[#202239]"
+            className="transition-colors hover:text-[#16382b]"
           >
             Merchant Partner
           </Link>
-          <Link to="/offline" className="transition-colors hover:text-[#202239]">
+          <Link to="/offline" className="transition-colors hover:text-[#16382b]">
             Offline Status
           </Link>
         </div>

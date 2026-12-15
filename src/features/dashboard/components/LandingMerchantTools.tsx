@@ -84,15 +84,15 @@ function AiScannerTile() {
         body="Photograph your printed menu. Zentro reads it and builds your items, prices and categories, so you never enter them one by one."
       />
       <div ref={ref} className="mt-7 grid items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
-        <div className="relative mx-auto h-44 w-36 overflow-hidden rounded-xl bg-[#f3ead6] p-3 text-[#202239] shadow-lg">
+        <div className="relative mx-auto h-44 w-36 overflow-hidden rounded-xl bg-[#e6f3ec] p-3 text-[#16382b] shadow-lg">
           <p className="text-center font-serif text-sm font-bold">MENU</p>
           {Array.from({ length: 7 }).map((_, i) => (
             <div key={i} className="mt-2 flex justify-between gap-2">
               <span
-                className="h-1.5 rounded bg-[#202239]/40"
+                className="h-1.5 rounded bg-[#16382b]/40"
                 style={{ width: `${40 + ((i * 17) % 35)}%` }}
               />
-              <span className="h-1.5 w-5 rounded bg-[#202239]/40" />
+              <span className="h-1.5 w-5 rounded bg-[#16382b]/40" />
             </div>
           ))}
           {inView && (
@@ -108,7 +108,7 @@ function AiScannerTile() {
               style={{ animationDelay: `${600 + i * 450}ms` }}
             >
               <span className="flex items-center gap-2">
-                <Check className="h-3.5 w-3.5 text-[#ffbb91]" />
+                <Check className="h-3.5 w-3.5 text-[#bfe8d2]" />
                 {n}
               </span>
               <span className="text-white/60">${p}</span>
@@ -173,10 +173,10 @@ function KotTile() {
       />
       <div ref={ref} className="mt-6 grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
         <div
-          className={`rounded-2xl bg-white p-3 text-xs text-[#202239] ${inView ? "zt-pop" : ""}`}
+          className={`rounded-2xl bg-white p-3 text-xs text-[#16382b] ${inView ? "zt-pop" : ""}`}
         >
           <p className="font-bold">Order #204 · Table 12</p>
-          <ul className="mt-2 space-y-1 text-[#202239]/70">
+          <ul className="mt-2 space-y-1 text-[#16382b]/70">
             <li>Halloumi toastie</li>
             <li>Chicken lolipop</li>
             <li>Flat white</li>

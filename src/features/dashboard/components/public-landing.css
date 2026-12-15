@@ -169,18 +169,18 @@
 }
 
 .zt-site {
-  --zt-paper: #fff9f3;
-  --zt-ink: #202239;
-  --zt-muted: #615a65;
-  --zt-ember: #a03b15;
-  --zt-apricot: #ffbb91;
-  --zt-rule: #e2d6d0;
+  --zt-paper: #f4fbf7;
+  --zt-ink: #14261d;
+  --zt-muted: #5f6f66;
+  --zt-ember: #1f8a5b;
+  --zt-apricot: #bfe8d2;
+  --zt-rule: #d6e7dd;
   color: var(--zt-ink);
   background: var(--zt-paper);
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
 .zt-site :is(a, button):focus-visible {
-  outline: 3px solid #b5441d;
+  outline: 3px solid #2fa46d;
   outline-offset: 4px;
 }
 .zt-wrap {
@@ -196,7 +196,9 @@
   transition: box-shadow 0.24s;
 }
 .zt-header[data-scrolled="true"] {
-  box-shadow: 0 5px 22px #20223910;
+  box-shadow: 0 8px 28px #14261d12;
+  backdrop-filter: blur(10px);
+  background: rgba(244,251,247,0.92);
 }
 .zt-nav,
 .zt-actions,
@@ -241,19 +243,21 @@
 }
 .zt-primary,
 .zt-nav a.zt-primary {
-  background: var(--zt-ember);
+  background: linear-gradient(135deg, #1f8a5b, #2ea86f);
   color: white;
+  box-shadow: 0 10px 24px rgba(31,138,91,0.18);
 }
 .zt-primary:hover,
 .zt-nav a.zt-primary:hover {
-  background: #7d2b11;
+  background: linear-gradient(135deg, #176b47, #24915f);
   color: white;
+  transform: translateY(-1px);
 }
 .zt-secondary {
-  border: 1px solid #c7b9b4;
+  border: 1px solid #bfd6ca;
 }
 .zt-secondary:hover {
-  background: #f9ebe2;
+  background: #eaf6f0;
 }
 .zt-nav-button {
   min-height: 39px;
@@ -292,7 +296,7 @@
   height: min(560px, 70vw);
   left: -8%;
   top: -25%;
-  background: radial-gradient(circle, #ffbb91 0%, #ffbb9100 70%);
+  background: radial-gradient(circle, #9fdcc0 0%, #9fdcc000 70%);
   opacity: 0.85;
   animation: zt-drift-a 18s ease-in-out infinite alternate;
 }
@@ -318,8 +322,8 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(#20223912 1px, transparent 1px),
-    linear-gradient(90deg, #20223912 1px, transparent 1px);
+    linear-gradient(#14261d10 1px, transparent 1px),
+    linear-gradient(90deg, #14261d10 1px, transparent 1px);
   background-size: 44px 44px;
   animation: zt-grid-pan 14s linear infinite;
   -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 40%, #000 20%, transparent 75%);
@@ -422,7 +426,7 @@
   flex-direction: column;
   justify-content: space-between;
   color: #fff8f1;
-  background: radial-gradient(ellipse at 72% 60%, #96523f 0%, #493648 48%, #202239 90%);
+  background: radial-gradient(ellipse at 72% 60%, #3f8f6a 0%, #245242 48%, #14261d 90%);
 }
 .zt-stage::before {
   content: "";
@@ -571,7 +575,7 @@
     border-color 0.24s;
 }
 .zt-tile-light {
-  background: #fffefa;
+  background: linear-gradient(180deg, #fbfffd 0%, #f0f8f4 100%);
   color: var(--zt-ink);
 }
 .zt-tile-light .text-muted-foreground,
@@ -579,35 +583,35 @@
   color: var(--zt-muted);
 }
 .zt-tile-dark {
-  background: #24263c;
-  color: #fff;
-  border-color: #414159;
+  background: #18382b;
+  color: #f4fbf7;
+  border-color: #2f5f4a;
 }
 .zt-tile.zt-voice {
-  background: #643c42;
+  background: #245846;
 }
 .zt-tile .text-ember {
-  color: #a03b15;
+  color: #2fa46d;
 }
 .zt-tile-dark .text-ember {
   color: var(--zt-apricot);
 }
 .zt-site .bg-ember {
-  background-color: #ab4019;
+  background-color: #1f8a5b;
 }
 .zt-site [class~="bg-ink/80"] {
-  background-color: #53516a;
+  background-color: #24523d;
 }
 .zt-site [class~="bg-ember/10"],
 .zt-site .bg-mist {
-  background-color: #ffebde;
+  background-color: #e8f5ee;
 }
 .zt-site [class~="bg-ember/20"] {
-  background-color: #ffbb9120;
+  background-color: #bfe8d230;
 }
 .zt-journey {
-  background: #1d1e32;
-  color: #fff7f0;
+  background: #163a2c;
+  color: #f3faf6;
   padding-block: clamp(54px, 7vw, 100px);
 }
 .zt-journey .zt-label,
@@ -691,17 +695,17 @@
   display: none;
 }
 .zt-offers {
-  background: #f9ebe2;
+  background: #e7f5ee;
 }
 .zt-offers .bg-ink {
   background: var(--zt-ink);
   color: white;
 }
 .zt-signup {
-  background: radial-gradient(ellipse at 80% 0, #874d40, transparent 60%), #24263c;
+  background: radial-gradient(ellipse at 80% 0, #24915f, transparent 60%), #123728;
 }
 .zt-signup a.bg-white {
-  color: var(--zt-ink);
+  color: #176b47;
 }
 .zt-site footer {
   background: var(--zt-paper);
@@ -728,7 +732,7 @@
 @media (hover: hover) {
   .zt-tile:hover {
     border-color: #c48266;
-    box-shadow: 0 10px 32px #20223910;
+    box-shadow: 0 10px 32px #14261d10;
   }
   .zt-button:hover {
     transform: translateY(-2px);
@@ -834,7 +838,7 @@
   margin: 0 0 18px;
 }
 .zt-picker button {
-  background: #fffefa;
+  background: #f7fcf9;
   border: 1px solid var(--zt-rule);
   padding: 9px 15px;
   min-height: 42px;
@@ -885,12 +889,12 @@
   margin-top: 13px;
 }
 .zt-ticket {
-  background: #fffefa;
+  background: #f7fcf9;
   border: 1px solid var(--zt-rule);
-  border-top: 5px solid #c35128;
+  border-top: 5px solid #2a9a67;
   padding: clamp(20px, 3vw, 36px);
   border-radius: 6px;
-  box-shadow: 0 8px 24px #2022390e;
+  box-shadow: 0 8px 24px #14261d0e;
 }
 .zt-ticket-label,
 .zt-step-number {

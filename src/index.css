@@ -736,6 +736,14 @@ html.dark:is([data-customer-ui], :has([data-customer-shell])) {
   word-break: break-word;
   -webkit-font-smoothing: none;
   text-rendering: optimizeSpeed;
+  color: #111;
+  background: #fff;
+}
+.receipt-print .text-muted-foreground {
+  color: #555;
+}
+.receipt-print .text-ink {
+  color: #111;
 }
 
 /* 58mm thermal (default) */

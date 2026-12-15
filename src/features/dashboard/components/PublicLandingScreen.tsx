@@ -47,7 +47,7 @@ export function PublicLandingScreen() {
 
       <a
         href="#landing-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-[#a03b15] focus:px-4 focus:py-3 focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-[#1f8a5b] focus:px-4 focus:py-3 focus:text-white"
       >
         Skip to main content
       </a>

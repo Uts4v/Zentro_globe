@@ -163,7 +163,7 @@ export function LandingOffers() {
               "One-time codes that cannot be reused",
             ].map((t) => (
               <li key={t} className="flex items-center gap-2.5">
-                <CheckCircle2 className="h-4 w-4 text-[#a03b15]" />
+                <CheckCircle2 className="h-4 w-4 text-[#1f8a5b]" />
                 {t}
               </li>
             ))}
@@ -177,7 +177,7 @@ export function LandingOffers() {
             </Link>
             <Link
               to="/stores"
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-[#e2d6d0] bg-[#fffefa] px-6 text-sm font-semibold text-[#202239] transition-colors hover:bg-[#f9ebe2]"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-[#d6e7dd] bg-[#f7fcf9] px-6 text-sm font-semibold text-[#16382b] transition-colors hover:bg-[#eaf6f0]"
             >
               <Compass className="h-4 w-4 text-ember" /> Explore cafés
             </Link>
