@@ -284,6 +284,13 @@ export const posCreateOrder = (data: PosCreateOrderPayload) =>
     body: JSON.stringify(data),
   });
 
+export const posAppendOrderItems = (orderUuid: string, data: PosCreateOrderPayload) =>
+  djangoFetch<PosOrder>(apiUrl(posApiRoutes.appendOrder(orderUuid)), {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify(data),
+  });
+
 export const posListOrders = (shiftId?: string) =>
   djangoFetch<PosOrder[]>(apiUrl(posApiRoutes.listOrders(shiftId ? `?shift_id=${shiftId}` : "")), {
     headers: headers(),
@@ -315,6 +322,15 @@ export const posListOrdersPaged = (
     headers: headers(),
   });
 };
+
+export async function posGetSavedOrder(orderUuid: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ page: "1", page_size: "1", order_uuid: orderUuid });
+  const { results } = await djangoFetch<PosOrdersPage>(
+    apiUrl(posApiRoutes.listOrdersPaged(params.toString())),
+    { headers: headers(), signal },
+  );
+  return results.find((order) => order.uuid === orderUuid);
+}
 
 export const posUpdateOrderStatus = (
   orderId: string,
@@ -361,9 +377,10 @@ export interface PosTableStatusesResponse {
   tables: PosTableStatus[];
 }
 
-export const posListTableStatuses = () =>
+export const posListTableStatuses = (signal?: AbortSignal) =>
   djangoFetch<PosTableStatusesResponse>(apiUrl(posApiRoutes.listTableStatuses), {
     headers: headers(),
+    signal,
   });
 
 export const posMoveOrderTable = (
@@ -1023,6 +1040,7 @@ export interface PosCreateOrderPayload {
 
 export interface PosCreatePaymentPayload {
   order_id: string;
+  expected_order_version?: number;
   shift_id: string;
   worker_id: string;
   device_id: string;
@@ -1036,6 +1054,7 @@ export interface PosCreatePaymentPayload {
 
 export interface PosSplitPaymentPayload {
   order_id: string;
+  expected_order_version?: number;
   shift_id: string;
   worker_id: string;
   device_id: string;

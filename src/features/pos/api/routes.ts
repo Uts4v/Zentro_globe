@@ -19,6 +19,7 @@ export const posApiRoutes = {
   closeShift: "/pos/shift/close/",
   shiftSummary: (shiftId: string) => `/pos/shift/summary/?shift_id=${shiftId}`,
   createOrder: "/pos/order/create/",
+  appendOrder: (orderUuid: string) => `/pos/order/${orderUuid}/append/`,
   listOrders: (queryString: string) => `/pos/orders/${queryString}`,
   listOrdersPaged: (queryString: string) => `/pos/orders/?${queryString}`,
   updateOrderStatus: "/pos/order/status/",

@@ -241,6 +241,7 @@ class PosPaymentSerializer(serializers.ModelSerializer):
 
 class CreatePaymentSerializer(serializers.Serializer):
     order_id = serializers.UUIDField()
+    expected_order_version = serializers.IntegerField(required=False, min_value=0)
     shift_id = serializers.UUIDField()
     worker_id = serializers.UUIDField()
     device_id = serializers.UUIDField()
@@ -268,6 +269,7 @@ class SplitPaymentItemSerializer(serializers.Serializer):
 
 class CreateSplitPaymentSerializer(serializers.Serializer):
     order_id = serializers.UUIDField()
+    expected_order_version = serializers.IntegerField(required=False, min_value=0)
     shift_id = serializers.UUIDField()
     worker_id = serializers.UUIDField()
     device_id = serializers.UUIDField()

@@ -3,6 +3,7 @@ import { cartKey } from "@/shared/lib/menu-utils";
 import { isGatewayError } from "@/shared/lib/connectivity";
 import {
   PosBootstrapResponse,
+  PosCreateOrderPayload,
   PosDevice,
   PosOrder,
   PosReceiptData,
@@ -121,6 +122,9 @@ interface PosState {
   fulfillmentType: string;
   selectedTableId: number | null;
   selectedCustomerId: number | null;
+  tableBill: PosOrder | null;
+  // Keep the exact append request across register navigation until confirmed.
+  pendingTableAppend: PosCreateOrderPayload | null;
 
   recentOrders: PosOrder[];
 
@@ -181,6 +185,8 @@ const initialState = {
   fulfillmentType: "dine-in",
   selectedTableId: null,
   selectedCustomerId: null,
+  tableBill: null,
+  pendingTableAppend: null,
   recentOrders: [],
 };
 

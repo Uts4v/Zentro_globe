@@ -249,7 +249,7 @@ export function PunchCardHistorySection() {
               onClick={() => setFilter(f.key)}
               className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                 filter === f.key
-                  ? "bg-ink text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "border border-border text-muted-foreground hover:bg-muted"
               }`}
             >
@@ -308,7 +308,7 @@ export function PunchCardHistorySection() {
                     className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-mist/50 transition-colors"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-xs font-bold text-white">
+                      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                         {cust.customer_name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">

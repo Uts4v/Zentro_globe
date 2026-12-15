@@ -5,5 +5,5 @@ export const PersonalQR = lazy(() =>
 );
 
 export const TableQRScanner = lazy(() =>
-  import("@/features/pos/screens/TableQRScanner").then((m) => ({ default: m.TableQRScanner })),
+  import("@/features/pos/tables/TableQRScanner").then((m) => ({ default: m.TableQRScanner })),
 );
