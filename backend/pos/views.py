@@ -1707,7 +1707,9 @@ def list_staff_shifts(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 @transaction.atomic
-def create_pos_order(request):
+def create_pos_order(request, append_to_order=None):
+    from . import rbac
+
     merchant = _get_merchant(request)
     if not _require_pos(merchant):
         return Response(
@@ -1727,7 +1729,7 @@ def create_pos_order(request):
     # has changed — otherwise the resend fails and the device never learns the
     # order went through.
     client_mutation_id = data.get("client_mutation_id")
-    if client_mutation_id:
+    if client_mutation_id and append_to_order is None:
         from orders.serializers import OrderSerializer
         existing = ProcessedClientMutation.objects.filter(
             merchant=merchant,
@@ -1776,8 +1778,12 @@ def create_pos_order(request):
             return Response({"error": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
     if worker is None:
-        from . import rbac
         worker = getattr(request, "worker", None) or rbac.request_worker(request, merchant)
+
+    if append_to_order is not None:
+        signed_in_worker = getattr(request, "worker", None) or rbac.request_worker(request, merchant)
+        if signed_in_worker and signed_in_worker != worker:
+            return Response({"error": "Use the signed-in worker when adding items."}, status=403)
 
     denied = _perm_denied(worker, "orders.create", request)
     if denied:
@@ -1812,11 +1818,50 @@ def create_pos_order(request):
             return Response({"error": "Table not found."},
                             status=status.HTTP_404_NOT_FOUND)
         # AREA = where the employee works: no orders on tables outside it.
-        from . import rbac
         if worker is not None and not rbac.worker_can_use_table(worker, table_instance):
             return Response(
                 {"error": "This table is not in your area.", "code": "area_restricted"},
                 status=status.HTTP_403_FORBIDDEN,
+            )
+
+    target_bill = None
+    if append_to_order is not None:
+        from .table_views import OPEN_ORDER_STATUSES
+        from orders.serializers import OrderSerializer
+
+        if not table_instance or not device or not client_mutation_id:
+            return Response({"error": "Appending requires a table, device and request ID."}, status=400)
+        try:
+            client_mutation_id = uuid.UUID(str(client_mutation_id))
+        except ValueError:
+            return Response({"error": "Invalid request ID."}, status=400)
+
+        # Lock the exact bill before checking retries or payment state. An
+        # append must never fall back to creating a sale or finding a new bill.
+        target_bill = Order.objects.select_for_update().filter(merchant=merchant, uuid=append_to_order).first()
+        if target_bill is None:
+            return Response({"error": "The selected bill could not be found."}, status=404)
+        if target_bill.table_id and worker is not None and not rbac.worker_can_use_table(worker, target_bill.table):
+            return Response({"error": "This bill is not in your area."}, status=403)
+
+        previous_append = ProcessedClientMutation.objects.filter(
+            merchant=merchant, device=device, client_mutation_id=client_mutation_id,
+        ).first()
+        if previous_append:
+            if previous_append.entity_type != "order_append" or previous_append.server_object_id != target_bill.uuid:
+                return Response({"error": "This request ID is already in use."}, status=409)
+            return Response(OrderSerializer(target_bill, context={"request": request}).data)
+
+        if (
+            target_bill.table_id != table_instance.id
+            or target_bill.fulfillment_type != Order.FULFILLMENT_DINE_IN
+            or target_bill.status not in OPEN_ORDER_STATUSES
+            or target_bill.payment_status != "unpaid"
+            or target_bill.pricing_locked_at is not None
+        ):
+            return Response(
+                {"error": "This bill moved, closed, or received a payment. Reopen the table to check it."},
+                status=409,
             )
 
     # Determine order type early so staff_comp orders can zero prices
@@ -1886,11 +1931,15 @@ def create_pos_order(request):
 
     # Check for active dining session if dine-in with table
     active_session = None
-    if fulfillment == Order.FULFILLMENT_DINE_IN and table_instance:
+    if target_bill is not None:
+        active_session = target_bill.dining_session
+    elif fulfillment == Order.FULFILLMENT_DINE_IN and table_instance:
         active_session = get_active_dining_session(merchant, table=table_instance)
 
-    if active_session and active_session.bill_order:
+    bill_order = target_bill
+    if bill_order is None and active_session and active_session.bill_order_id:
         bill_order = Order.objects.select_for_update(of=("self",)).get(pk=active_session.bill_order_id)
+    if bill_order is not None:
         kot, created_items = consolidate_items_into_bill(
             bill_order=bill_order,
             dining_session=active_session,
@@ -1903,7 +1952,16 @@ def create_pos_order(request):
             from .order_edit import audit_free_items
             audit_free_items(merchant, bill_order, created_items, worker=worker, user=request.user)
 
-        if client_mutation_id:
+        if target_bill is not None:
+            ProcessedClientMutation.objects.create(
+                merchant=merchant,
+                device=device,
+                client_mutation_id=client_mutation_id,
+                entity_type="order_append",
+                operation="update",
+                server_object_id=bill_order.uuid,
+            )
+        elif client_mutation_id:
             ProcessedClientMutation.objects.create(
                 merchant=merchant,
                 device=device or PosDevice.objects.filter(merchant=merchant).first(),
@@ -2213,6 +2271,13 @@ def pos_orders(request):
         if payment_statuses:
             qs = qs.filter(payment_status__in=payment_statuses)
 
+    order_uuid = request.query_params.get("order_uuid")
+    if order_uuid is not None:
+        try:
+            qs = qs.filter(uuid=uuid.UUID(order_uuid))
+        except ValueError:
+            return Response({"error": "Invalid order ID."}, status=400)
+
     search = request.query_params.get("q")
     if search:
         from django.db.models import CharField
@@ -2285,6 +2350,20 @@ def pos_orders(request):
 # ══════════════════════════════════════════════════════════════════════════════
 # PAYMENTS
 # ══════════════════════════════════════════════════════════════════════════════
+
+def _table_payment_conflict(order, data, amount):
+    expected_version = data.get("expected_order_version")
+    if expected_version is None:
+        return False
+    from .table_views import OPEN_ORDER_STATUSES
+
+    return (
+        order.version != expected_version
+        or order.payment_status != "unpaid"
+        or order.status not in OPEN_ORDER_STATUSES
+        or order.total_amount != amount
+    )
+
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
@@ -2375,6 +2454,9 @@ def create_payment(request):
             return Response(PosPaymentSerializer(existing_payment).data)
         except PosPayment.DoesNotExist:
             pass
+
+    if _table_payment_conflict(order, ser.validated_data, ser.validated_data["amount"]):
+        return Response({"error": "This bill changed. Reopen it before taking payment."}, status=409)
 
     # A settled order must not be charged again — a stale screen or a second
     # device would otherwise collect the same bill twice.
@@ -2586,6 +2668,12 @@ def create_split_payment(request):
                 status=status.HTTP_409_CONFLICT,
             )
 
+    payments_data = ser.validated_data["payments"]
+    if _table_payment_conflict(order, ser.validated_data, sum(p["amount"] for p in payments_data)):
+        if mutation is not None:
+            mutation.delete()
+        return Response({"error": "This bill changed. Reopen it before taking payment."}, status=409)
+
     if order.payment_status in ("paid", "refunded"):
         return Response(
             {"error": f"This order is already {order.payment_status}.",
@@ -2593,7 +2681,6 @@ def create_split_payment(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    payments_data = ser.validated_data["payments"]
     methods = [p["payment_method"] for p in payments_data]
 
     if len(set(methods)) != len(methods):

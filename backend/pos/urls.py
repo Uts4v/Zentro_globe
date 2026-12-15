@@ -59,6 +59,7 @@ urlpatterns = [
 
     # POS orders
     path("order/create/", views.create_pos_order, name="pos-order-create"),
+    path("order/<uuid:append_to_order>/append/", views.create_pos_order, name="pos-order-append"),
     path("orders/create/", views.create_pos_order, name="pos-orders-create-alias"),
     path("order/status/", views.update_order_status_uuid, name="pos-order-status"),
     path("order/item/update/", order_edit.update_order_item, name="pos-order-item-update"),
