@@ -156,7 +156,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -358,20 +358,82 @@ REST_FRAMEWORK = {
 UNFOLD = {
     "SITE_TITLE": "Zentro Admin",
     "SITE_HEADER": "Zentro Loyalty",
+    "SITE_SUBHEADER": "Platform administration",
     "SITE_SYMBOLS": True,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": False,
+    "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
+    "COLORS": {
+        "primary": {
+            "50": "255 247 237",
+            "100": "255 237 213",
+            "200": "254 215 170",
+            "300": "253 186 116",
+            "400": "251 146 60",
+            "500": "249 115 22",
+            "600": "234 88 12",
+            "700": "194 65 12",
+            "800": "154 52 18",
+            "900": "124 45 18",
+            "950": "67 20 7",
+        },
+    },
     "SIDEBAR": {
         "show_search": True,
-        "show_all_apps": True,
+        "show_all_applications": True,
         "navigation": [
             {
-                "title": "Tools",
+                "title": "Overview",
                 "separator": True,
                 "items": [
-                    {
-                        "title": "Database Explorer",
-                        "icon": "database",
-                        "link": "/__db__/",
-                    },
+                    {"title": "Dashboard", "icon": "dashboard", "link": "/admin/"},
+                    {"title": "Database Explorer", "icon": "database", "link": "/__db__/"},
+                ],
+            },
+            {
+                "title": "Merchants",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Merchants", "icon": "store", "link": "/admin/merchants/merchantprofile/"},
+                    {"title": "Categories", "icon": "category", "link": "/admin/merchants/merchantcategory/"},
+                    {"title": "Menu Items", "icon": "restaurant_menu", "link": "/admin/merchants/menuitem/"},
+                    {"title": "Tables", "icon": "table_restaurant", "link": "/admin/merchants/merchanttable/"},
+                ],
+            },
+            {
+                "title": "Orders & POS",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Orders", "icon": "receipt_long", "link": "/admin/orders/order/"},
+                    {"title": "Cash Shifts", "icon": "point_of_sale", "link": "/admin/pos/cashshift/"},
+                    {"title": "Payments", "icon": "payments", "link": "/admin/pos/pospayment/"},
+                    {"title": "Staff / Workers", "icon": "badge", "link": "/admin/pos/shiftworker/"},
+                    {"title": "Credit Accounts", "icon": "account_balance_wallet", "link": "/admin/pos/creditaccount/"},
+                ],
+            },
+            {
+                "title": "Loyalty & Offers",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Rewards", "icon": "redeem", "link": "/admin/loyalty/reward/"},
+                    {"title": "Missions", "icon": "flag", "link": "/admin/loyalty/mission/"},
+                    {"title": "Punch Cards", "icon": "loyalty", "link": "/admin/loyalty/merchantpunchcard/"},
+                    {"title": "Promotions", "icon": "campaign", "link": "/admin/offers/promotioncampaign/"},
+                    {"title": "Vouchers", "icon": "confirmation_number", "link": "/admin/offers/voucherclaim/"},
+                ],
+            },
+            {
+                "title": "People & System",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Users", "icon": "group", "link": "/admin/accounts/user/"},
+                    {"title": "Customer Profiles", "icon": "person", "link": "/admin/accounts/customerprofile/"},
+                    {"title": "Notifications", "icon": "notifications", "link": "/admin/notifications/notification/"},
+                    {"title": "Finance Settings", "icon": "account_balance", "link": "/admin/finance/financesettings/"},
                 ],
             },
         ],
