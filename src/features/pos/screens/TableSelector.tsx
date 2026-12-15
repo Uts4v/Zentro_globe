@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePosStore } from "../store";
 import { formatCurrency } from "@/shared/lib/currency";
 import { buildTableOccupancy } from "../tables/table-occupancy";
@@ -13,10 +13,13 @@ const NO_AREA = "none";
  * An employee assigned to certain areas only sees those; the server enforces
  * the same rule when an order is created.
  */
-export default function TableSelector() {
+export type SelectTable = (id: number, occupied: boolean, signal: AbortSignal) => Promise<void>;
+
+export default function TableSelector({ onSelect }: { onSelect: SelectTable }) {
   const tables = usePosStore((s) => s.tables);
-  const selectedTableId = usePosStore((s) => s.selectedTableId);
+  const selectedTableId = usePosStore((s) => s.tableBill?.table_id ?? s.selectedTableId);
   const setSelectedTable = usePosStore((s) => s.setSelectedTable);
+  const hasTableBill = usePosStore((s) => Boolean(s.tableBill));
   const recentOrders = usePosStore((s) => s.recentOrders);
   const incomingOrders = usePosStore((s) => s.incomingOrders);
   const { statuses } = useLiveTableStatuses();
@@ -24,6 +27,28 @@ export default function TableSelector() {
   const currentWorker = usePosStore((s) => s.currentWorker);
   const currencySymbol = posSettings?.currency_symbol || "Rs";
   const [search, setSearch] = useState("");
+  const selection = useRef<AbortController | null>(null);
+  const [openingTable, setOpeningTable] = useState(false);
+  const [selectionError, setSelectionError] = useState("");
+  useEffect(() => () => selection.current?.abort(), []);
+
+  async function selectTable(id: number, occupied: boolean) {
+    if (selection.current) return;
+    const controller = new AbortController();
+    selection.current = controller;
+    setOpeningTable(true);
+    setSelectionError("");
+    try {
+      await onSelect(id, occupied, controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setSelectionError(error instanceof Error ? error.message : "Couldn’t open the table.");
+      }
+    } finally {
+      selection.current = null;
+      if (!controller.signal.aborted) setOpeningTable(false);
+    }
+  }
 
   // AREA = where the employee works. No assigned areas means every area.
   const allowedAreas = currentWorker?.area_ids ?? null;
@@ -79,7 +104,10 @@ export default function TableSelector() {
   });
 
   return (
-    <div className="rounded-xl border border-border bg-muted/25 px-2.5 pb-2.5">
+    <section
+      aria-label="Table selection"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-5"
+    >
       <div className="flex min-h-[44px] items-center gap-2">
         <Armchair className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -87,13 +115,14 @@ export default function TableSelector() {
         </span>
         {selectedTable && (
           <span className="truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
-            {selectedTable.name}
+            {selectedTable.name || `Table ${selectedTable.table_number}`}
           </span>
         )}
-        {selectedTableId && (
+        {selectedTableId && !hasTableBill && (
           <button
             type="button"
             onClick={() => setSelectedTable(null)}
+            disabled={openingTable}
             aria-label="Clear selected table"
             className="ml-auto min-h-[44px] px-2 text-xs font-bold text-muted-foreground hover:text-foreground"
           >
@@ -151,15 +180,23 @@ export default function TableSelector() {
         </div>
       )}
 
+      {openingTable && (
+        <p role="status" className="mb-2 text-sm">
+          Opening table…
+        </p>
+      )}
+      {selectionError && (
+        <p role="alert" className="mb-2 text-sm text-destructive">
+          {selectionError}
+        </p>
+      )}
+
       {shown.length === 0 ? (
         <p className="rounded-xl border-2 border-dashed border-border py-6 text-center text-sm text-muted-foreground">
           {visibleTables.length === 0 ? "No tables to show." : "No tables found."}
         </p>
       ) : (
-        // Columns follow the width of the panel the picker sits in (wide cart on
-        // desktop, narrow drawer on tablets/phones), never the screen width, so a
-        // tile is always wide enough to read the table name.
-        <div className="grid max-h-48 grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))] gap-1.5 overflow-y-auto pr-0.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-2">
           {shown.map((t) => {
             const selected = selectedTableId === t.id;
             const info = occupiedByTable.get(t.id);
@@ -169,8 +206,9 @@ export default function TableSelector() {
                 key={t.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setSelectedTable(selected ? null : t.id)}
-                className={`relative flex min-h-[70px] min-w-0 flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-all active:scale-[0.97] ${
+                disabled={openingTable}
+                onClick={() => void selectTable(t.id, occupied)}
+                className={`relative flex min-h-[70px] min-w-0 flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-all active:scale-[0.97] disabled:cursor-wait ${
                   selected
                     ? "border-primary bg-primary/10"
                     : occupied
@@ -224,6 +262,6 @@ export default function TableSelector() {
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

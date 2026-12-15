@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { safeUuid } from "@/shared/lib/utils";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialog";
 import { usePosStore, cartToOrderItems, cartHasFreeItems } from "../store";
 import { mapCartLineKeysToOrderItemIds } from "../discount-targets";
 import PaymentQrBlock from "./PaymentQrBlock";
@@ -37,8 +38,10 @@ import { useOnlineStatus } from "../offline/hooks";
 import { offlineOrders, offlinePayments } from "../offline/db";
 import type { MenuOptionGroup, MenuSelection } from "@/shared/types/api.types";
 import { playOrderNotificationSound } from "@/shared/lib/audio";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import {
-  X,
+  ArrowLeft,
+  ChevronDown,
   Banknote,
   CreditCard,
   Smartphone,
@@ -54,8 +57,10 @@ import {
 
 interface PaymentSheetProps {
   open: boolean;
-  onClose: () => void;
-  onPaid: () => void;
+  checkoutFormId: string;
+  onStart: () => void;
+  onBack: () => void;
+  onDone: () => void;
 }
 
 type PaymentMethod = "cash" | "card" | "bank_qr" | "mobile_wallet" | "debit" | "split";
@@ -291,7 +296,13 @@ const METHOD_ICONS: Record<
   React.ComponentType<{ className?: string }>
 > = Object.fromEntries(PAYMENT_METHODS.map((pm) => [pm.key, pm.icon]));
 
-export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProps) {
+export default function PaymentSheet({
+  open,
+  checkoutFormId,
+  onStart,
+  onBack,
+  onDone,
+}: PaymentSheetProps) {
   const cart = usePosStore((s) => s.cart);
   const cartNotes = usePosStore((s) => s.cartNotes);
   const fulfillmentType = usePosStore((s) => s.fulfillmentType);
@@ -313,6 +324,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [cashReceived, setCashReceived] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submissionInProgress = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [debitAccounts, setDebitAccounts] = useState<DebitAccount[]>([]);
   const [selectedDebitAccount, setSelectedDebitAccount] = useState<string>("");
@@ -326,8 +338,10 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
 
   const [receiptData, setReceiptData] = useState<PosReceiptData | null>(null);
   const [loadingReceipt, setLoadingReceipt] = useState(false);
+  const [paymentComplete, setPaymentComplete] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [placedKot, setPlacedKot] = useState<KOTTicketData | null>(null);
+  const outcomeHeading = useRef<HTMLHeadingElement>(null);
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
   const [createdOrderItems, setCreatedOrderItems] = useState<PosOrder["items"] | null>(null);
   const [discountAppliedTo, setDiscountAppliedTo] = useState<string | null>(null);
@@ -339,6 +353,11 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   const menu = usePosStore((s) => s.menu);
   const isOnline = useOnlineStatus();
   const currencySymbol = posSettings?.currency_symbol || "Rs";
+  const checkoutFinished = orderPlaced || paymentComplete || Boolean(receiptData);
+
+  useEffect(() => {
+    if (checkoutFinished) outcomeHeading.current?.focus({ preventScroll: true });
+  }, [checkoutFinished]);
 
   /** menu_item_id → option groups, for printing modifiers on offline KOTs. */
   const groupsByItemId = useMemo(() => {
@@ -352,12 +371,18 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   }, [menu]);
 
   useEffect(() => {
-    if (method === "debit" && isOnline && debitAccounts.length === 0) {
+    if (
+      open &&
+      fulfillmentType !== "dine-in" &&
+      method === "debit" &&
+      isOnline &&
+      debitAccounts.length === 0
+    ) {
       posListDebitAccounts()
         .then(setDebitAccounts)
         .catch(() => {});
     }
-  }, [method, isOnline, debitAccounts.length]);
+  }, [open, fulfillmentType, method, isOnline, debitAccounts.length]);
 
   // Only offer tenders this merchant accepts, and never offer a QR tender
   // without an actual QR image to show the customer. Offline, the list is
@@ -408,29 +433,6 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
     setReference("");
     setSplitState(emptySplitPaymentState());
   }, [method]);
-  useEffect(() => {
-    if (!open) {
-      setCreatedOrderId(null);
-      setCreatedOrderItems(null);
-      setDiscountAppliedTo(null);
-      setOrderMutationId(safeUuid());
-      setPaymentMutationId(safeUuid());
-      setSplitState(emptySplitPaymentState());
-      setSplitLegIds({ qrMutationId: safeUuid(), cashMutationId: safeUuid() });
-      setError(null);
-      setOrderPlaced(false);
-      setReceiptData(null);
-      return;
-    }
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   const total = cartPricing.totalValue;
 
   /**
@@ -528,7 +530,7 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   const change = method === "cash" ? Math.max(0, cashAmount - total) : 0;
   const isDineIn = fulfillmentType === "dine-in";
 
-  const isCashValid = isDineIn || (method === "cash" ? cashAmount >= total : true);
+  const isCashValid = method !== "cash" || cashAmount >= total;
   const isDebitValid =
     method !== "debit" ||
     (selectedDebitAccount &&
@@ -536,9 +538,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   const isQrValid = !(activeMethod?.isQr && qr) || qrConfirmed;
   const splitBreakdown = evaluateSplitPayment(total, splitState);
   const isSplitValid = method !== "split" || splitBreakdown.error === null;
+  const canPlace = !submitting && cart.length > 0 && Boolean(merchant && currentWorker && device);
   const canSubmit =
-    !submitting &&
-    cart.length > 0 &&
+    canPlace &&
     methodOptions.length > 0 &&
     isCashValid &&
     isDebitValid &&
@@ -716,8 +718,9 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   }
 
   async function handlePlaceOrder() {
-    if (!merchant || !currentWorker || !device || cart.length === 0) return;
+    if (!canPlace || submissionInProgress.current) return;
 
+    submissionInProgress.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -770,13 +773,16 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         else setError(err?.message || "Failed to place order. Please try again.");
       }
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   }
 
   async function handleSubmit() {
-    if (!canSubmit || !merchant || !currentWorker || !device) return;
+    if (!canSubmit || !merchant || !currentWorker || !device || submissionInProgress.current)
+      return;
 
+    submissionInProgress.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -912,12 +918,13 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         try {
           playOrderNotificationSound(0.7);
         } catch {}
+        setPaymentComplete(true);
         setLoadingReceipt(true);
         try {
           const receipt = await posReceiptData(targetOrderUuid);
           setReceiptData(receipt);
         } catch {
-          onPaid();
+          // Payment is already recorded. Don't return to an empty checkout.
         } finally {
           setLoadingReceipt(false);
         }
@@ -927,8 +934,49 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
         else setError(err?.message || "Payment failed. Please try again.");
       }
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
+  }
+
+  if (!open) {
+    // The cart submits here; entering checkout alone never sends an order.
+    return (
+      <form
+        id={checkoutFormId}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!canPlace || submissionInProgress.current || !hasStaffPermission("orders.create"))
+            return;
+          onStart();
+          if (isDineIn) void handlePlaceOrder();
+        }}
+      />
+    );
+  }
+
+  function renderCheckout(content: ReactNode, title = "Payment") {
+    if (isDineIn) return content;
+    return (
+      <Dialog
+        open
+        onOpenChange={(next) => {
+          if (!next && !createdOrderId && !checkoutFinished && !submissionInProgress.current) {
+            onBack();
+          }
+        }}
+      >
+        <DialogContent
+          aria-describedby={undefined}
+          className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-xl p-0"
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+        >
+          <DialogTitle className="sr-only">{title}</DialogTitle>
+          {content}
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   // ── Order placed, nothing left to collect in this sheet ──
@@ -941,35 +989,21 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
   // this device" notice. Online takeaway is deliberately excluded, because that
   // order still has to be paid for in this sheet.
   if (orderPlaced && (isDineIn || placedOffline)) {
-    return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="payment-sheet-placed-title"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-      >
-        <div className="mx-4 flex w-full max-w-md flex-col rounded-3xl bg-card shadow-2xl">
-          <div className="flex items-center justify-between border-b border-border px-6 py-4">
-            <div className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-ink" />
-              <h3 id="payment-sheet-placed-title" className="text-base font-bold text-foreground">
-                Order Placed
-              </h3>
-            </div>
-            <button
-              aria-label="Close"
-              onClick={() => {
-                setOrderPlaced(false);
-                onClose();
-                onPaid();
-              }}
-              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-center gap-3 bg-green-50 px-6 py-3">
+    return renderCheckout(
+      <section aria-labelledby="pos-placed-title" className="flex min-h-0 flex-1 flex-col">
+        <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-4">
+          <ShoppingBag className="size-5 text-primary" aria-hidden="true" />
+          <h2
+            ref={outcomeHeading}
+            tabIndex={-1}
+            id="pos-placed-title"
+            className="text-lg font-extrabold"
+          >
+            Order placed
+          </h2>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div role="status" className="flex items-center gap-3 bg-success/10 px-4 py-3">
             <div className="grid h-8 w-8 place-items-center rounded-full bg-green-100">
               <Check className="h-4 w-4 text-green-600" />
             </div>
@@ -1006,457 +1040,447 @@ export default function PaymentSheet({ open, onClose, onPaid }: PaymentSheetProp
             </div>
           )}
 
-          <div className="px-6 py-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              {placedOffline
-                ? "The order is in the orders panel and is sent to the server when the connection is back. You can still move it through prepare → ready → complete and collect payment from there."
-                : "The order will appear in the orders panel. Process it through confirm → prepare → ready → complete, then collect payment when the customer is ready to pay."}
-            </p>
-          </div>
-
-          <div className="border-t border-border px-6 py-4">
-            <button
-              onClick={() => {
-                setOrderPlaced(false);
-                onClose();
-                onPaid();
-              }}
-              className="flex w-full items-center justify-center rounded-xl bg-ember py-3 text-sm font-bold text-white shadow-(--shadow-ember) hover:brightness-105"
-            >
-              Done
-            </button>
-          </div>
+          <p className="px-4 py-4 text-sm text-muted-foreground">
+            {placedOffline
+              ? "Find the order in Orders. It will sync when the connection is back."
+              : "When the customer is ready to pay, collect payment from Orders."}
+          </p>
         </div>
-      </div>
+        <CheckoutDone onDone={onDone} disabled={submitting} />
+      </section>,
+      "Order placed",
     );
   }
 
   // ── Receipt view after payment ──
-  if (receiptData || loadingReceipt) {
-    return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="payment-sheet-receipt-title"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-      >
-        <div className="mx-4 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-3xl bg-card shadow-2xl">
-          <div className="flex items-center justify-between border-b border-border px-6 py-4">
-            <div className="flex items-center gap-2">
-              <ReceiptIcon className="h-5 w-5 text-ink" />
-              <h3 id="payment-sheet-receipt-title" className="text-base font-bold text-foreground">
-                Payment Complete
-              </h3>
-            </div>
-            <button
-              aria-label="Close"
-              onClick={() => {
-                setReceiptData(null);
-                onClose();
-                onPaid();
-              }}
-              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
+  if (receiptData || paymentComplete) {
+    return renderCheckout(
+      <section aria-labelledby="pos-paid-title" className="flex min-h-0 flex-1 flex-col">
+        <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-4">
+          <ReceiptIcon className="size-5 text-primary" aria-hidden="true" />
+          <h2
+            ref={outcomeHeading}
+            tabIndex={-1}
+            id="pos-paid-title"
+            className="text-lg font-extrabold"
+          >
+            Payment complete
+          </h2>
+        </header>
+        <div role="status" className="flex shrink-0 items-center gap-3 bg-success/10 px-4 py-3">
+          <div className="grid size-8 shrink-0 place-items-center rounded-full bg-green-100">
+            <Check className="h-4 w-4 text-green-600" />
           </div>
-
-          <div className="flex items-center justify-center gap-3 bg-green-50 px-6 py-3">
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-green-100">
-              <Check className="h-4 w-4 text-green-600" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-green-800">Payment successful</p>
-              {/* From the receipt: the cart is already cleared here, so a
+          <div>
+            <p className="text-sm font-bold text-green-800">Payment successful</p>
+            {/* From the receipt: the cart is already cleared here, so a
                   change figure worked out from it would be the whole tender. */}
-              {Number(receiptData?.change) > 0 && (
-                <p className="text-xs text-green-600">
-                  Change to give: {formatCurrency(Number(receiptData?.change), currencySymbol)}
-                </p>
-              )}
-              {receiptData?.is_offline_receipt && receiptData.sync_status !== "synced" && (
-                <p className="text-xs text-green-600">
-                  Saved on this device — it is sent when the connection is back
-                </p>
-              )}
-            </div>
-            {receiptData?.kot_number && (
-              <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-extrabold text-white">
-                <Ticket className="h-3.5 w-3.5" />
-                KOT #{String(receiptData.kot_number).padStart(3, "0")}
-              </span>
+            {Number(receiptData?.change) > 0 && (
+              <p className="text-xs text-green-600">
+                Change to give: {formatCurrency(Number(receiptData?.change), currencySymbol)}
+              </p>
             )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-6">
-            {loadingReceipt ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                <span className="ml-2 text-sm text-muted-foreground">Loading receipt...</span>
-              </div>
-            ) : receiptData ? (
-              <div className="flex flex-col items-center gap-4">
-                {(receiptData.kot_number || placedKot) && (
-                  <button
-                    onClick={() =>
-                      printKOT(
-                        receiptData.kot_number
-                          ? kotTicketFromReceipt(receiptData)
-                          : // A ticket placed offline stores no logo, so it borrows the live one.
-                            {
-                              ...(placedKot as KOTTicketData),
-                              merchantLogoUrl: merchant?.logo_url ?? null,
-                            },
-                      )
-                    }
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-6 py-2.5 text-sm font-bold text-white hover:opacity-90"
-                  >
-                    <Ticket className="h-4 w-4" />
-                    {receiptData.kot_number
-                      ? `Print KOT (${String(receiptData.kot_number).padStart(3, "0")})`
-                      : "Print KOT"}
-                  </button>
-                )}
-                <div className="flex justify-center">
-                  <Receipt
-                    data={receiptData}
-                    showPrintButton={true}
-                    currencySymbol={currencySymbol}
-                  />
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex gap-3 border-t border-border px-6 py-4">
-            <button
-              onClick={() => {
-                setReceiptData(null);
-                onClose();
-                onPaid();
-              }}
-              className="flex-1 rounded-xl bg-ember py-3 text-sm font-bold text-white shadow-(--shadow-ember) hover:brightness-105"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Dine-in: order confirmation (no payment) ──
-  if (isDineIn) {
-    return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="payment-sheet-dinein-title"
-        className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-      >
-        <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-
-        <div className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card shadow-xl sm:rounded-2xl">
-          <div className="flex items-center justify-between border-b border-border px-6 py-4">
-            <h3
-              id="payment-sheet-dinein-title"
-              className="text-xl font-extrabold tracking-tight text-foreground"
-            >
-              Confirm Dine-In Order
-            </h3>
-            <button
-              aria-label="Close"
-              onClick={onClose}
-              className="grid size-[44px] place-items-center rounded-lg text-muted-foreground hover:bg-muted"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b border-border bg-secondary/50 px-4 py-3 sm:px-6">
-            <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
-              Order total
-            </p>
-            <p className="numeric max-w-full wrap-anywhere text-2xl font-extrabold text-foreground">
-              {formatCurrency(total, currencySymbol)}
-            </p>
-            {selectedTableId && (
-              <p className="w-full text-xs text-muted-foreground">
-                Table will be assigned on order
+            {receiptData?.is_offline_receipt && receiptData.sync_status !== "synced" && (
+              <p className="text-xs text-green-600">
+                Saved on this device — it is sent when the connection is back
               </p>
             )}
           </div>
-
-          <div className="px-6 py-4">
-            <p className="text-sm text-muted-foreground text-center">
-              No payment now — payment will be collected after the meal.
-            </p>
-          </div>
-
-          {error && (
-            <div className="mx-6 mb-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
-              {error}
-            </div>
+          {receiptData?.kot_number && (
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-extrabold text-white">
+              <Ticket className="h-3.5 w-3.5" />
+              KOT #{String(receiptData.kot_number).padStart(3, "0")}
+            </span>
           )}
-
-          <div className="px-6 pb-6">
-            <button
-              onClick={handlePlaceOrder}
-              disabled={!canSubmit}
-              className="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Placing order...
-                </>
-              ) : (
-                <>
-                  <Check className="h-4 w-4" />
-                  Place Order — {formatCurrency(total, currencySymbol)}
-                </>
-              )}
-            </button>
-          </div>
         </div>
-      </div>
+
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-3">
+          {loadingReceipt ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-sm text-muted-foreground">Loading receipt...</span>
+            </div>
+          ) : receiptData ? (
+            <div className="flex flex-col items-center gap-4">
+              {(receiptData.kot_number || placedKot) && (
+                <button
+                  onClick={() =>
+                    printKOT(
+                      receiptData.kot_number
+                        ? kotTicketFromReceipt(receiptData)
+                        : // A ticket placed offline stores no logo, so it borrows the live one.
+                          {
+                            ...(placedKot as KOTTicketData),
+                            merchantLogoUrl: merchant?.logo_url ?? null,
+                          },
+                    )
+                  }
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-6 py-2.5 text-sm font-bold text-white hover:opacity-90"
+                >
+                  <Ticket className="h-4 w-4" />
+                  {receiptData.kot_number
+                    ? `Print KOT (${String(receiptData.kot_number).padStart(3, "0")})`
+                    : "Print KOT"}
+                </button>
+              )}
+              <div className="max-w-full overflow-x-auto">
+                <Receipt
+                  data={receiptData}
+                  showPrintButton={true}
+                  currencySymbol={currencySymbol}
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="px-1 py-2 text-sm text-muted-foreground">
+              Payment was recorded, but the receipt couldn’t load. Reopen it from Orders.
+            </p>
+          )}
+        </div>
+        <CheckoutDone onDone={onDone} disabled={submitting} />
+      </section>,
+      "Payment complete",
     );
   }
 
-  // ── Takeaway / Delivery: payment form ──
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="payment-sheet-title"
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-    >
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-
-      <div className="relative max-h-[94dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card shadow-xl sm:rounded-2xl">
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <h3
-            id="payment-sheet-title"
-            className="text-xl font-extrabold tracking-tight text-foreground"
-          >
-            Payment
-          </h3>
+  const selectedTable = isDineIn ? tables.find((table) => table.id === selectedTableId) : null;
+  const orderType = isDineIn ? "Dine in" : fulfillmentType === "delivery" ? "Delivery" : "Takeaway";
+  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  return renderCheckout(
+    <section aria-labelledby="pos-checkout-title" className="flex min-h-0 flex-1 flex-col">
+      <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-3">
+        {!createdOrderId && (
           <button
-            aria-label="Close"
-            onClick={onClose}
-            className="grid size-[44px] place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+            type="button"
+            aria-label="Back to order"
+            title="Back to order"
+            onClick={() => {
+              if (!submissionInProgress.current) onBack();
+            }}
+            disabled={submitting}
+            className="grid size-[44px] shrink-0 place-items-center rounded-lg text-primary hover:bg-primary/10 disabled:opacity-40"
           >
-            <X className="h-4 w-4" />
+            <ArrowLeft className="size-5" aria-hidden="true" />
           </button>
-        </div>
-
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b border-border bg-secondary/50 px-4 py-3 sm:px-6">
-          <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
-            Amount to pay
-          </p>
-          <p className="numeric max-w-full wrap-anywhere text-2xl font-extrabold text-foreground">
-            {formatCurrency(total, currencySymbol)}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 px-6 py-4 sm:grid-cols-5">
-          {methodOptions.map((pm) => {
-            const Icon = pm.icon;
-            const active = method === pm.key;
-            return (
-              <button
-                key={pm.key}
-                onClick={() => setMethod(pm.key as PaymentMethod)}
-                aria-pressed={active}
-                className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-xs font-bold transition-colors ${
-                  active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-foreground hover:bg-muted"
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="wrap-anywhere">{pm.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {method === "split" && qr && (
-          <SplitPaymentEditor
-            total={total}
-            currencySymbol={currencySymbol}
-            qr={qr}
-            state={splitState}
-            onChange={setSplitState}
-          />
         )}
+        <h2 id="pos-checkout-title" className="text-lg font-extrabold tracking-tight">
+          {isDineIn ? (submitting ? "Sending order" : "Check order") : "Payment"}
+        </h2>
+        <span className="ml-auto rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+          {orderType}
+        </span>
+      </header>
 
-        {activeMethod?.isQr && qr && (
-          <PaymentQrBlock
-            qr={qr}
-            amount={total}
-            currencySymbol={currencySymbol}
-            confirmed={qrConfirmed}
-            onConfirmedChange={setQrConfirmed}
-          />
-        )}
-
-        {activeMethod?.isQr && !qr && (
-          <div className="mx-6 mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-700">
-            This merchant has no payment QR uploaded yet. Add one in settings before taking QR
-            payments.
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {createdOrderId && error && (
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 text-sm">
+            <span className="font-semibold">Order already saved</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (submissionInProgress.current) return;
+                if (
+                  window.confirm(
+                    "Leave checkout? The order is saved. Check its payment status in Orders before taking another payment.",
+                  )
+                ) {
+                  clearCart();
+                  onDone();
+                }
+              }}
+              className="min-h-[44px] shrink-0 rounded-lg px-2 text-sm font-bold text-primary hover:bg-primary/10"
+            >
+              Finish later
+            </button>
           </div>
         )}
+        <details className="group border-b border-border px-4" open={isDineIn}>
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 text-sm font-semibold hover:text-primary [&::-webkit-details-marker]:hidden">
+            <ShoppingBag className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex-1">
+              Order summary · {itemCount} {itemCount === 1 ? "item" : "items"}
+            </span>
+            <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <ul className="space-y-1.5 pb-3 text-sm">
+            {cart.map((item) => (
+              <li key={item.key} className="flex gap-2">
+                <span className="numeric min-w-7 shrink-0 text-muted-foreground">
+                  {item.quantity}×
+                </span>
+                <span className="min-w-0 wrap-anywhere">
+                  {item.name}
+                  {item.special_instructions && (
+                    <span className="block text-xs text-muted-foreground">
+                      {item.special_instructions}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {cartNotes && (
+            <p className="wrap-anywhere pb-3 text-xs text-muted-foreground">Note: {cartNotes}</p>
+          )}
+        </details>
 
-        {method === "cash" && (
-          <div className="px-6 pb-4">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Cash received
-            </label>
-            <input
-              type="number"
-              value={cashReceived}
-              onChange={(e) => setCashReceived(e.target.value)}
-              placeholder="0.00"
-              min={0}
-              step="0.10"
-              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-lg font-bold focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
-              {Array.from(new Set([total, Math.ceil(total), 10, 20, 50, 100])).map((amt, i) => (
-                <button
-                  key={`${amt}-${i}`}
-                  onClick={() => setCashReceived(amt.toFixed(2))}
-                  className="numeric min-h-[44px] rounded-lg border border-border bg-card px-1 py-2 text-xs font-bold text-foreground hover:bg-muted"
-                >
-                  {amt === total ? "Exact" : formatCurrency(amt, currencySymbol)}
-                </button>
-              ))}
-            </div>
-            {cashAmount > 0 && cashAmount < total && (
-              <p className="mt-2 text-xs text-destructive">
-                Insufficient — need {formatCurrency(total - cashAmount, currencySymbol)} more
+        {isDineIn ? (
+          <div className="space-y-1 px-4 py-4 text-sm">
+            {selectedTable && (
+              <p className="font-semibold">
+                {selectedTable.name || `Table ${selectedTable.table_number}`}
               </p>
             )}
-            {change > 0 && (
-              <p className="mt-2 rounded-xl bg-green-50 p-2 text-center text-sm font-bold text-green-700">
-                Change: {formatCurrency(change, currencySymbol)}
+            <p className="text-muted-foreground">No payment now. Collect it after the meal.</p>
+          </div>
+        ) : (
+          <fieldset disabled={submitting} className="min-w-0">
+            <h3 id="pos-payment-method" className="px-4 pt-3 text-sm font-bold text-foreground">
+              Payment method
+            </h3>
+            {methodOptions.length === 1 ? (
+              <p className="px-6 pt-3 pb-2 text-sm font-bold text-foreground">
+                {methodOptions[0].label} payment
               </p>
-            )}
-          </div>
-        )}
-
-        {method !== "cash" && method !== "debit" && !activeMethod?.isQr && (
-          <div className="px-6 pb-4">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Reference / Transaction ID (optional)
-            </label>
-            <input
-              type="text"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="e.g. TXN-123456"
-              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-        )}
-
-        {activeMethod?.isQr && qr && (
-          <div className="px-6 pb-4">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Reference / Transaction ID (optional)
-            </label>
-            <input
-              type="text"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="e.g. TXN-123456"
-              className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-        )}
-
-        {method === "debit" && (
-          <div className="px-6 pb-4">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Select debit account
-            </label>
-            {debitAccounts.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No debit accounts found</p>
             ) : (
-              <div className="space-y-2 max-h-40 overflow-y-auto">
-                {debitAccounts.map((account) => {
-                  const balance = Number(account.balance);
-                  const sufficient = balance >= total;
+              <div
+                role="group"
+                aria-labelledby="pos-payment-method"
+                className="grid grid-cols-3 gap-2 px-4 pt-2 pb-3"
+              >
+                {methodOptions.map((pm) => {
+                  const Icon = pm.icon;
+                  const active = method === pm.key;
                   return (
                     <button
-                      key={account.id}
-                      onClick={() => setSelectedDebitAccount(account.id)}
-                      disabled={!sufficient}
-                      className={`flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm transition-colors ${
-                        selectedDebitAccount === account.id
-                          ? "border-ink bg-ink/5"
-                          : sufficient
-                            ? "border-border hover:border-ink/50"
-                            : "border-border opacity-40"
+                      key={pm.key}
+                      onClick={() => setMethod(pm.key as PaymentMethod)}
+                      aria-pressed={active}
+                      className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-xs font-bold transition-colors ${
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:bg-muted"
                       }`}
                     >
-                      <div>
-                        <p className="font-medium">{account.contact_name || "Walk-in"}</p>
-                        {account.contact_phone && (
-                          <p className="text-xs text-muted-foreground">{account.contact_phone}</p>
-                        )}
-                      </div>
-                      <span
-                        className={sufficient ? "font-bold text-ink" : "text-red-500 font-bold"}
-                      >
-                        {formatCurrency(balance, currencySymbol)}
-                      </span>
+                      <Icon className="h-5 w-5" />
+                      <span className="wrap-anywhere">{pm.label}</span>
                     </button>
                   );
                 })}
               </div>
             )}
-            {selectedDebitAccount && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Total: {formatCurrency(total, currencySymbol)}
+
+            {method === "split" && qr && (
+              <SplitPaymentEditor
+                total={total}
+                currencySymbol={currencySymbol}
+                qr={qr}
+                state={splitState}
+                onChange={setSplitState}
+              />
+            )}
+
+            {activeMethod?.isQr && qr && (
+              <PaymentQrBlock
+                qr={qr}
+                amount={total}
+                currencySymbol={currencySymbol}
+                confirmed={qrConfirmed}
+                onConfirmedChange={setQrConfirmed}
+              />
+            )}
+
+            {activeMethod?.isQr && !qr && (
+              <div className="mx-6 mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-700">
+                This merchant has no payment QR uploaded yet. Add one in settings before taking QR
+                payments.
+              </div>
+            )}
+
+            {method === "cash" && (
+              <div className="px-6 pb-4">
+                <label
+                  htmlFor="pos-cash-received"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  Cash received
+                </label>
+                <input
+                  id="pos-cash-received"
+                  type="number"
+                  value={cashReceived}
+                  onChange={(e) => setCashReceived(e.target.value)}
+                  placeholder="0.00"
+                  min={0}
+                  step="0.10"
+                  className="w-full rounded-xl border border-border bg-muted/50 px-4 py-3 text-lg font-bold focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {[...new Set([total, Math.ceil(total), 10, 20, 50, 100])]
+                    .filter((amount) => amount >= total)
+                    .map((amt) => (
+                      <button
+                        key={amt}
+                        onClick={() => setCashReceived(amt.toFixed(2))}
+                        className="numeric min-h-[44px] rounded-lg border border-border bg-card px-1 py-2 text-xs font-bold text-foreground hover:bg-muted"
+                      >
+                        {amt === total ? "Exact" : formatCurrency(amt, currencySymbol)}
+                      </button>
+                    ))}
+                </div>
+                {cashAmount > 0 && cashAmount < total && (
+                  <p className="mt-2 text-xs text-destructive">
+                    Insufficient — need {formatCurrency(total - cashAmount, currencySymbol)} more
+                  </p>
+                )}
+                {change > 0 && (
+                  <p className="mt-2 rounded-xl bg-green-50 p-2 text-center text-sm font-bold text-green-700">
+                    Change: {formatCurrency(change, currencySymbol)}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {method !== "cash" && method !== "debit" && !activeMethod?.isQr && (
+              <div className="px-6 pb-4">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Reference / Transaction ID (optional)
+                </label>
+                <input
+                  type="text"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="e.g. TXN-123456"
+                  className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            )}
+
+            {activeMethod?.isQr && qr && (
+              <div className="px-6 pb-4">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Reference / Transaction ID (optional)
+                </label>
+                <input
+                  type="text"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="e.g. TXN-123456"
+                  className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            )}
+
+            {method === "debit" && (
+              <div className="px-6 pb-4">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Select debit account
+                </label>
+                {debitAccounts.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No debit accounts found</p>
+                ) : (
+                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                    {debitAccounts.map((account) => {
+                      const balance = Number(account.balance);
+                      const sufficient = balance >= total;
+                      return (
+                        <button
+                          key={account.id}
+                          onClick={() => setSelectedDebitAccount(account.id)}
+                          disabled={!sufficient}
+                          className={`flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm transition-colors ${
+                            selectedDebitAccount === account.id
+                              ? "border-ink bg-ink/5"
+                              : sufficient
+                                ? "border-border hover:border-ink/50"
+                                : "border-border opacity-40"
+                          }`}
+                        >
+                          <div>
+                            <p className="font-medium">{account.contact_name || "Walk-in"}</p>
+                            {account.contact_phone && (
+                              <p className="text-xs text-muted-foreground">
+                                {account.contact_phone}
+                              </p>
+                            )}
+                          </div>
+                          <span
+                            className={sufficient ? "font-bold text-ink" : "text-red-500 font-bold"}
+                          >
+                            {formatCurrency(balance, currencySymbol)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedDebitAccount && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Total: {formatCurrency(total, currencySymbol)}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {(method === "card" || method === "mobile_wallet") && (
+              <p className="px-6 pb-4 text-center text-xs text-muted-foreground">
+                Confirm once the customer has paid. It's recorded as {PAYMENT_METHOD_LABELS[method]}
+                .
               </p>
             )}
-          </div>
+          </fieldset>
         )}
+      </div>
 
-        {(method === "card" || method === "mobile_wallet") && (
-          <p className="px-6 pb-4 text-center text-xs text-muted-foreground">
-            Confirm once the customer has paid. It's recorded as {PAYMENT_METHOD_LABELS[method]}.
-          </p>
-        )}
-
+      <footer className="shrink-0 space-y-2 border-t border-border bg-primary/5 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {error && (
-          <div className="mx-6 mb-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
+          <div
+            role="alert"
+            className="max-h-[20dvh] overflow-y-auto rounded-lg bg-destructive/10 p-2 text-xs text-destructive"
+          >
             {error}
           </div>
         )}
-
-        <div className="px-6 pb-6">
-          <button
-            onClick={handleSubmit}
-            disabled={!canSubmit}
-            className="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Processing...
-              </>
-            ) : (
-              <>
-                <Check className="h-4 w-4" />
-                Confirm Payment — {formatCurrency(total, currencySymbol)}
-              </>
-            )}
-          </button>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            {isDineIn ? "Order total" : "Amount to pay"}
+          </span>
+          <span className="numeric wrap-anywhere text-right text-2xl font-extrabold tracking-tight">
+            {formatCurrency(total, currencySymbol)}
+          </span>
         </div>
-      </div>
-    </div>
+        <button
+          onClick={isDineIn ? handlePlaceOrder : handleSubmit}
+          disabled={isDineIn ? !canPlace : !canSubmit}
+          className="flex w-full items-center justify-center gap-2 min-h-[52px] rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {isDineIn ? "Placing order…" : "Processing payment…"}
+            </>
+          ) : (
+            <>
+              <Check className="h-4 w-4" />
+              {isDineIn ? "Retry placing order" : "Confirm payment"}
+            </>
+          )}
+        </button>
+      </footer>
+    </section>,
+  );
+}
+
+function CheckoutDone({ onDone, disabled }: { onDone: () => void; disabled: boolean }) {
+  return (
+    <footer className="shrink-0 border-t border-border bg-primary/5 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <button
+        onClick={onDone}
+        disabled={disabled}
+        className="min-h-[52px] w-full rounded-xl bg-primary text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
+      >
+        Done
+      </button>
+    </footer>
   );
 }

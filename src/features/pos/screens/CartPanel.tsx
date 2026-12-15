@@ -1,6 +1,13 @@
 import { usePosStore, cartToOrderItems } from "../store";
-import { useState, useMemo, useEffect } from "react";
-import { PosReceiptData, PosCustomer, posAuthorizeFreeItem, posCreateOrder } from "../api";
+import { useState, useMemo, useEffect, useRef } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {
+  PosReceiptData,
+  PosCustomer,
+  posAuthorizeFreeItem,
+  posCreateOrder,
+  type PosOrder,
+} from "../api";
 import FreeItemPinDialog from "./FreeItemPinDialog";
 import { toast } from "sonner";
 import { safeUuid } from "@/shared/lib/utils";
@@ -9,8 +16,12 @@ import { usePosCartPricing } from "../hooks/usePosCartPricing";
 import { usePendingOfferRefresh } from "../offers";
 import { lineSelectionsText } from "@/shared/lib/menu-utils";
 import CustomerSearchModal from "./CustomerSearchModal";
-import TableSelector from "./TableSelector";
 import {
+  Armchair,
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Ellipsis,
   Minus,
   Plus,
   Trash2,
@@ -20,10 +31,7 @@ import {
   Ticket,
   FileText,
   User,
-  ChevronRight,
-  Check,
   Gift,
-  Star,
   Pencil,
   PackageMinus,
   Sparkles,
@@ -38,23 +46,59 @@ import { useOnlineStatus } from "../offline/hooks";
 import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { receiptToEscPos } from "../printing/escpos";
 import { dispatchPrint } from "../printing/print-bridge";
+import { Button } from "@/shared/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/components/ui/dialog";
 
 interface CartPanelProps {
-  onCheckout: () => void;
+  onBackToMenu: () => void;
+  onChooseTable: () => void;
+  checkoutFormId: string;
+  checkoutButtonRef: React.Ref<HTMLButtonElement>;
   onDiscount: () => void;
   onRedeemOffer: () => void;
+  savedBill?: {
+    order: PosOrder;
+    busy: boolean;
+    pending: boolean;
+    error: string;
+    canAppend: boolean;
+    canPay: boolean;
+    onSend: () => void;
+    onPay: () => void;
+    onClose: () => void;
+  };
 }
 
-export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: CartPanelProps) {
+const lineActionStyle =
+  "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none data-[highlighted]:bg-muted data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0";
+
+export default function CartPanel({
+  onBackToMenu,
+  onChooseTable,
+  checkoutFormId,
+  checkoutButtonRef,
+  onDiscount,
+  onRedeemOffer,
+  savedBill,
+}: CartPanelProps) {
   const cart = usePosStore((s) => s.cart);
   const cartNotes = usePosStore((s) => s.cartNotes);
   const fulfillmentType = usePosStore((s) => s.fulfillmentType);
   const posSettings = usePosStore((s) => s.posSettings);
   const canCreateOrders = hasStaffPermission("orders.create");
-  const canAddCustom = hasStaffPermission("items.custom");
-  const canApplyDiscount = hasStaffPermission("discounts.apply");
-  const canManageCustomers = hasStaffPermission("customers.manage");
-  const canManageRewards = hasStaffPermission("rewards.manage");
+  const canAddCustom = (!savedBill || savedBill.canAppend) && hasStaffPermission("items.custom");
+  const canApplyDiscount = !savedBill && hasStaffPermission("discounts.apply");
+  const canManageCustomers = !savedBill && hasStaffPermission("customers.manage");
+  const canManageRewards = !savedBill && hasStaffPermission("rewards.manage");
   // Free items: the merchant switches them on, the role must allow them and,
   // when the merchant set one, the PIN is asked for. The server checks all three.
   const canGiveFree = Boolean(posSettings?.free_items_enabled) && hasStaffPermission("items.free");
@@ -92,7 +136,7 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
 
   const currencySymbol = posSettings?.currency_symbol || "Rs";
 
-  const [showNotes, setShowNotes] = useState(false);
+  const orderHeading = useRef<HTMLHeadingElement>(null);
   const [printingBill, setPrintingBill] = useState(false);
   const [showCustomerSearch, setShowCustomerSearch] = useState(false);
   const [pickedCustomer, setPickedCustomer] = useState<PosCustomer | null>(null);
@@ -147,9 +191,15 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
       : "Discount"
     : "Discount";
   const selectedTable = tables.find((t) => t.id === selectedTableId);
-  const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
+  const savedItems = savedBill?.order.items ?? [];
+  const itemCount = [...savedItems, ...cart].reduce((sum, item) => sum + item.quantity, 0);
+  const isDineIn = fulfillmentType === "dine-in";
   const isEmpty = cart.length === 0;
+  const hasDraft =
+    !isEmpty ||
+    Boolean(cartNotes || selectedTableId || selectedCustomerId || pendingDiscount || pendingOffer);
+  const hasOrderTools =
+    !isEmpty || canAddCustom || canManageCustomers || canManageRewards || (isDineIn && !savedBill);
   const editingLine = cart.find((item) => item.key === editingKey) ?? null;
   const editingMenuItem = editingLine
     ? editingLine.menu_item_id != null
@@ -412,35 +462,96 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
 
   return (
     <section aria-label="Current order" className="flex h-full min-h-0 flex-col bg-card">
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {/* ── Header ── */}
-        <div className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
-          <div className="flex min-h-[44px] items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="text-xl leading-tight font-extrabold tracking-tight text-foreground">
-                Current order
-              </h2>
-              {!isEmpty && (
-                <span className="numeric shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-foreground">
-                  {itemCount} {itemCount === 1 ? "item" : "items"}
-                </span>
-              )}
-            </div>
-            {!isEmpty && (
-              <button
-                onClick={clearCart}
-                className="min-h-[44px] shrink-0 rounded-lg px-2 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10"
-              >
-                Clear
-              </button>
-            )}
-          </div>
+      <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-t-2 border-b border-t-primary border-b-border bg-primary/5 px-3 min-[820px]:px-4">
+        <button
+          type="button"
+          onClick={onBackToMenu}
+          aria-label="Back to menu"
+          className="grid size-[44px] shrink-0 place-items-center rounded-lg text-primary hover:bg-primary/10 min-[820px]:hidden"
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </button>
+        <h2
+          ref={orderHeading}
+          tabIndex={-1}
+          className="flex-1 text-lg font-extrabold tracking-tight text-foreground"
+        >
+          Current order
+        </h2>
+        <span className="numeric shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+          {itemCount} {itemCount === 1 ? "item" : "items"}
+        </span>
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              disabled={!hasDraft || freeOrderLoading || savedBill?.busy || savedBill?.pending}
+              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-destructive disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent"
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" /> Clear cart
+            </button>
+          </DialogTrigger>
+          <DialogContent
+            className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-lg"
+            onCloseAutoFocus={(event) => {
+              if (!hasDraft) {
+                event.preventDefault();
+                orderHeading.current?.focus({ preventScroll: true });
+              }
+            }}
+          >
+            <DialogHeader className="pr-5 text-left">
+              <DialogTitle>Clear cart?</DialogTitle>
+              <DialogDescription>
+                {savedBill
+                  ? "This discards only the unsent items and notes. The saved bill won’t change."
+                  : "This removes the draft’s items, notes, table, customer, and any discounts or rewards. Saved orders won’t change."}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="flex-row justify-end gap-2 sm:space-x-0">
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </DialogClose>
+              <DialogClose asChild>
+                <Button type="button" variant="destructive" onClick={clearCart}>
+                  Clear cart
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </header>
 
-          {/* Order type segmented control */}
+      <div
+        inert={savedBill?.busy || savedBill?.pending}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
+        {savedBill && (
+          <div className="flex min-h-[52px] items-center justify-between gap-2 border-b border-border px-4 py-2">
+            <div className="min-w-0">
+              <p className="wrap-anywhere text-sm font-bold">
+                {savedBill.order.table_name_snapshot ||
+                  `Table ${savedBill.order.table_number_snapshot ?? ""}`}
+              </p>
+              <p className="text-xs text-muted-foreground">Saved bill #{savedBill.order.id}</p>
+            </div>
+            <button
+              type="button"
+              onClick={savedBill.onClose}
+              disabled={hasDraft}
+              className="min-h-[44px] shrink-0 rounded-lg px-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-40"
+            >
+              Leave bill
+            </button>
+          </div>
+        )}
+        <div className={savedBill ? "hidden" : "space-y-1 border-b border-border px-4 py-2"}>
           <div
             role="group"
             aria-label="Order type"
-            className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-muted/60 p-1"
+            className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-0.5"
           >
             {[
               { key: "dine-in", label: "Dine in" },
@@ -465,72 +576,52 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
             ))}
           </div>
 
-          {/* Table selector for dine-in */}
-          {fulfillmentType === "dine-in" && tables.length > 0 && <TableSelector />}
+          {isDineIn && tables.length > 0 && (
+            <button
+              type="button"
+              onClick={onChooseTable}
+              className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            >
+              <Armchair className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">
+                {selectedTable
+                  ? selectedTable.name || `Table ${selectedTable.table_number}`
+                  : "Choose table"}
+              </span>
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </button>
+          )}
 
-          {/* Customer link */}
-          <div>
-            {linkedCustomer ? (
-              <div className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-primary/4 px-3 py-2">
-                <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <User className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {linkedCustomer.full_name}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {linkedCustomer.phone || linkedCustomer.email || "No contact"}
-                    {linkedCustomer.membership_number && ` · ${linkedCustomer.membership_number}`}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2 text-xs">
-                    <span className="flex items-center gap-1 font-semibold text-amber-600">
-                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                      {linkedCustomer.loyalty_points} pts
-                    </span>
-                    <span className="text-muted-foreground">
-                      {linkedCustomer.total_orders}{" "}
-                      {linkedCustomer.total_orders === 1 ? "previous order" : "previous orders"}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-col gap-1">
-                  <button
-                    onClick={() => setShowCustomerSearch(true)}
-                    disabled={offline}
-                    title={offlineTitle}
-                    className="min-h-[44px] rounded-lg px-2 text-right text-xs font-bold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Change
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPickedCustomer(null);
-                      setSelectedCustomer(null);
-                    }}
-                    className="min-h-[44px] rounded-lg px-2 text-right text-xs font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    Remove
-                  </button>
-                </div>
+          {linkedCustomer && (
+            <div className="flex min-h-[44px] items-center gap-2 px-2 text-sm">
+              <User className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{linkedCustomer.full_name}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {linkedCustomer.phone || linkedCustomer.email || "No contact"} ·{" "}
+                  {linkedCustomer.loyalty_points} pts
+                </p>
               </div>
-            ) : (
               <button
                 onClick={() => setShowCustomerSearch(true)}
-                disabled={offline || !canManageCustomers}
-                title={!canManageCustomers ? "No permission to manage customers" : offlineTitle}
-                className="flex min-h-[48px] w-full items-center gap-2.5 rounded-lg border border-border bg-card px-3 text-left transition-colors hover:border-primary/30 hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-card"
+                disabled={offline}
+                title={offlineTitle}
+                className="min-h-[44px] shrink-0 rounded-lg px-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-40"
               >
-                <div className="grid size-7 shrink-0 place-items-center rounded-md bg-muted">
-                  <User className="h-4 w-4 text-muted-foreground" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">Link customer</p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                Change
               </button>
-            )}
-          </div>
+              <button
+                onClick={() => {
+                  setPickedCustomer(null);
+                  setSelectedCustomer(null);
+                }}
+                aria-label="Unlink customer"
+                className="grid size-[44px] shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Customer Search Modal */}
@@ -546,178 +637,195 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
         )}
 
         {/* --- Order items --- */}
+        {savedBill && (
+          <section aria-label="Saved items" className="border-b border-border px-4 py-3">
+            <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              Saved items
+            </h3>
+            <ul className="divide-y divide-border">
+              {savedItems.map((item) => (
+                <li key={item.id} className="flex justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0 wrap-anywhere">
+                    <p className="font-semibold">
+                      {item.quantity} × {item.name}
+                    </p>
+                    {item.options?.length ? (
+                      <p className="text-xs text-muted-foreground">
+                        {item.options.map((option) => option.option_name).join(", ")}
+                      </p>
+                    ) : null}
+                    {item.special_instructions && (
+                      <p className="text-xs text-muted-foreground">{item.special_instructions}</p>
+                    )}
+                  </div>
+                  <span className="numeric shrink-0 font-semibold">
+                    {formatCurrency(Number(item.subtotal), currencySymbol)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="border-b border-border">
           {isEmpty ? (
-            <div className="m-4 flex min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 px-3 py-4 text-center sm:mx-5">
-              <ShoppingBag className="mb-2 size-5 text-primary" aria-hidden="true" />
-              <p className="text-sm font-bold text-foreground">No items yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Tap a menu item to start the order.
-              </p>
-            </div>
+            !savedBill && (
+              <div className="m-4 flex min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 px-3 py-4 text-center sm:mx-5">
+                <ShoppingBag className="mb-2 size-5 text-primary" aria-hidden="true" />
+                <p className="text-sm font-bold text-foreground">No items yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Tap a menu item to start the order.
+                </p>
+              </div>
+            )
           ) : (
-            <div className="divide-y divide-border">
+            <ul
+              aria-label={savedBill ? "Unsent items" : "Order items"}
+              className="divide-y divide-border"
+            >
+              {savedBill && (
+                <li className="px-4 pt-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                  Unsent items
+                </li>
+              )}
               {cart.map((item, idx) => {
                 const meta =
                   item.menu_item_id != null ? menuItemById.get(item.menu_item_id) : undefined;
                 const optionsText = meta ? lineSelectionsText(meta, item.selections ?? []) : "";
                 return (
-                  <div
+                  <li
                     key={item.key ?? `${item.menu_item_id}-${idx}`}
-                    className="flex items-start gap-2.5 px-4 py-3 sm:px-5"
+                    className="px-4 pt-2.5 pb-1.5"
                   >
-                    {/* Thumbnail */}
-                    <div className="hidden size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground min-[360px]:grid">
-                      {meta?.image_url ? (
-                        <img
-                          src={meta.image_url}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          crossOrigin="anonymous"
-                        />
-                      ) : item.is_custom ? (
-                        <Sparkles className="h-5 w-5 text-muted-foreground" />
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 wrap-anywhere text-sm leading-snug font-bold text-foreground">
+                        {item.name}
+                        {item.is_custom && (
+                          <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+                            · Custom
+                          </span>
+                        )}
+                      </p>
+                      {item.price === 0 || item.is_free ? (
+                        <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-bold text-success">
+                          FREE
+                        </span>
                       ) : (
-                        <ShoppingBag className="size-4" aria-hidden="true" />
+                        <p className="numeric max-w-[45%] wrap-anywhere text-right text-sm font-bold text-foreground">
+                          {formatCurrency(item.subtotal, currencySymbol)}
+                        </p>
                       )}
                     </div>
-
-                    {/* Details */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 wrap-anywhere text-sm leading-snug font-bold text-foreground">
-                          {item.name}
-                        </p>
-                        {item.price === 0 || item.is_free ? (
-                          <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-bold text-success">
-                            FREE
-                          </span>
-                        ) : (
-                          <p className="numeric shrink-0 text-sm font-bold text-foreground">
-                            {formatCurrency(item.subtotal, currencySymbol)}
-                          </p>
-                        )}
-                      </div>
-                      <p className="numeric text-xs text-muted-foreground">
-                        {item.is_free
-                          ? `Free · normally ${formatCurrency(item.subtotal, currencySymbol)}`
-                          : item.price === 0
-                            ? "No charge"
-                            : `${formatCurrency(item.price, currencySymbol)} each`}
+                    {optionsText ? (
+                      <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground/90">
+                        {optionsText}
                       </p>
-                      {optionsText ? (
-                        <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground/90">
-                          {optionsText}
-                        </p>
-                      ) : null}
-                      {item.is_custom ? (
-                        <span className="mt-0.5 inline-block rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                          Custom
-                        </span>
-                      ) : null}
-                      {item.special_instructions ? (
-                        <p className="mt-0.5 wrap-anywhere text-xs italic text-muted-foreground/90">
-                          &ldquo;{item.special_instructions}&rdquo;
-                        </p>
-                      ) : null}
+                    ) : null}
 
-                      {/* Quantity controls */}
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {item.special_instructions ? (
+                      <p className="mt-0.5 wrap-anywhere text-xs italic text-muted-foreground/90">
+                        &ldquo;{item.special_instructions}&rdquo;
+                      </p>
+                    ) : null}
+
+                    <div className="mt-1 flex items-center gap-2">
+                      <div className="flex shrink-0 items-center rounded-lg bg-muted/65">
                         <button
-                          onClick={() => setEditingKey(item.key)}
-                          disabled={!meta && !item.is_custom}
-                          title={
-                            item.is_custom
-                              ? "Edit this custom item"
-                              : "Edit item options and instructions"
+                          onClick={() =>
+                            item.quantity > 1
+                              ? updateCartItemQty(idx, item.quantity - 1)
+                              : removeItemFromCart(idx)
                           }
-                          aria-label={`Edit ${item.name}`}
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                          title={item.quantity > 1 ? "Decrease quantity" : "Remove item"}
+                          aria-label={
+                            item.quantity > 1
+                              ? `Decrease ${item.name} quantity`
+                              : `Remove ${item.name}`
+                          }
+                          className="grid size-[44px] place-items-center rounded-l-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
                         >
-                          <Pencil className="h-3.5 w-3.5" /> Edit
+                          <Minus className="h-4 w-4" />
                         </button>
-                        <div className="flex items-center rounded-lg border border-border bg-muted/40">
-                          <button
-                            onClick={() =>
-                              item.quantity > 1
-                                ? updateCartItemQty(idx, item.quantity - 1)
-                                : removeItemFromCart(idx)
-                            }
-                            title={item.quantity > 1 ? "Decrease quantity" : "Remove item"}
-                            aria-label={
-                              item.quantity > 1
-                                ? `Decrease ${item.name} quantity`
-                                : `Remove ${item.name}`
-                            }
-                            className="grid size-[44px] place-items-center rounded-l-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </button>
-                          <span className="numeric min-w-5 text-center text-sm font-bold text-foreground">
-                            {item.quantity}
-                          </span>
-                          <button
-                            onClick={() => updateCartItemQty(idx, item.quantity + 1)}
-                            title="Increase quantity"
-                            aria-label={`Increase ${item.name} quantity`}
-                            className="grid size-[44px] place-items-center rounded-r-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
+                        <span className="numeric min-w-5 text-center text-sm font-bold text-foreground">
+                          {item.quantity}
+                        </span>
                         <button
-                          onClick={() => removeItemFromCart(idx)}
-                          title="Remove item"
-                          aria-label={`Remove ${item.name}`}
-                          className="grid size-[44px] place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => updateCartItemQty(idx, item.quantity + 1)}
+                          title="Increase quantity"
+                          aria-label={`Increase ${item.name} quantity`}
+                          className="grid size-[44px] place-items-center rounded-r-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Plus className="h-4 w-4" />
                         </button>
-                        {canGiveFree && item.price > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => toggleFree(idx)}
-                            disabled={offline}
-                            aria-pressed={Boolean(item.is_free)}
-                            title={
-                              offlineTitle ??
-                              (item.is_free ? "Charge for this item again" : "Give this item free")
-                            }
-                            className={`flex min-h-[44px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                              item.is_free
-                                ? "border-success bg-success text-white"
-                                : "border-success/40 bg-success/10 text-success hover:bg-success/20"
-                            }`}
-                          >
-                            <Gift className="h-3.5 w-3.5" />
-                            <span>{item.is_free ? "Free ✓" : "Free"}</span>
-                          </button>
-                        )}
-                        {fulfillmentType === "dine-in" && !item.is_custom && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedMinusStockItem({
-                                name: item.name,
-                                menu_item_id: item.menu_item_id,
-                                quantity: item.quantity,
-                              });
-                              setShowMinusStock(true);
-                            }}
-                            disabled={offline}
-                            title={offlineTitle ?? "Minus stock for this item"}
-                            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <PackageMinus className="h-3.5 w-3.5" />
-                            <span>Minus Stock</span>
-                          </button>
-                        )}
                       </div>
+                      <span className="numeric min-w-0 flex-1 wrap-anywhere text-xs text-muted-foreground">
+                        {item.price > 0 && (item.is_free || item.quantity > 1)
+                          ? `${formatCurrency(item.price, currencySymbol)} each${item.is_free ? " before comp" : ""}`
+                          : null}
+                      </span>
+                      <DropdownMenu.Root>
+                        <DropdownMenu.Trigger
+                          aria-label={`Actions for ${item.name}`}
+                          className="grid size-[44px] shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                        >
+                          <Ellipsis className="size-5" aria-hidden="true" />
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.Content
+                            align="end"
+                            sideOffset={4}
+                            collisionPadding={8}
+                            className="z-50 min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                          >
+                            {(meta || item.is_custom) && (
+                              <DropdownMenu.Item
+                                onSelect={() => setEditingKey(item.key)}
+                                className={lineActionStyle}
+                              >
+                                <Pencil aria-hidden="true" /> Edit item
+                              </DropdownMenu.Item>
+                            )}
+                            {canGiveFree && item.price > 0 && (
+                              <DropdownMenu.Item
+                                disabled={offline}
+                                title={offlineTitle}
+                                onSelect={() => toggleFree(idx)}
+                                className={lineActionStyle}
+                              >
+                                <Gift aria-hidden="true" />{" "}
+                                {item.is_free ? "Charge for item" : "Give item free"}
+                              </DropdownMenu.Item>
+                            )}
+                            {isDineIn && !item.is_custom && (
+                              <DropdownMenu.Item
+                                disabled={offline}
+                                title={offlineTitle}
+                                onSelect={() => {
+                                  setSelectedMinusStockItem({
+                                    name: item.name,
+                                    menu_item_id: item.menu_item_id,
+                                    quantity: item.quantity,
+                                  });
+                                  setShowMinusStock(true);
+                                }}
+                                className={lineActionStyle}
+                              >
+                                <PackageMinus aria-hidden="true" /> Minus stock
+                              </DropdownMenu.Item>
+                            )}
+                            <DropdownMenu.Item
+                              onSelect={() => removeItemFromCart(idx)}
+                              className={`${lineActionStyle} text-destructive`}
+                            >
+                              <Trash2 aria-hidden="true" /> Remove item
+                            </DropdownMenu.Item>
+                          </DropdownMenu.Content>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Root>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
 
@@ -762,221 +870,283 @@ export default function CartPanel({ onCheckout, onDiscount, onRedeemOffer }: Car
           />
         )}
 
-        {/* ── Notes ── */}
         {!isEmpty && (
-          <div className="px-4 py-1 sm:px-5">
-            <button
-              onClick={() => setShowNotes(!showNotes)}
-              className="flex min-h-[44px] items-center gap-2 rounded-lg text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              {showNotes ? "Hide note" : cartNotes ? "Edit order note" : "Add order note"}
-            </button>
-            {showNotes && (
-              <textarea
-                value={cartNotes}
-                onChange={(e) => setCartNotes(e.target.value)}
-                placeholder="No sugar, extra hot..."
-                rows={2}
-                className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-ember focus:outline-none focus:ring-1 focus:ring-ember"
-              />
-            )}
-          </div>
+          <details className="group border-b border-border px-4">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold hover:text-primary [&::-webkit-details-marker]:hidden">
+              <span>Price breakdown</span>
+              {(pendingOffer || pendingDiscount) && (
+                <span className="numeric ml-auto text-xs text-success">
+                  −{formatCurrency(pricing.discountValue, currencySymbol)}
+                </span>
+              )}
+              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="space-y-1.5 pb-3">
+              <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+                <span>Subtotal</span>
+                <span className="numeric font-medium text-foreground">
+                  {formatCurrency(subtotal, currencySymbol)}
+                </span>
+              </div>
+              {pendingOffer && (
+                <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Ticket className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {pendingOffer.customerFirstName
+                        ? `${pendingOffer.customerFirstName}'s offer`
+                        : "Offer"}
+                      : {pendingOffer.summary}
+                    </span>
+                    <button
+                      onClick={() => setPendingOffer(null)}
+                      className="shrink-0 text-[11px] font-medium text-ember hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </span>
+                  <span className="numeric shrink-0 font-medium text-success">
+                    -{formatCurrency(pricing.discountValue, currencySymbol)}
+                  </span>
+                </div>
+              )}
+              {pendingOffer ? null : pendingDiscount ? (
+                <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <Percent className="h-3.5 w-3.5" />
+                    {discountLabel}
+                    <button
+                      onClick={() => setPendingDiscount(null)}
+                      className="text-[11px] font-medium text-ember hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </span>
+                  <span className="numeric font-medium text-success">
+                    -{formatCurrency(pricing.discountValue, currencySymbol)}
+                  </span>
+                </div>
+              ) : null}
+              {pricing.charges.map((charge) => (
+                <div
+                  key={charge.kind}
+                  className="flex items-center justify-between text-[13px] text-muted-foreground"
+                >
+                  <span>{charge.label}</span>
+                  <span className="numeric font-medium text-foreground">
+                    {formatCurrency(charge.amount, currencySymbol)}
+                  </span>
+                </div>
+              ))}
+              {taxBreakdown.map((item, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between text-[13px] text-muted-foreground"
+                >
+                  <span>
+                    {item.name} ({item.rate}%){pricing.pricesIncludeTax ? " incl." : ""}
+                  </span>
+                  <span className="numeric font-medium text-foreground">
+                    {formatCurrency(item.amount, currencySymbol)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </details>
         )}
 
-        {/* ── Pricing summary ── */}
-        <div className="space-y-1.5 border-t border-border px-4 py-3 sm:px-5">
-          <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-            <span>Subtotal</span>
-            <span className="numeric font-medium text-foreground">
-              {formatCurrency(subtotal, currencySymbol)}
-            </span>
-          </div>
-          {pendingOffer && (
-            <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <Ticket className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  {pendingOffer.customerFirstName
-                    ? `${pendingOffer.customerFirstName}'s offer`
-                    : "Offer"}
-                  : {pendingOffer.summary}
+        {hasOrderTools && (
+          <details className="group px-4">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold hover:text-primary [&::-webkit-details-marker]:hidden">
+              <span>More order actions{cartNotes ? " · Note added" : ""}</span>
+              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            {!isEmpty && (
+              <label className="mb-3 block text-xs font-semibold text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <MessageSquare className="size-3.5" aria-hidden="true" /> Order note
                 </span>
+                <textarea
+                  value={cartNotes}
+                  onChange={(e) => setCartNotes(e.target.value)}
+                  placeholder="Special instructions…"
+                  rows={2}
+                  className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm font-normal text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </label>
+            )}
+            <div className="grid grid-cols-2 gap-2 pb-3">
+              {!linkedCustomer && canManageCustomers && (
                 <button
-                  onClick={() => setPendingOffer(null)}
-                  className="shrink-0 text-[11px] font-medium text-ember hover:underline"
+                  onClick={() => setShowCustomerSearch(true)}
+                  disabled={offline}
+                  title={offlineTitle}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-medium text-muted-foreground hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Remove
+                  <User className="size-3.5" aria-hidden="true" /> Link customer
                 </button>
-              </span>
-              <span className="numeric shrink-0 font-medium text-success">
-                -{formatCurrency(pricing.discountValue, currencySymbol)}
-              </span>
-            </div>
-          )}
-          {pendingOffer ? null : pendingDiscount ? (
-            <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Percent className="h-3.5 w-3.5" />
-                {discountLabel}
+              )}
+              {canAddCustom && (
                 <button
-                  onClick={() => setPendingDiscount(null)}
-                  className="text-[11px] font-medium text-ember hover:underline"
+                  onClick={() => setShowCustomSheet(true)}
+                  title="Add a one-off item with your own price"
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
                 >
-                  Remove
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Add Custom Item
                 </button>
-              </span>
-              <span className="numeric font-medium text-success">
-                -{formatCurrency(pricing.discountValue, currencySymbol)}
-              </span>
+              )}
+              {!savedBill && !isEmpty && posSettings?.receipt_printing_enabled && (
+                <button
+                  onClick={handlePrintBill}
+                  disabled={printingBill}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {printingBill ? "Printing..." : "Print Bill"}
+                </button>
+              )}
+              {canApplyDiscount &&
+                (posSettings?.discounts_enabled ||
+                  (!isEmpty && !pendingOffer && !pendingDiscount)) && (
+                  <button
+                    onClick={onDiscount}
+                    disabled={offline}
+                    title={offlineTitle}
+                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Percent className="h-3.5 w-3.5" />
+                    Apply Discount
+                  </button>
+                )}
+              {canManageRewards && (
+                <button
+                  onClick={onRedeemOffer}
+                  disabled={offline}
+                  title={offlineTitle}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Ticket className="h-3.5 w-3.5" />
+                  Redeem
+                </button>
+              )}
+              {!savedBill && !isEmpty && canCreateOrders && canGiveFree && (
+                <button
+                  onClick={() => setShowFreeConfirm(true)}
+                  disabled={offline}
+                  title={offlineTitle}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-success/40 bg-success/10 px-2 text-xs font-medium text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Gift className="h-3.5 w-3.5" />
+                  Staff Free
+                </button>
+              )}
+              {isDineIn && !savedBill && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMinusStockItem(null);
+                    setShowMinusStock(true);
+                  }}
+                  disabled={offline}
+                  title={offlineTitle}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20 shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <PackageMinus className="h-3.5 w-3.5" />
+                  Minus Stock
+                </button>
+              )}
             </div>
-          ) : canApplyDiscount ? (
-            <button
-              onClick={onDiscount}
-              disabled={offline}
-              title={offlineTitle}
-              className="flex min-h-[44px] w-full items-center justify-between rounded-lg text-[13px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <span className="flex items-center gap-1.5">
-                <Percent className="h-3.5 w-3.5" />
-                Discount
-              </span>
-              <span className="font-bold text-primary">Add</span>
-            </button>
-          ) : null}
-          {pricing.charges.map((charge) => (
-            <div
-              key={charge.kind}
-              className="flex items-center justify-between text-[13px] text-muted-foreground"
-            >
-              <span>{charge.label}</span>
-              <span className="numeric font-medium text-foreground">
-                {formatCurrency(charge.amount, currencySymbol)}
-              </span>
-            </div>
-          ))}
-          {taxBreakdown.map((item, i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between text-[13px] text-muted-foreground"
-            >
-              <span>
-                {item.name} ({item.rate}%){pricing.pricesIncludeTax ? " incl." : ""}
-              </span>
-              <span className="numeric font-medium text-foreground">
-                {formatCurrency(item.amount, currencySymbol)}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {/* Order tools stay scrollable so only checkout needs to be pinned. */}
-        <div className="border-t border-border px-4 py-3 sm:px-5">
-          {(canAddCustom ||
-            (!isEmpty && posSettings?.receipt_printing_enabled) ||
-            (posSettings?.discounts_enabled && canApplyDiscount) ||
-            canManageRewards ||
-            (!isEmpty && canCreateOrders && canGiveFree) ||
-            fulfillmentType === "dine-in") && (
-            <h3 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-              Order actions
-            </h3>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            {canAddCustom && (
-              <button
-                onClick={() => setShowCustomSheet(true)}
-                title="Add a one-off item with your own price"
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Add Custom Item
-              </button>
-            )}
-            {!isEmpty && posSettings?.receipt_printing_enabled && (
-              <button
-                onClick={handlePrintBill}
-                disabled={printingBill}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                {printingBill ? "Printing..." : "Print Bill"}
-              </button>
-            )}
-            {posSettings?.discounts_enabled && canApplyDiscount && (
-              <button
-                onClick={onDiscount}
-                disabled={offline}
-                title={offlineTitle}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Percent className="h-3.5 w-3.5" />
-                Apply Discount
-              </button>
-            )}
-            {canManageRewards && (
-              <button
-                onClick={onRedeemOffer}
-                disabled={offline}
-                title={offlineTitle}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Ticket className="h-3.5 w-3.5" />
-                Redeem
-              </button>
-            )}
-            {!isEmpty && canCreateOrders && canGiveFree && (
-              <button
-                onClick={() => setShowFreeConfirm(true)}
-                disabled={offline}
-                title={offlineTitle}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-success/40 bg-success/10 px-2 text-xs font-medium text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Gift className="h-3.5 w-3.5" />
-                Staff Free
-              </button>
-            )}
-            {fulfillmentType === "dine-in" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMinusStockItem(null);
-                  setShowMinusStock(true);
-                }}
-                disabled={offline}
-                title={offlineTitle}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20 shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <PackageMinus className="h-3.5 w-3.5" />
-                Minus Stock
-              </button>
-            )}
-          </div>
-        </div>
+          </details>
+        )}
       </div>
 
-      <footer className="shrink-0 space-y-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+      <footer className="shrink-0 space-y-2 border-t border-dashed border-primary/25 bg-primary/5 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
-            Order total
+            {savedBill ? "Saved bill total" : "Order total"}
           </span>
           <span className="numeric wrap-anywhere text-right text-2xl font-extrabold tracking-tight text-foreground">
-            {formatCurrency(total, currencySymbol)}
+            {formatCurrency(
+              savedBill ? Number(savedBill.order.total_amount) : total,
+              currencySymbol,
+            )}
           </span>
         </div>
-        <button
-          onClick={onCheckout}
-          disabled={isEmpty || !canCreateOrders}
-          title={!canCreateOrders ? "No permission to create orders" : undefined}
-          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-        >
-          <Check className="h-5 w-5" strokeWidth={2.5} />
-          {!canCreateOrders
-            ? "No permission to create orders"
-            : isEmpty
-              ? "Add items to place order"
-              : "Place order"}
-        </button>
+        {savedBill ? (
+          <>
+            {!isEmpty && (
+              <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+                <span>Unsent items estimate</span>
+                <span className="numeric">{formatCurrency(total, currencySymbol)}</span>
+              </div>
+            )}
+            {savedBill.error && (
+              <p role="alert" className="text-xs text-destructive">
+                {savedBill.error}
+              </p>
+            )}
+            {!savedBill.error && savedBill.pending && !savedBill.busy && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Retry sending to confirm the previous submission.
+              </p>
+            )}
+            {!savedBill.error && savedBill.order.payment_status !== "unpaid" && (
+              <p className="text-xs text-muted-foreground">
+                {savedBill.order.payment_status === "paid"
+                  ? "This bill is already paid."
+                  : "Review the payment status in Orders."}
+              </p>
+            )}
+            {offline && (
+              <p className="text-xs text-muted-foreground">
+                Reconnect to send items or take payment.
+              </p>
+            )}
+            {!isEmpty || savedBill.pending ? (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={!savedBill.canAppend || savedBill.busy}
+                onClick={savedBill.onSend}
+              >
+                {savedBill.busy
+                  ? "Sending…"
+                  : savedBill.pending
+                    ? "Retry sending items"
+                    : "Send added items"}
+              </Button>
+            ) : (
+              <Button
+                ref={checkoutButtonRef}
+                type="button"
+                className="w-full"
+                disabled={!savedBill.canPay || savedBill.busy || Boolean(cartNotes)}
+                onClick={savedBill.onPay}
+              >
+                {savedBill.busy ? "Checking bill…" : "Pay bill"}
+              </Button>
+            )}
+          </>
+        ) : (
+          <button
+            ref={checkoutButtonRef}
+            type="submit"
+            form={checkoutFormId}
+            disabled={isEmpty || !canCreateOrders}
+            title={!canCreateOrders ? "No permission to create orders" : undefined}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+          >
+            {!canCreateOrders
+              ? "No permission to create orders"
+              : isEmpty
+                ? "Add items to continue"
+                : isDineIn
+                  ? "Place order · Pay later"
+                  : "Continue to payment"}
+            {!isEmpty && canCreateOrders && <ArrowRight className="size-4" aria-hidden="true" />}
+          </button>
+        )}
       </footer>
 
       {/* ── Staff Free Order Confirmation ── */}

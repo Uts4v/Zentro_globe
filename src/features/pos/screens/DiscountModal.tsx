@@ -23,6 +23,7 @@ export type DiscountTarget = {
 
 interface DiscountModalProps {
   open: boolean;
+  contained?: boolean;
   /** For an existing order, receives the bill as the server re-priced it. */
   onApplied: (pricing?: PosBillPricing) => void;
   onClose: () => void;
@@ -46,6 +47,7 @@ interface DiscountModalProps {
  */
 export default function DiscountModal({
   open,
+  contained = false,
   onApplied,
   onClose,
   order,
@@ -227,6 +229,9 @@ export default function DiscountModal({
     await doSubmit();
   }
 
+  const overlayClass = `${contained ? "absolute p-2" : "fixed"} inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm`;
+  const panelClass = `${contained ? "max-h-full overflow-y-auto" : "mx-4"} w-full max-w-sm rounded-3xl bg-card p-6 shadow-2xl`;
+
   // ── Manager PIN verification overlay ──
   if (needsApproval) {
     return (
@@ -234,9 +239,9 @@ export default function DiscountModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="discount-manager-title"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+        className={overlayClass}
       >
-        <div className="mx-4 w-full max-w-sm rounded-3xl bg-card p-6 shadow-2xl">
+        <div className={panelClass}>
           <div className="mb-4 flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-full bg-amber-100">
               <Lock className="h-5 w-5 text-amber-600" />
@@ -321,13 +326,8 @@ export default function DiscountModal({
 
   // ── Main discount form ──
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="discount-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-    >
-      <div className="mx-4 w-full max-w-sm rounded-3xl bg-card p-6 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-labelledby="discount-title" className={overlayClass}>
+      <div className={panelClass}>
         {/* Header */}
         <div className="mb-5 flex items-center justify-between">
           <h3 id="discount-title" className="text-base font-bold text-foreground">

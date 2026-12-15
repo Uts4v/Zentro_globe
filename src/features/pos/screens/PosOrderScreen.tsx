@@ -1,25 +1,91 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useId, useRef } from "react";
 import { usePosStore } from "../store";
 import { loadPosBootstrap } from "../offline/loader";
+import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { formatCurrency } from "@/shared/lib/currency";
 import { usePosCartPricing } from "../hooks/usePosCartPricing";
+import { useTableBill } from "../hooks/useTableBill";
 import MenuGrid from "./MenuGrid";
 import CartPanel from "./CartPanel";
+import UnpaidBillsPanel from "./UnpaidBillsPanel";
 import PaymentSheet from "./PaymentSheet";
+import CollectPaymentSheet from "./CollectPaymentSheet";
 import DiscountModal from "./DiscountModal";
 import LoyaltyRedeemModal from "./LoyaltyRedeemModal";
 import IncomingOrdersPanel from "./IncomingOrdersPanel";
 import WaiterCallPanel from "./WaiterCallPanel";
-import { Loader2, AlertTriangle, ArrowLeft, ChevronRight, ShoppingBag } from "lucide-react";
+import { Loader2, AlertTriangle, ChevronRight, ShoppingBag } from "lucide-react";
 
 export default function PosOrderScreen() {
   const bootstrap = usePosStore((s) => s.bootstrap);
   const merchant = usePosStore((s) => s.merchant);
+  const isDineIn = usePosStore((s) => s.fulfillmentType === "dine-in");
   const [loading, setLoading] = useState(!merchant);
   const [error, setError] = useState<string | null>(null);
-  const [showPayment, setShowPayment] = useState(false);
+  const [panel, setPanel] = useState<"menu" | "order" | "checkout" | "bills" | "table-payment">(
+    "menu",
+  );
+  const [showTables, setShowTables] = useState(false);
+  const [checkoutAttempt, setCheckoutAttempt] = useState(0);
   const [showDiscount, setShowDiscount] = useState(false);
   const [showRedeem, setShowRedeem] = useState(false);
+  const orderPanel = useRef<HTMLElement>(null);
+  const orderButton = useRef<HTMLButtonElement>(null);
+  const billsButton = useRef<HTMLButtonElement>(null);
+  const tablesButton = useRef<HTMLButtonElement>(null);
+  const checkoutButton = useRef<HTMLButtonElement>(null);
+  const focusAfterChange = useRef<
+    "panel" | "order-button" | "bills-button" | "tables-button" | "checkout-button" | null
+  >(null);
+  const checkoutFormId = useId();
+  const showCheckout = panel === "checkout";
+  const showBills = panel === "bills";
+  const showTablePayment = panel === "table-payment";
+  const replacingCart = (showCheckout && isDineIn) || showBills;
+  const canViewBills = hasStaffPermission("orders.view") && hasStaffPermission("payments.take");
+  const tableBill = useTableBill();
+  const savedOrder = tableBill.order;
+
+  useEffect(() => {
+    const next = focusAfterChange.current;
+    if (!next) return;
+    focusAfterChange.current = null;
+    const trigger =
+      next === "order-button"
+        ? orderButton.current
+        : next === "bills-button"
+          ? billsButton.current
+          : next === "tables-button"
+            ? tablesButton.current
+            : next === "checkout-button"
+              ? checkoutButton.current
+              : null;
+    (trigger?.getClientRects().length ? trigger : orderPanel.current)?.focus({
+      preventScroll: true,
+    });
+  }, [panel]);
+
+  function showPanel(
+    next: typeof panel,
+    focus: NonNullable<typeof focusAfterChange.current> = "panel",
+  ) {
+    focusAfterChange.current = focus;
+    setPanel(next);
+  }
+
+  function leaveCheckout(next: "menu" | "order") {
+    setCheckoutAttempt((attempt) => attempt + 1);
+    showPanel(next, next === "menu" ? "order-button" : isDineIn ? "panel" : "checkout-button");
+  }
+
+  function openTables() {
+    setShowTables(true);
+    if (panel === "menu") {
+      tablesButton.current?.focus();
+    } else {
+      showPanel("menu", "tables-button");
+    }
+  }
 
   useEffect(() => {
     if (merchant) {
@@ -78,46 +144,105 @@ export default function PosOrderScreen() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background min-[820px]:flex-row">
-      {/* Center: menu workspace */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        inert={showCheckout || showTablePayment || replacingCart || tableBill.busy}
+        className={`min-h-0 min-w-0 flex-1 flex-col ${panel === "menu" ? "flex" : "hidden min-[820px]:flex"}`}
+      >
         <div className="max-h-[22dvh] shrink-0 overflow-y-auto px-4 empty:hidden sm:px-6">
           <WaiterCallPanel />
           <IncomingOrdersPanel />
         </div>
         <div className="min-h-0 flex-1">
-          <MenuGrid />
+          <MenuGrid
+            showTables={showTables}
+            onShowTablesChange={setShowTables}
+            tablesButtonRef={tablesButton}
+            onSelectTable={tableBill.select}
+            canAddItems={!savedOrder || (tableBill.canAppend && !tableBill.pending)}
+            onOpenBills={
+              canViewBills && !tableBill.pending && !tableBill.selecting
+                ? () => showPanel("bills")
+                : undefined
+            }
+            billsButtonRef={billsButton}
+          />
         </div>
+        {panel === "menu" && (
+          <MobileOrderButton buttonRef={orderButton} onOpen={() => showPanel("order")} />
+        )}
       </div>
 
-      {/* Right: current order panel */}
       <aside
+        ref={orderPanel}
+        id="pos-order-ticket"
+        tabIndex={-1}
         aria-label="Order ticket"
-        className="hidden w-[clamp(20rem,34vw,27rem)] shrink-0 border-l border-border min-[820px]:block"
+        className={`min-h-0 min-w-0 flex-1 flex-col bg-card outline-none min-[820px]:flex min-[820px]:w-[clamp(22rem,36vw,29rem)] min-[820px]:flex-none min-[820px]:border-l min-[820px]:border-border ${panel === "menu" ? "hidden" : "flex"}`}
       >
-        <CartPanel
-          onCheckout={() => setShowPayment(true)}
-          onDiscount={() => setShowDiscount(true)}
-          onRedeemOffer={() => setShowRedeem(true)}
-        />
+        <div
+          inert={showCheckout || showTablePayment || tableBill.selecting}
+          className={replacingCart ? "hidden" : "min-h-0 flex-1"}
+        >
+          <CartPanel
+            onBackToMenu={() => showPanel("menu", "order-button")}
+            onChooseTable={openTables}
+            checkoutFormId={checkoutFormId}
+            checkoutButtonRef={checkoutButton}
+            onDiscount={() => setShowDiscount(true)}
+            onRedeemOffer={() => setShowRedeem(true)}
+            savedBill={
+              savedOrder
+                ? {
+                    order: savedOrder,
+                    busy: tableBill.busy,
+                    pending: Boolean(tableBill.pending),
+                    error: tableBill.error,
+                    canAppend: tableBill.canAppend,
+                    canPay: tableBill.canPay,
+                    onSend: tableBill.sendItems,
+                    onPay: async () => {
+                      if (await tableBill.preparePayment()) setPanel("table-payment");
+                    },
+                    onClose: tableBill.close,
+                  }
+                : undefined
+            }
+          />
+        </div>
+        {!savedOrder && (
+          <PaymentSheet
+            key={checkoutAttempt}
+            open={showCheckout}
+            checkoutFormId={checkoutFormId}
+            onStart={() => {
+              if (isDineIn) showPanel("checkout");
+              else setPanel("checkout");
+            }}
+            onBack={() => leaveCheckout("order")}
+            onDone={() => leaveCheckout("menu")}
+          />
+        )}
+        {showTablePayment && savedOrder && (
+          <CollectPaymentSheet
+            inline
+            verifyTableBill
+            order={savedOrder}
+            onClose={() => showPanel("order", "checkout-button")}
+            onPaid={() => {
+              tableBill.close();
+              showPanel("menu", "order-button");
+            }}
+            onBillChanged={(figures) =>
+              usePosStore.setState({ tableBill: { ...savedOrder, ...figures } })
+            }
+          />
+        )}
+        {showBills && canViewBills && (
+          <UnpaidBillsPanel onBack={() => showPanel("menu", "bills-button")} />
+        )}
       </aside>
 
-      {/* Mobile cart drawer toggle */}
-      <MobileCartButton
-        onCheckout={() => setShowPayment(true)}
-        onDiscount={() => setShowDiscount(true)}
-        onRedeemOffer={() => setShowRedeem(true)}
-      />
-
       <LoyaltyRedeemModal open={showRedeem} onClose={() => setShowRedeem(false)} />
-
-      {/* Payment sheet */}
-      <PaymentSheet
-        open={showPayment}
-        onClose={() => setShowPayment(false)}
-        onPaid={() => {
-          // Refresh orders
-        }}
-      />
 
       {/* Discount modal */}
       {showDiscount && (
@@ -134,142 +259,40 @@ export default function PosOrderScreen() {
   );
 }
 
-// ── Mobile order bar and drawer ──────────────────────────────────────────────
-function MobileCartButton({
-  onCheckout,
-  onDiscount,
-  onRedeemOffer,
+function MobileOrderButton({
+  buttonRef,
+  onOpen,
 }: {
-  onCheckout: () => void;
-  onDiscount: () => void;
-  onRedeemOffer: () => void;
+  buttonRef: React.Ref<HTMLButtonElement>;
+  onOpen: () => void;
 }) {
   const cart = usePosStore((s) => s.cart);
+  const tableBill = usePosStore((s) => s.tableBill);
   const posSettings = usePosStore((s) => s.posSettings);
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
   const currencySymbol = posSettings?.currency_symbol || "Rs";
-
-  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const grandTotal = usePosCartPricing().totalValue;
-  const fulfillmentType = usePosStore((s) => s.fulfillmentType);
-  const tables = usePosStore((s) => s.tables);
-  const selectedTableId = usePosStore((s) => s.selectedTableId);
-  const pickTable = fulfillmentType === "dine-in" && tables.length > 0;
-  const tableName = tables.find((t) => t.id === selectedTableId)?.name;
-
-  useEffect(() => {
-    if (open) backRef.current?.focus();
-  }, [open]);
-
-  function returnToMenu() {
-    setOpen(false);
-    triggerRef.current?.focus();
-  }
+  const count = [...(tableBill?.items ?? []), ...cart].reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
+  const draftTotal = usePosCartPricing().totalValue;
+  const grandTotal = tableBill ? Number(tableBill.total_amount) : draftTotal;
 
   return (
-    <>
-      {/* Keep table selection reachable before the first item is added. */}
-      <div className="shrink-0 border-t border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] min-[820px]:hidden">
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          aria-label={
-            count === 0 && pickTable && !tableName ? "Choose table" : "Open current order"
-          }
-          className="flex min-h-[52px] w-full items-center gap-3 rounded-xl bg-primary px-4 py-2 text-left text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <ShoppingBag className="size-5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold">
-              View order{count > 0 ? ` · ${count}` : ""}
-            </span>
-            {pickTable && (
-              <span className="block truncate text-xs">{tableName ?? "Choose table"}</span>
-            )}
-          </span>
-          {count > 0 && (
-            <span className="numeric shrink-0 text-sm font-bold">
-              {formatCurrency(grandTotal, currencySymbol)}
-            </span>
-          )}
-          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Mobile cart drawer */}
-      {open && (
-        <div className="fixed inset-0 z-50 min-[820px]:hidden">
-          <div className="absolute inset-0 bg-black/50" />
-          <div className="absolute bottom-0 left-0 right-0 top-0 flex">
-            <div className="flex-1" onClick={returnToMenu} />
-            <div
-              role="dialog"
-              aria-label="Order ticket"
-              className="flex h-full min-h-0 w-104 max-w-full flex-col bg-card shadow-xl"
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" && event.key !== "Tab") return;
-                const ticket = event.currentTarget;
-                // Product and customer dialogs can open from the ticket, some through a portal.
-                const childDialog = [...document.querySelectorAll('[role="dialog"]')].some(
-                  (dialog) => dialog !== ticket && dialog.getClientRects().length > 0,
-                );
-                if (childDialog) return;
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  returnToMenu();
-                } else {
-                  const controls = [
-                    ...ticket.querySelectorAll<HTMLElement>(
-                      'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
-                    ),
-                  ].filter((control) => control.getClientRects().length > 0);
-                  const first = controls[0];
-                  const last = controls.at(-1);
-                  if (
-                    (event.shiftKey && event.target === first) ||
-                    (!event.shiftKey && event.target === last)
-                  ) {
-                    event.preventDefault();
-                    (event.shiftKey ? last : first)?.focus();
-                  }
-                }
-              }}
-            >
-              {/* On a phone the drawer fills the screen, so it needs its own way back. */}
-              <button
-                ref={backRef}
-                type="button"
-                onClick={returnToMenu}
-                className="flex min-h-[48px] shrink-0 items-center gap-2 border-b border-border px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to menu
-              </button>
-              <div className="min-h-0 flex-1">
-                <CartPanel
-                  onCheckout={() => {
-                    setOpen(false);
-                    onCheckout();
-                  }}
-                  onDiscount={() => {
-                    setOpen(false);
-                    onDiscount();
-                  }}
-                  onRedeemOffer={() => {
-                    setOpen(false);
-                    onRedeemOffer();
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+    <div className="shrink-0 border-t border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] min-[820px]:hidden">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={onOpen}
+        aria-controls="pos-order-ticket"
+        className="flex min-h-[52px] w-full items-center gap-3 rounded-xl bg-primary px-4 py-2 text-left text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <ShoppingBag className="size-5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1">View order{count > 0 ? ` · ${count}` : ""}</span>
+        {count > 0 && (
+          <span className="numeric text-right">{formatCurrency(grandTotal, currencySymbol)}</span>
+        )}
+        <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
