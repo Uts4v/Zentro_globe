@@ -83,7 +83,7 @@ export default function StaffDailyReportScreen() {
         <p className="text-sm text-destructive">{error}</p>
         <button
           onClick={loadReport}
-          className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90"
+          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           <RefreshCw className="h-4 w-4" />
           Retry
@@ -200,7 +200,7 @@ export default function StaffDailyReportScreen() {
                         <tr key={s.worker_id} className="border-b border-border/50 last:border-0">
                           <td className="p-4">
                             <div className="flex items-center gap-3">
-                              <div className="grid h-9 w-9 place-items-center rounded-full bg-ink text-xs font-bold text-white">
+                              <div className="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                                 {s.worker_name?.charAt(0) || "?"}
                               </div>
                               <div>
@@ -292,7 +292,7 @@ export default function StaffDailyReportScreen() {
             {data.staff.map((s) => (
               <div key={s.worker_id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="mb-3 flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-full bg-ink text-sm font-bold text-white">
+                  <div className="grid h-10 w-10 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                     {s.worker_name?.charAt(0) || "?"}
                   </div>
                   <div>

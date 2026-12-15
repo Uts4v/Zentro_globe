@@ -142,7 +142,7 @@ export default function ZReportScreen() {
         <button
           onClick={() => loadReport()}
           aria-label="Refresh"
-          className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90"
+          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           <RefreshCw className="h-4 w-4" />
           Retry
@@ -188,7 +188,7 @@ export default function ZReportScreen() {
           </button>
           <button
             onClick={handlePrint}
-            className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90"
+            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             <Printer className="h-4 w-4" />
             Print
@@ -336,7 +336,7 @@ export default function ZReportScreen() {
                     className="flex items-center justify-between rounded-xl bg-muted/50 px-4 py-2"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                         {i + 1}
                       </span>
                       <div>

@@ -96,7 +96,7 @@ export default function PendingOfflineKOTs() {
                 {tableNumber != null ? (
                   <span
                     title={tableName || `Table ${tableNumber}`}
-                    className="numeric grid h-7 shrink-0 place-items-center rounded-md bg-ink px-2 text-[11px] font-bold text-white"
+                    className="numeric grid h-7 shrink-0 place-items-center rounded-md bg-primary px-2 text-[11px] font-bold text-primary-foreground"
                   >
                     #{tableNumber}
                   </span>

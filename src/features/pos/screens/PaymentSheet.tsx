@@ -1032,7 +1032,7 @@ export default function PaymentSheet({
             <div className="border-b border-border px-6 py-4 text-center">
               <button
                 onClick={() => printKOT(placedKot)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-6 py-2.5 text-sm font-bold text-white hover:opacity-90"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Ticket className="h-4 w-4" />
                 Print KOT
@@ -1087,7 +1087,7 @@ export default function PaymentSheet({
             )}
           </div>
           {receiptData?.kot_number && (
-            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-extrabold text-white">
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-extrabold text-primary-foreground">
               <Ticket className="h-3.5 w-3.5" />
               KOT #{String(receiptData.kot_number).padStart(3, "0")}
             </span>
@@ -1115,7 +1115,7 @@ export default function PaymentSheet({
                           },
                     )
                   }
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-6 py-2.5 text-sm font-bold text-white hover:opacity-90"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
                 >
                   <Ticket className="h-4 w-4" />
                   {receiptData.kot_number

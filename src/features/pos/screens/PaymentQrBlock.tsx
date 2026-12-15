@@ -56,7 +56,7 @@ export default function PaymentQrBlock({
           alt={`${qr.name} payment QR`}
           className="aspect-square w-full object-contain"
         />
-        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-white">
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
           <Maximize2 className="h-3 w-3" aria-hidden="true" />
           Make bigger
         </span>

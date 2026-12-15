@@ -314,7 +314,7 @@ export default function DiscountModal({
             <button
               onClick={handleManagerVerify}
               disabled={!managerWorker || managerPin.length < 4 || verifyingManager}
-              className="flex-1 rounded-xl bg-ink py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+              className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
             >
               {verifyingManager ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Approve"}
             </button>
@@ -348,7 +348,7 @@ export default function DiscountModal({
             onClick={() => setType("percentage")}
             className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition-colors ${
               type === "percentage"
-                ? "bg-ink text-white"
+                ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
             }`}
           >
@@ -359,7 +359,7 @@ export default function DiscountModal({
             onClick={() => setType("fixed")}
             className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition-colors ${
               type === "fixed"
-                ? "bg-ink text-white"
+                ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
             }`}
           >
@@ -419,7 +419,7 @@ export default function DiscountModal({
                 onClick={() => setTargetMode("order")}
                 className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors ${
                   targetMode === "order"
-                    ? "bg-ink text-white"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >
@@ -430,7 +430,7 @@ export default function DiscountModal({
                 onClick={() => setTargetMode("items")}
                 className={`flex-1 rounded-xl py-2 text-xs font-semibold transition-colors ${
                   targetMode === "items"
-                    ? "bg-ink text-white"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >

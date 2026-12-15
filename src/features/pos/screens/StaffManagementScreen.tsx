@@ -223,7 +223,7 @@ export default function StaffManagementScreen() {
           <div className="mt-4 flex justify-center">
             <Link
               to="/pos"
-              className="rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-white"
+              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
             >
               Back to Terminal
             </Link>
@@ -260,7 +260,7 @@ export default function StaffManagementScreen() {
             resetForm();
             setShowCreate(true);
           }}
-          className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           <Plus className="h-4 w-4" />
           Add Worker
@@ -542,7 +542,7 @@ export default function StaffManagementScreen() {
                       }}
                       className={`flex-1 rounded-xl py-2 text-xs font-medium transition-colors ${
                         newRole === r.value
-                          ? "bg-ink text-white"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-muted text-muted-foreground hover:bg-muted/80"
                       }`}
                     >
@@ -615,7 +615,7 @@ export default function StaffManagementScreen() {
               <button
                 onClick={handleCreate}
                 disabled={!newName.trim() || newPin.length < 4 || creating}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-ink py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
               >
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Worker"}
               </button>
@@ -715,7 +715,9 @@ function Checkbox({
       />
       <div
         className={`grid h-5 w-5 place-items-center rounded-md border transition-colors ${
-          checked ? "border-ink bg-ink text-white" : "border-border bg-background"
+          checked
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-background"
         }`}
       >
         {checked && <Check className="h-3.5 w-3.5" />}

@@ -219,7 +219,7 @@ export function PunchCardModal({
                     }}
                     className={`h-9 w-9 rounded-xl flex items-center justify-center text-lg transition-all ${
                       stampIcon === emoji
-                        ? "bg-ink text-white scale-110"
+                        ? "bg-primary text-primary-foreground scale-110"
                         : "bg-mist hover:bg-gray-200"
                     }`}
                   >

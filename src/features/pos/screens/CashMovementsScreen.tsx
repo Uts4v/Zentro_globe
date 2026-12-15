@@ -138,7 +138,7 @@ export default function CashMovementsScreen() {
               setError(null);
               setSuccess(false);
             }}
-            className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/90"
+            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             <Plus className="h-4 w-4" />
             New Entry
@@ -251,7 +251,7 @@ export default function CashMovementsScreen() {
                         }}
                         className={`flex-1 rounded-xl px-3 py-2.5 text-xs font-medium capitalize transition-colors ${
                           formType === t
-                            ? "bg-ink text-white"
+                            ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
                         }`}
                       >
@@ -315,7 +315,7 @@ export default function CashMovementsScreen() {
                   <button
                     onClick={handleSubmit}
                     disabled={submitting || !amount}
-                    className="flex-1 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-ink/90 disabled:opacity-50"
+                    className="flex-1 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-50"
                   >
                     {submitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Record"}
                   </button>

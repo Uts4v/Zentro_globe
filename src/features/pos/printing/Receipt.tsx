@@ -165,7 +165,7 @@ export default function Receipt({
       {showPrintButton && (
         <button
           onClick={handlePrint}
-          className="no-print mb-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          className="no-print mb-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           Print {data.type === "receipt" ? "Receipt" : "Bill"}
         </button>

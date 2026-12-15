@@ -1572,7 +1572,7 @@ export default function OrderDetailScreen({
                   aria-current={n === page ? "page" : undefined}
                   className={`h-9 min-w-9 rounded-xl px-3 text-sm font-medium ${
                     n === page
-                      ? "bg-ink text-white"
+                      ? "bg-primary text-primary-foreground"
                       : "border border-border text-muted-foreground hover:bg-muted"
                   }`}
                 >
@@ -1863,7 +1863,7 @@ function AddItemsModal({
                         <button
                           onClick={() => changeQty(inCart.key, 1)}
                           aria-label={`Add one ${item.name}`}
-                          className="grid h-9 w-9 place-items-center rounded-md bg-ink text-white"
+                          className="grid h-9 w-9 place-items-center rounded-md bg-primary text-primary-foreground"
                         >
                           <Plus className="h-4 w-4" />
                         </button>

@@ -47,7 +47,7 @@ export function LoyaltyQrPage() {
               className="mx-auto h-14 w-14 rounded-2xl object-cover"
             />
           ) : (
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink text-xl text-white">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary text-xl text-primary-foreground">
               ☕
             </div>
           )}

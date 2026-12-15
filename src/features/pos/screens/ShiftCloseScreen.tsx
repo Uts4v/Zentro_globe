@@ -148,7 +148,7 @@ export default function ShiftCloseScreen({ onShiftClosed, onCancel }: ShiftClose
           <div className="mt-6 space-y-3">
             <a
               href={`/pos/reports/z-report?shift_id=${closedShiftId}`}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-sm font-bold text-white hover:opacity-90"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-4 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
             >
               <FileText className="h-4 w-4" />
               View Z-Report
@@ -308,7 +308,7 @@ export default function ShiftCloseScreen({ onShiftClosed, onCancel }: ShiftClose
               onClick={() => setClosingCash(String(amt))}
               className={`min-h-[44px] flex-1 rounded-xl px-1 py-2.5 text-sm font-medium transition-colors ${
                 cash === amt
-                  ? "bg-ink text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}
             >
@@ -347,7 +347,7 @@ export default function ShiftCloseScreen({ onShiftClosed, onCancel }: ShiftClose
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-sm font-bold text-white transition-colors hover:opacity-90 disabled:opacity-40"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-4 text-sm font-bold text-primary-foreground transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-40"
         >
           {loading ? (
             <>

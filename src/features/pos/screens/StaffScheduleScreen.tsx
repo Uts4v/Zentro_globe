@@ -131,7 +131,7 @@ export default function StaffScheduleScreen() {
           </button>
           <button
             onClick={() => setShowAdd(true)}
-            className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             <Plus className="h-4 w-4" />
             Add Shift
@@ -278,7 +278,7 @@ export default function StaffScheduleScreen() {
               <button
                 onClick={handleCreate}
                 disabled={!newWorkerId || !newDate || creating}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-ink py-2.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
               >
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}
               </button>

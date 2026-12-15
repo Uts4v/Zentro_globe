@@ -301,7 +301,7 @@ export default function TableOrderScreen() {
             setOrderPlaced(false);
             setNotes("");
           }}
-          className="mt-8 rounded-2xl bg-ink px-8 py-3 text-sm font-bold text-white hover:opacity-90"
+          className="mt-8 rounded-2xl bg-primary px-8 py-3 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           Order More
         </button>
@@ -338,7 +338,7 @@ export default function TableOrderScreen() {
           {cartCount > 0 && (
             <div className="relative">
               <ShoppingCart className="h-5 w-5 text-ink" />
-              <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] font-bold text-white">
+              <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
                 {cartCount}
               </span>
             </div>
@@ -364,7 +364,9 @@ export default function TableOrderScreen() {
               key={cat}
               onClick={() => setActiveCategory(cat)}
               className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                activeCategory === cat ? "bg-ink text-white" : "bg-muted text-muted-foreground"
+                activeCategory === cat
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground"
               }`}
             >
               {cat}
@@ -438,7 +440,7 @@ export default function TableOrderScreen() {
                             addSimple(item);
                           }
                         }}
-                        className="grid h-6 w-6 place-items-center rounded-full bg-ink text-white"
+                        className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -518,7 +520,7 @@ export default function TableOrderScreen() {
             <button
               onClick={placeOrder}
               disabled={placing}
-              className="flex items-center gap-2 rounded-2xl bg-ink px-6 py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+              className="flex items-center gap-2 rounded-2xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
             >
               {placing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

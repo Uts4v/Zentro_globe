@@ -146,7 +146,7 @@ export default function DebitTopupModal({ open, account, onDone, onClose }: Debi
               onClick={() => setAmount(String(amt))}
               className={`flex-1 min-h-[44px] rounded-xl py-2.5 text-xs font-medium transition-colors ${
                 numAmount === amt
-                  ? "bg-ink text-white"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}
             >
@@ -173,7 +173,7 @@ export default function DebitTopupModal({ open, account, onDone, onClose }: Debi
         <button
           onClick={handleSubmit}
           disabled={!canSubmit}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
         >
           {loading ? (
             <>

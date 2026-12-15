@@ -237,7 +237,7 @@ function OfflineUnavailable() {
         <div className="mt-5 flex justify-center gap-3">
           <Link
             to="/pos"
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-ink px-5 text-sm font-bold text-white hover:opacity-90"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-(--primary-hover)"
           >
             Take an order
           </Link>
@@ -457,7 +457,7 @@ export default function PosLayout() {
           <p className="mt-2 text-sm text-muted-foreground">{initError}</p>
           <button
             onClick={() => window.location.reload()}
-            className="mt-4 rounded-xl bg-ink px-6 py-2.5 text-sm font-medium text-white hover:opacity-90"
+            className="mt-4 rounded-xl bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-(--primary-hover)"
           >
             Retry
           </button>
@@ -843,7 +843,7 @@ export default function PosLayout() {
                 <div className="mt-5 flex justify-center gap-3">
                   <Link
                     to="/pos"
-                    className="inline-flex min-h-[44px] items-center rounded-xl bg-ink px-5 text-sm font-bold text-white hover:opacity-90"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-(--primary-hover)"
                   >
                     Back to Terminal
                   </Link>

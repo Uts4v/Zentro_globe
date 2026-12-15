@@ -127,7 +127,9 @@ export default function CashMovementModal({ open, onClose, onRecorded }: CashMov
                 key={mt.key}
                 onClick={() => setType(mt.key)}
                 className={`flex flex-col items-center gap-1.5 rounded-xl p-3 text-xs font-medium transition-colors ${
-                  active ? "bg-ink text-white" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -197,7 +199,7 @@ export default function CashMovementModal({ open, onClose, onRecorded }: CashMov
           <button
             onClick={handleSubmit}
             disabled={loading || amt <= 0}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-sm font-bold text-white transition-colors hover:opacity-90 disabled:opacity-40"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-40"
           >
             {loading ? (
               <>

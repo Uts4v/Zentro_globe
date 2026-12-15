@@ -155,7 +155,7 @@ export default function CreditSaleModal({ open, account, orderId, onDone, onClos
             <button
               onClick={handleSubmit}
               disabled={loading || !amount}
-              className="w-full rounded-xl bg-ink py-3 text-sm font-bold text-white hover:bg-ink/90 disabled:opacity-50"
+              className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="mx-auto h-4 w-4 animate-spin" />

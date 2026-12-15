@@ -352,7 +352,7 @@ export default function IncomingOrdersPanel() {
                       <button
                         onClick={searchCustomer}
                         disabled={custSearching || custSearch.length < 2}
-                        className="rounded-lg bg-ink px-2 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-40"
+                        className="rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
                       >
                         {custSearching ? <Loader2 className="h-3 w-3 animate-spin" /> : "Search"}
                       </button>
@@ -448,7 +448,7 @@ export default function IncomingOrdersPanel() {
                     )}
                     <button
                       onClick={() => handleMarkReady(order)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-ink py-2 text-xs font-bold text-white hover:opacity-90"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary py-2 text-xs font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
                     >
                       Mark Ready
                     </button>

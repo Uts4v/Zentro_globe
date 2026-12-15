@@ -293,7 +293,7 @@ export default function MinusStockModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex-1 rounded-xl bg-ink py-2.5 text-sm font-bold text-white hover:opacity-90 transition-opacity"
+                  className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] transition-colors"
                 >
                   Done
                 </button>

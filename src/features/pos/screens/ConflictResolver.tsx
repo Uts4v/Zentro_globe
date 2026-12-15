@@ -187,7 +187,7 @@ export default function ConflictResolver() {
                       <button
                         onClick={() => resolve("order", String(order.id), "keep_client")}
                         disabled={resolving === order.uuid}
-                        className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-3 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
+                        className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
                       >
                         <Smartphone className="h-3.5 w-3.5" />
                         Keep Offline
@@ -234,7 +234,7 @@ export default function ConflictResolver() {
                       <button
                         onClick={() => resolve("payment", payment.id, "keep_client")}
                         disabled={resolving === payment.id}
-                        className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-3 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
+                        className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
                       >
                         <Smartphone className="h-3.5 w-3.5" />
                         Keep Offline

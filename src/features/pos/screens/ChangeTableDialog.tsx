@@ -337,7 +337,7 @@ export default function ChangeTableDialog({
               type="button"
               onClick={handleMove}
               disabled={!selected || moving}
-              className="inline-flex min-h-[44px] flex-[1.4] items-center justify-center gap-2 rounded-xl bg-ink text-sm font-bold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] flex-[1.4] items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {moving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

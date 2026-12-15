@@ -93,7 +93,7 @@ export default function FreeItemPinDialog({ subject, onSubmit, onClose }: FreeIt
           <button
             type="submit"
             disabled={pin.length < 4 || busy}
-            className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-ink text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+            className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground hover:bg-(--primary-hover) disabled:opacity-40"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Give free"}
           </button>

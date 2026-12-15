@@ -101,7 +101,7 @@ export default function AccountList({
         </div>
         <button
           onClick={tab === "debit" ? onCreateDebit : onCreateCredit}
-          className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white hover:opacity-90"
+          className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           <UserPlus className="h-4 w-4" />
           New Account
@@ -115,7 +115,9 @@ export default function AccountList({
             key={t}
             onClick={() => setTab(t)}
             className={`rounded-xl px-4 py-2 text-sm font-medium capitalize transition-colors ${
-              tab === t ? "bg-ink text-white" : "bg-muted text-muted-foreground hover:bg-muted/80"
+              tab === t
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:bg-muted/80"
             }`}
           >
             {t === "debit" ? "Debit (Wallet)" : "Credit"}
@@ -174,7 +176,7 @@ export default function AccountList({
                 key={account.id}
                 className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4"
               >
-                <div className="grid h-12 w-12 place-items-center rounded-full bg-ink text-lg font-bold text-white">
+                <div className="grid h-12 w-12 place-items-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
                   {(account.contact_name || "?").charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
