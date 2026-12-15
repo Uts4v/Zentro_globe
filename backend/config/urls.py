@@ -40,5 +40,5 @@ urlpatterns = [
     ),
 ]
 
-if settings.DEBUG:
-    urlpatterns.insert(2, path("__db__/", db_browser, name="db_browser"))
+# Superuser-only DB explorer (read-only). Available in all environments.
+urlpatterns.insert(2, path("__db__/", db_browser, name="db_browser"))
