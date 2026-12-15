@@ -1,5 +1,5 @@
-import AccountList from "@/features/pos/screens/AccountList";
-import { PosAccountDialogs } from "../components/PosAccountDialogs";
+import AccountList from "@/features/pos/accounts/AccountList";
+import { PosAccountDialogs } from "./PosAccountDialogs";
 import { DebitAccount, CreditAccount } from "@/features/pos/api";
 import { useState } from "react";
 

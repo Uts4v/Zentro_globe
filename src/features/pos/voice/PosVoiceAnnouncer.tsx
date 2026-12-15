@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { subscribePosOrderFeed } from "../orders/feed";
-import { handleOrderEvents } from "../voice/coordinator";
+import { handleOrderEvents } from "./coordinator";
 
 /**
  * Headless coordinator: mounts once per terminal, starts the shared order feed

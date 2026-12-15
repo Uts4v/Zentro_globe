@@ -9,7 +9,7 @@ import {
   PosOrder,
   PosReceiptData,
 } from "../api";
-import DiscountModal from "./DiscountModal";
+import DiscountModal from "../payments/DiscountModal";
 import { menuApi } from "@/features/catalog/api/menu";
 import { type MenuItem } from "@/shared/types/api.types";
 import { formatCurrency } from "@/shared/lib/currency";
@@ -20,8 +20,11 @@ import ProductDetailSheet, {
 } from "@/features/catalog/components/ProductDetailSheet";
 import Receipt from "../printing/Receipt";
 import { printKOT, kotTicketFromReceipt, kotTicketFromKOT } from "../printing/kot-markup";
-import RefundModal from "./RefundModal";
-import CollectPaymentSheet, { billFromPricing, type BillFigures } from "./CollectPaymentSheet";
+import RefundModal from "../payments/RefundModal";
+import CollectPaymentSheet, {
+  billFromPricing,
+  type BillFigures,
+} from "../payments/CollectPaymentSheet";
 import {
   ArrowLeft,
   Clock,
@@ -58,7 +61,7 @@ import CustomItemSheet, { type CustomItemDraft } from "./CustomItemSheet";
 import { markLocalBatch } from "../voice/coordinator";
 import CustomerSearchModal from "./CustomerSearchModal";
 import MinusStockModal from "./MinusStockModal";
-import ChangeTableDialog from "./ChangeTableDialog";
+import ChangeTableDialog from "../tables/ChangeTableDialog";
 import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import { toast } from "sonner";
 import { offlineOrders, cachedServerOrders, type OfflineOrder } from "../offline/db";

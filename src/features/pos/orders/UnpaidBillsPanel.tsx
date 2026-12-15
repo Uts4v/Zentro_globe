@@ -6,7 +6,7 @@ import { posListOrdersPaged, type PosOrder, type PosOrdersPage } from "../api";
 import { useOnlineStatus } from "../offline/hooks";
 import { tableLabel } from "../printing/table-label";
 import { usePosStore } from "../store";
-import CollectPaymentSheet from "./CollectPaymentSheet";
+import CollectPaymentSheet from "../payments/CollectPaymentSheet";
 
 const payableStatuses = ["pending", "confirmed", "preparing", "ready", "completed"];
 const payableStatusFilter = payableStatuses.join(",");

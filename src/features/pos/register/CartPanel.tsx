@@ -12,10 +12,10 @@ import FreeItemPinDialog from "./FreeItemPinDialog";
 import { toast } from "sonner";
 import { safeUuid } from "@/shared/lib/utils";
 import { formatCurrency } from "@/shared/lib/currency";
-import { usePosCartPricing } from "../hooks/usePosCartPricing";
+import { usePosCartPricing } from "./usePosCartPricing";
 import { usePendingOfferRefresh } from "../offers";
 import { lineSelectionsText } from "@/shared/lib/menu-utils";
-import CustomerSearchModal from "./CustomerSearchModal";
+import CustomerSearchModal from "../orders/CustomerSearchModal";
 import {
   Armchair,
   ArrowLeft,
@@ -39,9 +39,9 @@ import {
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
-import CustomItemSheet, { type CustomItemDraft } from "./CustomItemSheet";
+import CustomItemSheet, { type CustomItemDraft } from "../orders/CustomItemSheet";
 import type { MenuItemSelectable } from "@/shared/types/api.types";
-import MinusStockModal from "./MinusStockModal";
+import MinusStockModal from "../orders/MinusStockModal";
 import { useOnlineStatus } from "../offline/hooks";
 import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { receiptToEscPos } from "../printing/escpos";

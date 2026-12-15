@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import StaffDailyReportScreen from "@/features/pos/screens/StaffDailyReportScreen";
+import StaffDailyReportScreen from "@/features/pos/reports/StaffDailyReportScreen";
 
 export const Route = createFileRoute("/pos/staff-report")({
   component: StaffDailyReportScreen,

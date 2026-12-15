@@ -1,8 +1,8 @@
-import DebitTopupModal from "@/features/pos/screens/DebitTopupModal";
-import CreditSaleModal from "@/features/pos/screens/CreditSaleModal";
-import CreditRepaymentModal from "@/features/pos/screens/CreditRepaymentModal";
-import CreateDebitAccountModal from "@/features/pos/screens/CreateDebitAccountModal";
-import CreateCreditAccountModal from "@/features/pos/screens/CreateCreditAccountModal";
+import DebitTopupModal from "@/features/pos/accounts/DebitTopupModal";
+import CreditSaleModal from "@/features/pos/accounts/CreditSaleModal";
+import CreditRepaymentModal from "@/features/pos/accounts/CreditRepaymentModal";
+import CreateDebitAccountModal from "@/features/pos/accounts/CreateDebitAccountModal";
+import CreateCreditAccountModal from "@/features/pos/accounts/CreateCreditAccountModal";
 import type { DebitAccount, CreditAccount } from "@/features/pos/api";
 
 type PosAccountDialogsProps = {

@@ -1,5 +1,5 @@
-import { useSyncStatus, useOnlineStatus } from "../offline/hooks";
-import { processSyncQueue, retryDead } from "../offline/sync";
+import { useSyncStatus, useOnlineStatus } from "./hooks";
+import { processSyncQueue, retryDead } from "./sync";
 import { checkConnectivity } from "@/shared/lib/connectivity";
 import { staffSession } from "@/shared/lib/staff-session";
 import { usePosStore } from "../store";

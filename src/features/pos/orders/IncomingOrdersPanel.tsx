@@ -12,7 +12,7 @@ import {
   PosOrder,
   PosCustomer,
 } from "../api";
-import { refreshPosOrderFeed } from "../orders/feed";
+import { refreshPosOrderFeed } from "./feed";
 import { cachedServerOrders } from "../offline/db";
 import {
   Bell,

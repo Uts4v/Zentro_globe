@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { syncQueue } from "../offline/db";
+import { syncQueue } from "./db";
 import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 
 export default function ConflictResolver() {

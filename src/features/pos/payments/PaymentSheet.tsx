@@ -18,7 +18,7 @@ import {
   DebitAccount,
 } from "../api";
 import { formatCurrency, roundMoney } from "@/shared/lib/currency";
-import { usePosCartPricing, type PosCartPricing } from "../hooks/usePosCartPricing";
+import { usePosCartPricing, type PosCartPricing } from "../register/usePosCartPricing";
 import { offlineOrderNumber, receiptPayment } from "../offline/documents";
 import { isOfflineCapableMethod } from "../offline/tenders";
 import { posOffersApi } from "@/features/offers/api/offers";

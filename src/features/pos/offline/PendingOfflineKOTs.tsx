@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Printer, Ticket } from "lucide-react";
-import { offlineOrders, OfflineKOT } from "../offline/db";
+import { offlineOrders, OfflineKOT } from "./db";
 import { printKOT, type KOTTicketData } from "../printing/kot-markup";
 import { tableLabel } from "../printing/table-label";
-import { useOnlineStatus, useSyncRevision } from "../offline/hooks";
+import { useOnlineStatus, useSyncRevision } from "./hooks";
 import { formatCurrency } from "@/shared/lib/currency";
 import { usePosStore } from "../store";
 

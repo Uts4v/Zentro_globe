@@ -8,7 +8,7 @@ import {
   type PosBillPricing,
   ShiftWorker,
 } from "../api";
-import { usePosCartPricing } from "../hooks/usePosCartPricing";
+import { usePosCartPricing } from "../register/usePosCartPricing";
 import { X, Percent, DollarSign, Lock, AlertTriangle, Check, Loader2 } from "lucide-react";
 
 /** One line the cashier can restrict a discount to. */

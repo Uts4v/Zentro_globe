@@ -1,5 +1,5 @@
 import { Outlet, useRouterState } from "@tanstack/react-router";
-import ReportsScreen from "@/features/pos/screens/ReportsScreen";
+import ReportsScreen from "@/features/pos/reports/ReportsScreen";
 
 export function PosReportsLayout() {
   const routerState = useRouterState();
