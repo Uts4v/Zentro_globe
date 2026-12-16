@@ -58,6 +58,7 @@ export default function DiscountModal({
   const setPendingDiscount = usePosStore((s) => s.setPendingDiscount);
   const cartPricing = usePosCartPricing();
   const posSettings = usePosStore((s) => s.posSettings);
+  const discountsEnabled = Boolean(posSettings?.discounts_enabled);
   const currencySymbol = posSettings?.currency_symbol || "Rs";
   const [type, setType] = useState<"percentage" | "fixed">("percentage");
   const [value, setValue] = useState("");
@@ -127,6 +128,7 @@ export default function DiscountModal({
       : cartPricing.subtotalValue;
   const exceedsSubtotal = type === "fixed" && numValue > subtotalValue;
   const canSubmit =
+    discountsEnabled &&
     numValue > 0 &&
     !submitting &&
     !exceedsSubtotal &&
@@ -158,7 +160,7 @@ export default function DiscountModal({
   }
 
   async function doSubmit(authorizedByWorkerId?: string) {
-    if (!currentWorker) return;
+    if (!currentWorker || !usePosStore.getState().posSettings?.discounts_enabled) return;
     setSubmitting(true);
     setError(null);
 
@@ -295,8 +297,10 @@ export default function DiscountModal({
             />
           </div>
 
-          {managerError && (
-            <p className="mb-3 text-center text-xs text-destructive">{managerError}</p>
+          {(!discountsEnabled || managerError) && (
+            <p className="mb-3 text-center text-xs text-destructive">
+              {discountsEnabled ? managerError : "Discounts are turned off in POS settings."}
+            </p>
           )}
 
           <div className="flex gap-2">
@@ -313,8 +317,10 @@ export default function DiscountModal({
             </button>
             <button
               onClick={handleManagerVerify}
-              disabled={!managerWorker || managerPin.length < 4 || verifyingManager}
-              className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
+              disabled={
+                !discountsEnabled || !managerWorker || managerPin.length < 4 || verifyingManager
+              }
+              className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground hover:bg-(--primary-hover) disabled:opacity-40"
             >
               {verifyingManager ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Approve"}
             </button>
@@ -477,7 +483,11 @@ export default function DiscountModal({
         )}
 
         {/* Error */}
-        {error && <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs text-red-600">{error}</div>}
+        {(!discountsEnabled || error) && (
+          <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs text-red-600">
+            {discountsEnabled ? error : "Discounts are turned off in POS settings."}
+          </div>
+        )}
 
         {/* Submit */}
         <button
