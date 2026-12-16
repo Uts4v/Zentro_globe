@@ -716,7 +716,7 @@ class InventoryMovementService:
                     else MovementType.TRANSFER_IN
                 )
                 pair = (
-                    InventoryMovement.objects.select_for_update()
+                    InventoryMovement.objects.select_for_update(of=("self",))
                     .filter(
                         merchant=merchant,
                         source_type=locked.source_type,
