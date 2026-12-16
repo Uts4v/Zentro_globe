@@ -145,7 +145,17 @@ export default function PosOrderScreen() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background min-[820px]:flex-row">
       <div
-        inert={showCheckout || showTablePayment || replacingCart || tableBill.busy}
+        inert={showCheckout || showTablePayment || tableBill.busy}
+        onClickCapture={(event) => {
+          if (
+            showBills &&
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target) &&
+            !billsButton.current?.contains(event.target)
+          ) {
+            setPanel("menu");
+          }
+        }}
         className={`min-h-0 min-w-0 flex-1 flex-col ${panel === "menu" ? "flex" : "hidden min-[820px]:flex"}`}
       >
         <div className="max-h-[22dvh] shrink-0 overflow-y-auto px-4 empty:hidden sm:px-6">
@@ -161,7 +171,7 @@ export default function PosOrderScreen() {
             canAddItems={!savedOrder || (tableBill.canAppend && !tableBill.pending)}
             onOpenBills={
               canViewBills && !tableBill.pending && !tableBill.selecting
-                ? () => showPanel("bills")
+                ? () => (showBills ? showPanel("menu", "bills-button") : showPanel("bills"))
                 : undefined
             }
             billsButtonRef={billsButton}

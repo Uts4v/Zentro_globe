@@ -14,6 +14,7 @@ import {
   DebitAccount,
 } from "../api";
 import Receipt from "../printing/Receipt";
+import { tableLabel } from "../printing/table-label";
 import PaymentQrBlock from "./PaymentQrBlock";
 import SplitPaymentEditor from "./SplitPaymentEditor";
 import {
@@ -690,6 +691,8 @@ export default function CollectPaymentSheet({
     );
   }
 
+  const table = inline ? tableLabel(order.table_name_snapshot, order.table_number_snapshot) : null;
+
   // Payment form
   return renderPayment(
     <div
@@ -717,14 +720,19 @@ export default function CollectPaymentSheet({
         <div
           className={`flex shrink-0 items-center justify-between gap-2 border-b border-border ${inline ? "bg-primary/5 py-4 pr-12 pl-4" : "px-6 py-4"}`}
         >
-          <h3
-            id="collect-payment-title"
-            ref={heading}
-            tabIndex={inline ? -1 : undefined}
-            className="flex-1 text-base font-bold text-foreground"
-          >
-            Collect Payment — Order {orderNumber(order)}
-          </h3>
+          <div className="min-w-0 flex-1">
+            <h3
+              id="collect-payment-title"
+              ref={heading}
+              tabIndex={inline ? -1 : undefined}
+              className="text-base font-bold text-foreground"
+            >
+              Collect Payment — Order {orderNumber(order)}
+            </h3>
+            {table && (
+              <p className="mt-1 wrap-anywhere text-sm font-semibold text-primary">Table {table}</p>
+            )}
+          </div>
           {!inline && (
             <button
               type="button"

@@ -2292,7 +2292,7 @@ def pos_orders(request):
             | Q(table_name_snapshot__icontains=search)
             | Q(_table_number_text__icontains=search)
             | Q(customer__full_name__icontains=search)
-            | Q(customer_name_snapshot__icontains=search)
+            | Q(guest_name_snapshot__icontains=search)
             | Q(customer__user__phone__icontains=search)
         )
 
