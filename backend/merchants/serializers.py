@@ -422,6 +422,7 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
                     seen.add(key)
                     cleaned.append(key)
             attrs["accepted_payment_methods"] = cleaned
+            attrs["payment_methods_configured"] = True
 
         qr_url = attrs.get("payment_qr_url", self.instance.payment_qr_url if self.instance else "")
         qr_enabled = attrs.get(
