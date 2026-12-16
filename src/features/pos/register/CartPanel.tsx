@@ -212,8 +212,7 @@ export default function CartPanel({
   const canMinusStock = isDineIn && !savedBill;
   const hasOrderTools = canPrintBill || canCreateFreeOrder || canMinusStock;
   const canEditNote = !isEmpty && !savedBill?.busy && !savedBill?.pending;
-  const canOpenDiscount =
-    !offline && (posSettings?.discounts_enabled || (!isEmpty && !pendingOffer && !pendingDiscount));
+  const canOpenDiscount = Boolean(posSettings?.discounts_enabled) && !offline;
   const editingLine = cart.find((item) => item.key === editingKey) ?? null;
   const editingMenuItem = editingLine
     ? editingLine.menu_item_id != null
@@ -1097,7 +1096,7 @@ export default function CartPanel({
               size="lg"
               disabled={!canOpenDiscount}
               title={offlineTitle}
-              className={cartActionStyle}
+              className={`${cartActionStyle} disabled:opacity-40`}
               onClick={onDiscount}
             >
               Discount

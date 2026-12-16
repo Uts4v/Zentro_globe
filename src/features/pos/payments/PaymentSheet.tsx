@@ -444,6 +444,15 @@ export default function PaymentSheet({
     let uuid = createdOrderId;
     let orderItems: PosOrder["items"] | null = createdOrderItems;
     let serverTotal: number | null = null;
+    if (
+      pendingDiscount &&
+      (!uuid || discountAppliedTo !== uuid) &&
+      !usePosStore.getState().posSettings?.discounts_enabled
+    ) {
+      throw new Error(
+        "Discounts are turned off. Go back and remove the discount before continuing.",
+      );
+    }
     if (!uuid) {
       const orderRes = await posCreateOrder({
         merchant_id: merchant.id,

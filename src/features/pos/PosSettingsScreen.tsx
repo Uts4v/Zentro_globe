@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { usePosStore } from "./store";
 import { posGetSettings, posUpdateSettings, PosSettings } from "./api";
@@ -13,10 +13,29 @@ import {
   setMerchantNotificationSoundEnabled,
 } from "@/shared/lib/notification-sound";
 
+const featureToggles = [
+  ["pos_enabled", "POS Enabled"],
+  ["offline_pos_enabled", "Offline Mode"],
+  ["credit_accounts_enabled", "Credit Accounts"],
+  ["debit_accounts_enabled", "Debit Accounts"],
+  ["discounts_enabled", "Discounts"],
+  ["shift_management_enabled", "Shift Management"],
+  ["receipt_printing_enabled", "Receipt Printing"],
+] as const;
+
+const editableFields = [
+  ...featureToggles.map(([key]) => key),
+  "max_worker_discount_percent",
+  "manager_approval_threshold",
+  "offline_discounts_allowed",
+  "offline_credit_allowed",
+] as const satisfies readonly (keyof PosSettings)[];
+
 export default function PosSettingsScreen() {
   const posSettings = usePosStore((s) => s.posSettings);
   const setPosSettings = usePosStore((s) => s.setPosSettings);
   const [settings, setSettings] = useState<PosSettings | null>(posSettings);
+  const lastSavedSettings = useRef(posSettings);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [clearCacheOpen, setClearCacheOpen] = useState(false);
@@ -30,6 +49,7 @@ export default function PosSettingsScreen() {
     posGetSettings()
       .then((fresh) => {
         if (cancelled) return;
+        lastSavedSettings.current = fresh;
         setSettings(fresh);
         setPosSettings(fresh);
         setMerchantNotificationSoundEnabled(fresh.notification_sound_enabled);
@@ -44,13 +64,22 @@ export default function PosSettingsScreen() {
 
   async function handleSave() {
     if (!settings) return;
+    // Payment methods and QR settings are managed elsewhere, not by this form.
+    const changes = Object.fromEntries(
+      editableFields
+        .filter((key) => settings[key] !== lastSavedSettings.current?.[key])
+        .map((key) => [key, settings[key]]),
+    );
     setSaving(true);
     setSaved(false);
     try {
-      const updated = await posUpdateSettings(settings);
-      setSettings(updated);
-      setPosSettings(updated);
-      setMerchantNotificationSoundEnabled(updated.notification_sound_enabled);
+      if (Object.keys(changes).length > 0) {
+        const updated = await posUpdateSettings(changes);
+        lastSavedSettings.current = updated;
+        setSettings(updated);
+        setPosSettings(updated);
+        setMerchantNotificationSoundEnabled(updated.notification_sound_enabled);
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
@@ -92,17 +121,7 @@ export default function PosSettingsScreen() {
         <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="mb-4 text-sm font-bold text-foreground">Features</h2>
           <div className="space-y-4">
-            {(
-              [
-                ["pos_enabled", "POS Enabled"],
-                ["offline_pos_enabled", "Offline Mode"],
-                ["credit_accounts_enabled", "Credit Accounts"],
-                ["debit_accounts_enabled", "Debit Accounts"],
-                ["discounts_enabled", "Discounts"],
-                ["shift_management_enabled", "Shift Management"],
-                ["receipt_printing_enabled", "Receipt Printing"],
-              ] as const
-            ).map(([key, label]) => (
+            {featureToggles.map(([key, label]) => (
               <label key={key} className="flex items-center justify-between">
                 <span className="text-sm text-foreground">{label}</span>
                 <button
@@ -320,7 +339,7 @@ export default function PosSettingsScreen() {
           onClick={handleSave}
           disabled={saving || !isOnline}
           title={!isOnline ? "Needs an internet connection to save settings" : undefined}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground hover:bg-(--primary-hover) disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {saved ? "Saved!" : "Save Settings"}
