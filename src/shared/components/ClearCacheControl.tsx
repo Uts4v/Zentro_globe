@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Trash2, TriangleAlert, WifiOff } from "lucide-react";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
   Dialog,
   DialogContent,
@@ -21,9 +22,11 @@ import { clearAppCache, countPendingOfflineSales } from "@/shared/lib/clear-app-
 export function ClearCacheDialog({
   open,
   onOpenChange,
+  merchant = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  merchant?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [pendingSales, setPendingSales] = useState<number | null>(null);
@@ -59,83 +62,102 @@ export function ClearCacheDialog({
     }
   }
 
+  const description =
+    "Removes the copies of Zentro this browser has saved — the POS menu and tables it keeps for offline use, cached files, images and the service worker.";
+  const content = (
+    <>
+      <div className="space-y-3 text-sm">
+        <div className="rounded-2xl bg-mist px-4 py-3 text-xs text-muted-foreground">
+          <p className="mb-1.5 font-semibold text-foreground">This will:</p>
+          <ul className="space-y-1">
+            <li>· Sign out the POS staff account saved on this device</li>
+            <li>· Un-register this device — it rejoins under the merchant you sign into</li>
+            <li>· Delete the POS offline menu, tables and staff saved on this device</li>
+            <li>· Delete cached files, images and fonts</li>
+            <li>· Reinstall the app shell on the next load</li>
+          </ul>
+        </div>
+
+        <div className="rounded-2xl bg-mist px-4 py-3 text-xs text-muted-foreground">
+          <p className="mb-1.5 font-semibold text-foreground">This will not:</p>
+          <ul className="space-y-1">
+            <li>· Sign you out of Google or your account</li>
+            <li>· Delete anything on the server</li>
+            <li>
+              · Delete orders taken offline on this device
+              {pendingSales !== null && pendingSales > 0 && (
+                <span className="font-semibold text-amber-700">
+                  {" "}
+                  — {pendingSales} still waiting to send
+                </span>
+              )}
+            </li>
+          </ul>
+        </div>
+
+        {pendingSales === null && busy && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Checking for unsent offline orders…
+          </p>
+        )}
+
+        {pendingSales !== null && pendingSales > 0 && (
+          <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <WifiOff className="mt-px h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <span>
+              {pendingSales} order or payment from this device has not reached the server yet. Sync
+              it first — clearing will not remove it, but it is safer to let it send.
+            </span>
+          </p>
+        )}
+      </div>
+
+      <DialogFooter className={merchant ? "mt-4 gap-2 sm:gap-2" : "gap-2 sm:gap-2"}>
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          disabled={busy}
+          className="h-12 flex-1 rounded-2xl bg-mist text-sm font-medium text-ink transition-opacity hover:opacity-80"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          disabled={busy}
+          className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          Clear cache
+        </button>
+      </DialogFooter>
+    </>
+  );
+
+  if (merchant) {
+    return (
+      <MerchantModal
+        isOpen={open}
+        title="Clear app cache"
+        description={description}
+        size="max-w-[440px]"
+        dismissible={!busy}
+        onClose={() => onOpenChange(false)}
+      >
+        {content}
+      </MerchantModal>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
       <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
           <DialogTitle className="font-display text-xl text-ink">Clear app cache</DialogTitle>
-          <DialogDescription>
-            Removes the copies of Zentro this browser has saved — the POS menu and tables it keeps
-            for offline use, cached files, images and the service worker.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-3 text-sm">
-          <div className="rounded-2xl bg-mist px-4 py-3 text-xs text-muted-foreground">
-            <p className="mb-1.5 font-semibold text-foreground">This will:</p>
-            <ul className="space-y-1">
-              <li>· Sign out the POS staff account saved on this device</li>
-              <li>· Un-register this device — it rejoins under the merchant you sign into</li>
-              <li>· Delete the POS offline menu, tables and staff saved on this device</li>
-              <li>· Delete cached files, images and fonts</li>
-              <li>· Reinstall the app shell on the next load</li>
-            </ul>
-          </div>
-
-          <div className="rounded-2xl bg-mist px-4 py-3 text-xs text-muted-foreground">
-            <p className="mb-1.5 font-semibold text-foreground">This will not:</p>
-            <ul className="space-y-1">
-              <li>· Sign you out of Google or your account</li>
-              <li>· Delete anything on the server</li>
-              <li>
-                · Delete orders taken offline on this device
-                {pendingSales !== null && pendingSales > 0 && (
-                  <span className="font-semibold text-amber-700">
-                    {" "}
-                    — {pendingSales} still waiting to send
-                  </span>
-                )}
-              </li>
-            </ul>
-          </div>
-
-          {pendingSales === null && busy && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Checking for unsent offline orders…
-            </p>
-          )}
-
-          {pendingSales !== null && pendingSales > 0 && (
-            <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-900">
-              <WifiOff className="mt-px h-3.5 w-3.5 shrink-0 text-amber-600" />
-              <span>
-                {pendingSales} order or payment from this device has not reached the server yet.
-                Sync it first — clearing will not remove it, but it is safer to let it send.
-              </span>
-            </p>
-          )}
-        </div>
-
-        <DialogFooter className="gap-2 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-            className="h-12 flex-1 rounded-2xl bg-mist text-sm font-medium text-ink transition-opacity hover:opacity-80"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            disabled={busy}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-            Clear cache
-          </button>
-        </DialogFooter>
+        {content}
       </DialogContent>
     </Dialog>
   );
@@ -160,7 +182,7 @@ export function ClearCacheRow() {
           </span>
         </span>
       </button>
-      <ClearCacheDialog open={open} onOpenChange={setOpen} />
+      <ClearCacheDialog merchant open={open} onOpenChange={setOpen} />
     </>
   );
 }
@@ -170,10 +192,12 @@ export function ClearCacheNavButton({
   className,
   disabled,
   disabledReason,
+  merchant,
 }: {
   className?: string;
   disabled?: boolean;
   disabledReason?: string;
+  merchant?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -196,7 +220,7 @@ export function ClearCacheNavButton({
         <Trash2 className="h-4 w-4 shrink-0" />
         Clear cache
       </button>
-      <ClearCacheDialog open={open} onOpenChange={setOpen} />
+      <ClearCacheDialog merchant={merchant} open={open} onOpenChange={setOpen} />
     </>
   );
 }

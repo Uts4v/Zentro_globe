@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Mission, MenuItem } from "@/shared/types/api.types";
-import { Modal, FL, inputCls } from "@/shared/components/LoyaltyShared";
+import { FL, inputCls } from "@/shared/components/LoyaltyShared";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 
 export function MissionModal({
   initial,
@@ -23,7 +24,12 @@ export function MissionModal({
   const [restart, setRestart] = useState(initial?.restart_interval ?? "never");
   const [linkedItem, setLinkedItem] = useState(String(initial?.linked_menu_item ?? ""));
   return (
-    <Modal title={initial ? "Edit mission" : "New mission"} onClose={onClose}>
+    <MerchantModal
+      isOpen
+      title={initial ? "Edit mission" : "New mission"}
+      size="max-w-md"
+      onClose={onClose}
+    >
       <div className="space-y-3">
         <FL label="Title">
           <input
@@ -126,6 +132,6 @@ export function MissionModal({
           </button>
         </div>
       </div>
-    </Modal>
+    </MerchantModal>
   );
 }

@@ -659,7 +659,11 @@ function CountSession({ countId }: { countId: number }) {
         busy={busy}
         confirmLabel={c.finish}
         onConfirm={() => act("finish")}
-        body={countedN < all.length ? <p>{c.finishNotAll(all.length - countedN)}</p> : undefined}
+        body={
+          countedN < all.length ? (
+            <span className="block">{c.finishNotAll(all.length - countedN)}</span>
+          ) : undefined
+        }
       />
       <ConfirmDialog
         open={confirm === "approve"}
@@ -668,7 +672,7 @@ function CountSession({ countId }: { countId: number }) {
         busy={busy}
         confirmLabel={c.approve}
         onConfirm={() => act("approve")}
-        body={<p>{c.approveBody}</p>}
+        body={<span className="block">{c.approveBody}</span>}
       />
       <ConfirmDialog
         open={confirm === "cancel"}
@@ -678,7 +682,7 @@ function CountSession({ countId }: { countId: number }) {
         danger
         confirmLabel={c.cancelCount}
         onConfirm={() => act("cancel")}
-        body={<p>{c.cancelConfirm}</p>}
+        body={<span className="block">{c.cancelConfirm}</span>}
       />
     </div>
   );

@@ -193,13 +193,13 @@ export function HistoryScreen() {
         body={
           <>
             {undoing && (
-              <p className="text-base text-foreground">
+              <span className="block text-base text-foreground">
                 {undoing.item}: {friendlyMovementLabel(undoing.movement_type)}{" "}
                 {Number(undoing.quantity_change) >= 0 ? "+" : "−"}
                 {formatQty(Math.abs(Number(undoing.quantity_change)))} {undoing.unit_code}
-              </p>
+              </span>
             )}
-            <p>{hc.undoBody}</p>
+            <span className="block">{hc.undoBody}</span>
           </>
         }
       />

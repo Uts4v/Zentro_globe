@@ -135,6 +135,8 @@ function MenuItemRow({
   busy: boolean;
 }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
+  const confirmDeleteAfterMenuCloses = useRef(false);
   const variantCount = item.groups?.filter((group) => group.kind === "variant").length ?? 0;
   const addOnCount = item.groups?.filter((group) => group.kind === "modifier").length ?? 0;
   const price = Number(item.price) === 0 ? "Free" : formatCurrency(item.price, currencySymbol);
@@ -232,6 +234,7 @@ function MenuItemRow({
               type="button"
               aria-busy={busy}
               aria-label={`Actions for ${item.name}`}
+              ref={actionsTrigger}
             >
               {busy ? (
                 <Loader2 className="animate-spin" aria-hidden="true" />
@@ -245,6 +248,13 @@ function MenuItemRow({
               align="end"
               sideOffset={6}
               collisionPadding={8}
+              onCloseAutoFocus={(event) => {
+                if (!confirmDeleteAfterMenuCloses.current) return;
+                confirmDeleteAfterMenuCloses.current = false;
+                event.preventDefault();
+                actionsTrigger.current?.focus();
+                onDelete();
+              }}
               className="z-50 min-w-44 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             >
               <DropdownMenu.Item asChild className={menuItemStyle}>
@@ -264,7 +274,9 @@ function MenuItemRow({
                 {item.is_available ? "Mark unavailable" : "Mark available"}
               </DropdownMenu.Item>
               <DropdownMenu.Item
-                onSelect={onDelete}
+                onSelect={() => {
+                  confirmDeleteAfterMenuCloses.current = true;
+                }}
                 disabled={busy}
                 className={`${menuItemStyle} text-destructive data-highlighted:text-destructive!`}
               >

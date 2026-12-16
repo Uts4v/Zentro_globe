@@ -12,29 +12,23 @@ import FreeItemPinDialog from "./FreeItemPinDialog";
 import { toast } from "sonner";
 import { safeUuid } from "@/shared/lib/utils";
 import { formatCurrency } from "@/shared/lib/currency";
+import { currencyExponent } from "@/shared/lib/pricing/preview";
 import { usePosCartPricing } from "./usePosCartPricing";
 import { usePendingOfferRefresh } from "../offers";
 import { lineSelectionsText } from "@/shared/lib/menu-utils";
-import CustomerSearchModal from "../orders/CustomerSearchModal";
+import { CustomerLookup } from "../orders/CustomerSearchModal";
 import {
   Armchair,
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
   Ellipsis,
+  FileText,
   Minus,
   Plus,
   Trash2,
-  MessageSquare,
-  ShoppingBag,
-  Percent,
-  Ticket,
-  FileText,
-  User,
   Gift,
   Pencil,
   PackageMinus,
-  Sparkles,
 } from "lucide-react";
 import ProductDetailSheet, {
   type ProductDraft,
@@ -46,14 +40,14 @@ import { useOnlineStatus } from "../offline/hooks";
 import { hasStaffPermission } from "@/shared/lib/staff-session";
 import { receiptToEscPos } from "../printing/escpos";
 import { dispatchPrint } from "../printing/print-bridge";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { Button } from "@/shared/components/ui/button";
+import { Textarea } from "@/shared/components/ui/textarea";
 import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/shared/components/ui/dialog";
@@ -80,6 +74,9 @@ interface CartPanelProps {
 
 const lineActionStyle =
   "flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-2 text-sm outline-none data-[highlighted]:bg-muted data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0";
+const cartActionStyle = "min-w-0 rounded-md px-1 text-xs whitespace-normal disabled:opacity-70";
+const summaryRowStyle = "flex justify-between gap-3";
+const summaryAmountStyle = "numeric shrink-0 text-right";
 
 export default function CartPanel({
   onBackToMenu,
@@ -138,7 +135,7 @@ export default function CartPanel({
 
   const orderHeading = useRef<HTMLHeadingElement>(null);
   const [printingBill, setPrintingBill] = useState(false);
-  const [showCustomerSearch, setShowCustomerSearch] = useState(false);
+  const [changingCustomer, setChangingCustomer] = useState(false);
   const [pickedCustomer, setPickedCustomer] = useState<PosCustomer | null>(null);
   // clearCart() drops the store's customer after an order is placed; only show
   // the card while that customer is still the one attached to the cart.
@@ -150,6 +147,8 @@ export default function CartPanel({
   const [freeOrderError, setFreeOrderError] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [showCustomSheet, setShowCustomSheet] = useState(false);
+  const [showClearCart, setShowClearCart] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
   const [showMinusStock, setShowMinusStock] = useState(false);
   const [selectedMinusStockItem, setSelectedMinusStockItem] = useState<{
     name: string;
@@ -182,9 +181,18 @@ export default function CartPanel({
   // Preview only: the order is priced by the server when it is created.
   const pricing = usePosCartPricing();
   const subtotal = pricing.subtotalValue;
-  const tax = pricing.taxValue;
   const total = pricing.totalValue;
   const taxBreakdown = pricing.taxes;
+  const taxNames = (taxBreakdown.length ? taxBreakdown : (posSettings?.tax_components ?? []))
+    .map(({ name }) => name.trim())
+    .filter(Boolean);
+  const taxLabel = [...new Set(taxNames)].join(" + ") || "VAT";
+  // Show the priced tax and charges as-is, even when they depend on the discount.
+  const totalBeforeDiscount = total + pricing.discountValue;
+  const summaryCurrency = posSettings?.currency_code || currencySymbol;
+  const summaryDecimals = currencyExponent(posSettings?.currency_code || "NPR");
+  const formatSummaryAmount = (amount: number | string) =>
+    formatCurrency(amount, summaryCurrency, summaryDecimals);
   const discountLabel = pendingDiscount
     ? pendingDiscount.type === "percentage"
       ? `Discount (${pendingDiscount.value}%)`
@@ -198,14 +206,25 @@ export default function CartPanel({
   const hasDraft =
     !isEmpty ||
     Boolean(cartNotes || selectedTableId || selectedCustomerId || pendingDiscount || pendingOffer);
-  const hasOrderTools =
-    !isEmpty || canAddCustom || canManageCustomers || canManageRewards || (isDineIn && !savedBill);
+  const canClearCart = hasDraft && !freeOrderLoading && !savedBill?.busy && !savedBill?.pending;
+  const canPrintBill = !savedBill && !isEmpty && posSettings?.receipt_printing_enabled;
+  const canCreateFreeOrder = !savedBill && !isEmpty && canCreateOrders && canGiveFree;
+  const canMinusStock = isDineIn && !savedBill;
+  const hasOrderTools = canPrintBill || canCreateFreeOrder || canMinusStock;
+  const canEditNote = !isEmpty && !savedBill?.busy && !savedBill?.pending;
+  const canOpenDiscount =
+    !offline && (posSettings?.discounts_enabled || (!isEmpty && !pendingOffer && !pendingDiscount));
   const editingLine = cart.find((item) => item.key === editingKey) ?? null;
   const editingMenuItem = editingLine
     ? editingLine.menu_item_id != null
       ? (menuItemById.get(editingLine.menu_item_id) ?? null)
       : null
     : null;
+  const showItemForm = Boolean(editingLine?.is_custom || editingMenuItem);
+
+  function closeItemForm() {
+    setEditingKey(null);
+  }
 
   function handleEditLine(draft: ProductDraft) {
     if (!editingLine) return;
@@ -218,7 +237,6 @@ export default function CartPanel({
       selections: draft.selections,
       special_instructions: draft.specialInstructions,
     });
-    setEditingKey(null);
   }
 
   /** Add a one-off custom line the cashier priced by hand. */
@@ -251,7 +269,6 @@ export default function CartPanel({
       is_custom: true,
       is_free: editingLine.is_free,
     });
-    setEditingKey(null);
   }
 
   async function handlePrintBill() {
@@ -462,7 +479,7 @@ export default function CartPanel({
 
   return (
     <section aria-label="Current order" className="flex h-full min-h-0 flex-col bg-card">
-      <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-t-2 border-b border-t-primary border-b-border bg-primary/5 px-3 min-[820px]:px-4">
+      <header className="relative flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border px-3 min-[820px]:px-4">
         <button
           type="button"
           onClick={onBackToMenu}
@@ -471,57 +488,117 @@ export default function CartPanel({
         >
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <h2
-          ref={orderHeading}
-          tabIndex={-1}
-          className="flex-1 text-lg font-extrabold tracking-tight text-foreground"
-        >
+        <h2 ref={orderHeading} tabIndex={-1} className="sr-only">
           Current order
         </h2>
-        <span className="numeric shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+        {canManageCustomers ? (
+          linkedCustomer && !changingCustomer ? (
+            <div className="flex min-w-0 flex-1 items-center gap-1 text-sm">
+              <p className="min-w-0 flex-1 truncate font-medium">
+                {linkedCustomer.full_name || linkedCustomer.email || linkedCustomer.phone}
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={offline}
+                title={offlineTitle}
+                className="shrink-0 px-2 text-xs"
+                onClick={() => setChangingCustomer(true)}
+              >
+                Change
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setPickedCustomer(null);
+                  setSelectedCustomer(null);
+                }}
+                aria-label="Unlink customer"
+                className="shrink-0 text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            </div>
+          ) : (
+            <CustomerLookup
+              inline
+              autoFocus={changingCustomer && !offline}
+              disabled={offline}
+              onSelect={(customer) => {
+                setPickedCustomer(customer);
+                setSelectedCustomer(customer.id);
+                setChangingCustomer(false);
+                orderHeading.current?.focus({ preventScroll: true });
+              }}
+              onDismiss={() => setChangingCustomer(false)}
+            />
+          )
+        ) : (
+          <div className="flex-1" />
+        )}
+        <span className="numeric shrink-0 text-xs text-muted-foreground">
           {itemCount} {itemCount === 1 ? "item" : "items"}
         </span>
-        <Dialog>
-          <DialogTrigger asChild>
-            <button
-              type="button"
-              disabled={!hasDraft || freeOrderLoading || savedBill?.busy || savedBill?.pending}
-              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-destructive disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent"
-            >
-              <Trash2 className="size-3.5" aria-hidden="true" /> Clear cart
-            </button>
-          </DialogTrigger>
-          <DialogContent
-            className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-lg"
-            onCloseAutoFocus={(event) => {
-              if (!hasDraft) {
-                event.preventDefault();
-                orderHeading.current?.focus({ preventScroll: true });
-              }
-            }}
-          >
-            <DialogHeader className="pr-5 text-left">
-              <DialogTitle>Clear cart?</DialogTitle>
-              <DialogDescription>
-                {savedBill
-                  ? "This discards only the unsent items and notes. The saved bill won’t change."
-                  : "This removes the draft’s items, notes, table, customer, and any discounts or rewards. Saved orders won’t change."}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="flex-row justify-end gap-2 sm:space-x-0">
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <DialogClose asChild>
-                <Button type="button" variant="destructive" onClick={clearCart}>
-                  Clear cart
-                </Button>
-              </DialogClose>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {hasOrderTools && (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label="More order actions"
+                title="More order actions"
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={4}
+                collisionPadding={8}
+                className="z-50 min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+              >
+                {canPrintBill && (
+                  <DropdownMenu.Item
+                    onSelect={handlePrintBill}
+                    disabled={printingBill}
+                    className={lineActionStyle}
+                  >
+                    <FileText aria-hidden="true" />
+                    {printingBill ? "Printing…" : "Print Bill"}
+                  </DropdownMenu.Item>
+                )}
+                {canCreateFreeOrder && (
+                  <DropdownMenu.Item
+                    onSelect={() => setShowFreeConfirm(true)}
+                    disabled={offline}
+                    title={offlineTitle}
+                    className={lineActionStyle}
+                  >
+                    <Gift aria-hidden="true" /> Staff Free
+                  </DropdownMenu.Item>
+                )}
+                {canMinusStock && (
+                  <DropdownMenu.Item
+                    onSelect={() => {
+                      setSelectedMinusStockItem(null);
+                      setShowMinusStock(true);
+                    }}
+                    disabled={offline}
+                    title={offlineTitle}
+                    className={lineActionStyle}
+                  >
+                    <PackageMinus aria-hidden="true" /> Minus Stock
+                  </DropdownMenu.Item>
+                )}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
       </header>
 
       <div
@@ -548,11 +625,7 @@ export default function CartPanel({
           </div>
         )}
         <div className={savedBill ? "hidden" : "space-y-1 border-b border-border px-4 py-2"}>
-          <div
-            role="group"
-            aria-label="Order type"
-            className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-0.5"
-          >
+          <div role="group" aria-label="Order type" className="grid grid-cols-3 gap-1">
             {[
               { key: "dine-in", label: "Dine in" },
               { key: "takeaway", label: "Takeaway" },
@@ -560,15 +633,16 @@ export default function CartPanel({
             ].map(({ key, label }) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => {
                   setFulfillmentType(key);
                   if (key !== "dine-in") setSelectedTable(null);
                 }}
                 aria-pressed={fulfillmentType === key}
-                className={`min-h-[44px] rounded-lg px-1 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
+                className={`min-h-[44px] rounded-md border px-1 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
                   fulfillmentType === key
-                    ? "bg-primary text-primary-foreground focus-visible:outline-primary-foreground"
-                    : "text-foreground hover:bg-card"
+                    ? "border-primary text-primary"
+                    : "border-border hover:bg-muted"
                 }`}
               >
                 {label}
@@ -591,50 +665,7 @@ export default function CartPanel({
               <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
             </button>
           )}
-
-          {linkedCustomer && (
-            <div className="flex min-h-[44px] items-center gap-2 px-2 text-sm">
-              <User className="size-4 shrink-0 text-primary" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{linkedCustomer.full_name}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {linkedCustomer.phone || linkedCustomer.email || "No contact"} ·{" "}
-                  {linkedCustomer.loyalty_points} pts
-                </p>
-              </div>
-              <button
-                onClick={() => setShowCustomerSearch(true)}
-                disabled={offline}
-                title={offlineTitle}
-                className="min-h-[44px] shrink-0 rounded-lg px-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-40"
-              >
-                Change
-              </button>
-              <button
-                onClick={() => {
-                  setPickedCustomer(null);
-                  setSelectedCustomer(null);
-                }}
-                aria-label="Unlink customer"
-                className="grid size-[44px] shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
         </div>
-
-        {/* Customer Search Modal */}
-        {showCustomerSearch && (
-          <CustomerSearchModal
-            onSelect={(customer) => {
-              setPickedCustomer(customer);
-              setSelectedCustomer(customer.id || null);
-              setShowCustomerSearch(false);
-            }}
-            onClose={() => setShowCustomerSearch(false)}
-          />
-        )}
 
         {/* --- Order items --- */}
         {savedBill && (
@@ -668,15 +699,7 @@ export default function CartPanel({
         )}
         <div className="border-b border-border">
           {isEmpty ? (
-            !savedBill && (
-              <div className="m-4 flex min-h-32 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/25 px-3 py-4 text-center sm:mx-5">
-                <ShoppingBag className="mb-2 size-5 text-primary" aria-hidden="true" />
-                <p className="text-sm font-bold text-foreground">No items yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Tap a menu item to start the order.
-                </p>
-              </div>
-            )
+            !savedBill && <p className="px-4 py-6 text-sm text-muted-foreground">No items yet.</p>
           ) : (
             <ul
               aria-label={savedBill ? "Unsent items" : "Order items"}
@@ -697,7 +720,7 @@ export default function CartPanel({
                     className="px-4 pt-2.5 pb-1.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 wrap-anywhere text-sm leading-snug font-bold text-foreground">
+                      <p className="min-w-0 wrap-anywhere text-sm leading-snug font-medium">
                         {item.name}
                         {item.is_custom && (
                           <span className="ml-1.5 text-xs font-medium text-muted-foreground">
@@ -706,11 +729,9 @@ export default function CartPanel({
                         )}
                       </p>
                       {item.price === 0 || item.is_free ? (
-                        <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-xs font-bold text-success">
-                          FREE
-                        </span>
+                        <span className="shrink-0 text-sm font-medium">Free</span>
                       ) : (
-                        <p className="numeric max-w-[45%] wrap-anywhere text-right text-sm font-bold text-foreground">
+                        <p className="numeric max-w-[45%] wrap-anywhere text-right text-sm font-medium">
                           {formatCurrency(item.subtotal, currencySymbol)}
                         </p>
                       )}
@@ -728,7 +749,7 @@ export default function CartPanel({
                     ) : null}
 
                     <div className="mt-1 flex items-center gap-2">
-                      <div className="flex shrink-0 items-center rounded-lg bg-muted/65">
+                      <div className="flex shrink-0 items-center">
                         <button
                           onClick={() =>
                             item.quantity > 1
@@ -741,7 +762,7 @@ export default function CartPanel({
                               ? `Decrease ${item.name} quantity`
                               : `Remove ${item.name}`
                           }
-                          className="grid size-[44px] place-items-center rounded-l-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+                          className="grid size-[44px] place-items-center rounded-md hover:bg-muted"
                         >
                           <Minus className="h-4 w-4" />
                         </button>
@@ -752,7 +773,7 @@ export default function CartPanel({
                           onClick={() => updateCartItemQty(idx, item.quantity + 1)}
                           title="Increase quantity"
                           aria-label={`Increase ${item.name} quantity`}
-                          className="grid size-[44px] place-items-center rounded-r-lg text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
+                          className="grid size-[44px] place-items-center rounded-md hover:bg-muted"
                         >
                           <Plus className="h-4 w-4" />
                         </button>
@@ -829,37 +850,53 @@ export default function CartPanel({
           )}
         </div>
 
-        {editingLine && editingMenuItem && (
-          <ProductDetailSheet
-            open
-            item={editingMenuItem}
-            currencySymbol={currencySymbol}
-            resetKey={editingLine.key}
-            initialQty={editingLine.quantity}
-            initialSelections={editingLine.selections}
-            initialInstructions={editingLine.special_instructions}
-            submitLabel="Update item"
-            onClose={() => setEditingKey(null)}
-            onAdd={handleEditLine}
-          />
-        )}
-
-        {editingLine?.is_custom && (
-          <CustomItemSheet
-            key={editingLine.key}
-            open
-            currencySymbol={currencySymbol}
-            submitLabel="Update item"
-            initial={{
-              name: editingLine.name,
-              price: editingLine.price,
-              quantity: editingLine.quantity,
-              special_instructions: editingLine.special_instructions,
+        <Dialog open={showItemForm} onOpenChange={(open) => !open && closeItemForm()}>
+          <DialogContent
+            className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-lg p-0"
+            onInteractOutside={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              orderHeading.current?.focus({ preventScroll: true });
             }}
-            onClose={() => setEditingKey(null)}
-            onSubmit={handleEditCustom}
-          />
-        )}
+            aria-describedby={undefined}
+          >
+            <DialogTitle className="shrink-0 wrap-anywhere border-b border-border px-4 py-4 pr-12">
+              Edit {editingLine?.name ?? "item"}
+            </DialogTitle>
+            {editingLine && editingMenuItem && (
+              <ProductDetailSheet
+                open
+                embedded
+                item={editingMenuItem}
+                currencySymbol={currencySymbol}
+                resetKey={editingLine.key}
+                initialQty={editingLine.quantity}
+                initialSelections={editingLine.selections}
+                initialInstructions={editingLine.special_instructions}
+                submitLabel="Update item"
+                onClose={closeItemForm}
+                onAdd={handleEditLine}
+              />
+            )}
+            {editingLine?.is_custom && (
+              <CustomItemSheet
+                key={editingLine.key}
+                open
+                embedded
+                currencySymbol={currencySymbol}
+                submitLabel="Update item"
+                initial={{
+                  name: editingLine.name,
+                  price: editingLine.price,
+                  quantity: editingLine.quantity,
+                  special_instructions: editingLine.special_instructions,
+                }}
+                onClose={closeItemForm}
+                onSubmit={handleEditCustom}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
 
         {showCustomSheet && (
           <CustomItemSheet
@@ -869,218 +906,219 @@ export default function CartPanel({
             onSubmit={handleAddCustom}
           />
         )}
+      </div>
 
-        {!isEmpty && (
-          <details className="group border-b border-border px-4">
-            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold hover:text-primary [&::-webkit-details-marker]:hidden">
-              <span>Price breakdown</span>
-              {(pendingOffer || pendingDiscount) && (
-                <span className="numeric ml-auto text-xs text-success">
-                  −{formatCurrency(pricing.discountValue, currencySymbol)}
-                </span>
-              )}
-              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="space-y-1.5 pb-3">
-              <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-                <span>Subtotal</span>
-                <span className="numeric font-medium text-foreground">
-                  {formatCurrency(subtotal, currencySymbol)}
-                </span>
+      <footer className="shrink-0 space-y-2 border-t border-border px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {(!savedBill || !isEmpty) && (
+          <section aria-label="Price breakdown" className="max-h-[45dvh] overflow-y-auto text-sm">
+            <p className="mb-2 border-b border-border pb-1 wrap-anywhere whitespace-pre-wrap text-muted-foreground">
+              <span className="font-medium text-foreground">Note:</span> {cartNotes}
+            </p>
+            <dl className="space-y-1 border-b border-border pb-2">
+              <div className={summaryRowStyle}>
+                <dt>Sub Total</dt>
+                <dd className={summaryAmountStyle}>{formatSummaryAmount(subtotal)}</dd>
               </div>
-              {pendingOffer && (
-                <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <Ticket className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
+              <div className={summaryRowStyle}>
+                <dt className="min-w-0 wrap-anywhere">
+                  {taxLabel}
+                  {pricing.pricesIncludeTax ? " (included)" : ""}
+                </dt>
+                <dd className={summaryAmountStyle}>{formatSummaryAmount(pricing.taxTotal)}</dd>
+              </div>
+              {pricing.charges.map((charge) => (
+                <div key={charge.kind} className={summaryRowStyle}>
+                  <dt>{charge.label}</dt>
+                  <dd className={summaryAmountStyle}>{formatSummaryAmount(charge.amount)}</dd>
+                </div>
+              ))}
+              <div className={summaryRowStyle}>
+                <dt>Total</dt>
+                <dd className={summaryAmountStyle}>{formatSummaryAmount(totalBeforeDiscount)}</dd>
+              </div>
+              <div className={summaryRowStyle}>
+                <dt className="min-w-0">
+                  Overall Discount
+                  {pendingDiscount?.type === "percentage" ? ` (${pendingDiscount.value}%)` : ""}
+                  {(pendingOffer || pendingDiscount) && (
+                    <button
+                      type="button"
+                      aria-label={pendingOffer ? "Remove offer" : "Remove discount"}
+                      disabled={savedBill?.busy || savedBill?.pending}
+                      onClick={() =>
+                        pendingOffer ? setPendingOffer(null) : setPendingDiscount(null)
+                      }
+                      className="ml-2 text-xs text-primary underline-offset-2 hover:underline disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  )}
+                  {pendingOffer && (
+                    <p className="wrap-anywhere text-xs text-muted-foreground">
                       {pendingOffer.customerFirstName
                         ? `${pendingOffer.customerFirstName}'s offer`
                         : "Offer"}
                       : {pendingOffer.summary}
-                    </span>
-                    <button
-                      onClick={() => setPendingOffer(null)}
-                      className="shrink-0 text-[11px] font-medium text-ember hover:underline"
-                    >
-                      Remove
-                    </button>
-                  </span>
-                  <span className="numeric shrink-0 font-medium text-success">
-                    -{formatCurrency(pricing.discountValue, currencySymbol)}
-                  </span>
-                </div>
-              )}
-              {pendingOffer ? null : pendingDiscount ? (
-                <div className="flex items-center justify-between text-[13px] text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <Percent className="h-3.5 w-3.5" />
-                    {discountLabel}
-                    <button
-                      onClick={() => setPendingDiscount(null)}
-                      className="text-[11px] font-medium text-ember hover:underline"
-                    >
-                      Remove
-                    </button>
-                  </span>
-                  <span className="numeric font-medium text-success">
-                    -{formatCurrency(pricing.discountValue, currencySymbol)}
-                  </span>
-                </div>
-              ) : null}
-              {pricing.charges.map((charge) => (
-                <div
-                  key={charge.kind}
-                  className="flex items-center justify-between text-[13px] text-muted-foreground"
-                >
-                  <span>{charge.label}</span>
-                  <span className="numeric font-medium text-foreground">
-                    {formatCurrency(charge.amount, currencySymbol)}
-                  </span>
-                </div>
-              ))}
-              {taxBreakdown.map((item, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between text-[13px] text-muted-foreground"
-                >
-                  <span>
-                    {item.name} ({item.rate}%){pricing.pricesIncludeTax ? " incl." : ""}
-                  </span>
-                  <span className="numeric font-medium text-foreground">
-                    {formatCurrency(item.amount, currencySymbol)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </details>
+                    </p>
+                  )}
+                </dt>
+                <dd className={summaryAmountStyle}>
+                  {pricing.discountValue > 0 ? "−" : ""}
+                  {formatSummaryAmount(pricing.discountTotal)}
+                </dd>
+              </div>
+              <div className={`${summaryRowStyle} pt-1 font-semibold`}>
+                <dt>{savedBill ? "Unsent items estimate" : "Grand Total"}</dt>
+                <dd className={summaryAmountStyle}>{formatSummaryAmount(total)}</dd>
+              </div>
+            </dl>
+          </section>
         )}
-
-        {hasOrderTools && (
-          <details className="group px-4">
-            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold hover:text-primary [&::-webkit-details-marker]:hidden">
-              <span>More order actions{cartNotes ? " · Note added" : ""}</span>
-              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            {!isEmpty && (
-              <label className="mb-3 block text-xs font-semibold text-muted-foreground">
-                <span className="flex items-center gap-2">
-                  <MessageSquare className="size-3.5" aria-hidden="true" /> Order note
-                </span>
-                <textarea
-                  value={cartNotes}
-                  onChange={(e) => setCartNotes(e.target.value)}
-                  placeholder="Special instructions…"
-                  rows={2}
-                  className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm font-normal text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </label>
-            )}
-            <div className="grid grid-cols-2 gap-2 pb-3">
-              {!linkedCustomer && canManageCustomers && (
-                <button
-                  onClick={() => setShowCustomerSearch(true)}
-                  disabled={offline}
-                  title={offlineTitle}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-medium text-muted-foreground hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <User className="size-3.5" aria-hidden="true" /> Link customer
-                </button>
-              )}
-              {canAddCustom && (
-                <button
-                  onClick={() => setShowCustomSheet(true)}
-                  title="Add a one-off item with your own price"
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Add Custom Item
-                </button>
-              )}
-              {!savedBill && !isEmpty && posSettings?.receipt_printing_enabled && (
-                <button
-                  onClick={handlePrintBill}
-                  disabled={printingBill}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  {printingBill ? "Printing..." : "Print Bill"}
-                </button>
-              )}
-              {canApplyDiscount &&
-                (posSettings?.discounts_enabled ||
-                  (!isEmpty && !pendingOffer && !pendingDiscount)) && (
-                  <button
-                    onClick={onDiscount}
-                    disabled={offline}
-                    title={offlineTitle}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+        {savedBill && (
+          <div className={`${summaryRowStyle} text-sm font-semibold`}>
+            <span>Saved bill total</span>
+            <span className={summaryAmountStyle}>
+              {formatSummaryAmount(savedBill.order.total_amount)}
+            </span>
+          </div>
+        )}
+        <div
+          role="group"
+          aria-label="Cart actions"
+          className="relative grid auto-cols-fr grid-flow-col gap-1"
+        >
+          {canAddCustom && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              aria-label="Add custom item"
+              title="Add custom item"
+              disabled={savedBill?.busy || savedBill?.pending}
+              onClick={() => setShowCustomSheet(true)}
+              className="self-center justify-self-center rounded-full min-[820px]:absolute min-[820px]:top-18 min-[820px]:right-full min-[820px]:z-10 min-[820px]:mr-7 min-[820px]:-translate-y-1/2 min-[820px]:shadow-sm [&_svg]:size-5"
+            >
+              <Plus aria-hidden="true" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            aria-haspopup="dialog"
+            disabled={!canClearCart}
+            className={cartActionStyle}
+            onClick={() => setShowClearCart(true)}
+          >
+            Clear cart
+          </Button>
+          <MerchantModal
+            isOpen={showClearCart}
+            onClose={() => setShowClearCart(false)}
+            title="Clear cart?"
+            description={
+              savedBill
+                ? "This discards only the unsent items and notes. The saved bill won’t change."
+                : "This removes the draft’s items, notes, table, customer, and any discounts or rewards. Saved orders won’t change."
+            }
+            size="max-w-sm"
+            onCloseAutoFocus={(event) => {
+              if (!canClearCart) {
+                event.preventDefault();
+                orderHeading.current?.focus({ preventScroll: true });
+              }
+            }}
+          >
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setShowClearCart(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!canClearCart}
+                onClick={() => {
+                  clearCart();
+                  setShowClearCart(false);
+                }}
+              >
+                Clear cart
+              </Button>
+            </div>
+          </MerchantModal>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                disabled={!canEditNote}
+                className={cartActionStyle}
+                onClick={() => setNoteDraft(cartNotes)}
+              >
+                Note
+              </Button>
+            </DialogTrigger>
+            <DialogContent
+              className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-lg"
+              aria-describedby={undefined}
+            >
+              <DialogTitle>Order note</DialogTitle>
+              <Textarea
+                aria-label="Order note"
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                disabled={!canEditNote}
+                placeholder="Special instructions…"
+                rows={3}
+              />
+              <DialogFooter className="flex-row justify-end gap-2 sm:space-x-0">
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <DialogClose asChild>
+                  <Button
+                    type="button"
+                    disabled={!canEditNote}
+                    onClick={() => setCartNotes(noteDraft)}
                   >
-                    <Percent className="h-3.5 w-3.5" />
-                    Apply Discount
-                  </button>
-                )}
-              {canManageRewards && (
-                <button
-                  onClick={onRedeemOffer}
-                  disabled={offline}
-                  title={offlineTitle}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-mist hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Ticket className="h-3.5 w-3.5" />
-                  Redeem
-                </button>
-              )}
-              {!savedBill && !isEmpty && canCreateOrders && canGiveFree && (
-                <button
-                  onClick={() => setShowFreeConfirm(true)}
-                  disabled={offline}
-                  title={offlineTitle}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-dashed border-success/40 bg-success/10 px-2 text-xs font-medium text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Gift className="h-3.5 w-3.5" />
-                  Staff Free
-                </button>
-              )}
-              {isDineIn && !savedBill && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedMinusStockItem(null);
-                    setShowMinusStock(true);
-                  }}
-                  disabled={offline}
-                  title={offlineTitle}
-                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20 shadow-sm disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <PackageMinus className="h-3.5 w-3.5" />
-                  Minus Stock
-                </button>
-              )}
-            </div>
-          </details>
-        )}
-      </div>
-
-      <footer className="shrink-0 space-y-2 border-t border-dashed border-primary/25 bg-primary/5 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
-            {savedBill ? "Saved bill total" : "Order total"}
-          </span>
-          <span className="numeric wrap-anywhere text-right text-2xl font-extrabold tracking-tight text-foreground">
-            {formatCurrency(
-              savedBill ? Number(savedBill.order.total_amount) : total,
-              currencySymbol,
-            )}
-          </span>
+                    Save note
+                  </Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          {canApplyDiscount && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              disabled={!canOpenDiscount}
+              title={offlineTitle}
+              className={cartActionStyle}
+              onClick={onDiscount}
+            >
+              Discount
+            </Button>
+          )}
+          {canManageRewards && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              disabled={offline}
+              title={offlineTitle}
+              className={cartActionStyle}
+              onClick={onRedeemOffer}
+            >
+              Redeem
+            </Button>
+          )}
         </div>
         {savedBill ? (
           <>
-            {!isEmpty && (
-              <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-                <span>Unsent items estimate</span>
-                <span className="numeric">{formatCurrency(total, currencySymbol)}</span>
-              </div>
-            )}
             {savedBill.error && (
               <p role="alert" className="text-xs text-destructive">
                 {savedBill.error}
@@ -1129,13 +1167,13 @@ export default function CartPanel({
             )}
           </>
         ) : (
-          <button
+          <Button
             ref={checkoutButtonRef}
             type="submit"
             form={checkoutFormId}
             disabled={isEmpty || !canCreateOrders}
             title={!canCreateOrders ? "No permission to create orders" : undefined}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+            className="w-full"
           >
             {!canCreateOrders
               ? "No permission to create orders"
@@ -1144,8 +1182,7 @@ export default function CartPanel({
                 : isDineIn
                   ? "Place order · Pay later"
                   : "Continue to payment"}
-            {!isEmpty && canCreateOrders && <ArrowRight className="size-4" aria-hidden="true" />}
-          </button>
+          </Button>
         )}
       </footer>
 

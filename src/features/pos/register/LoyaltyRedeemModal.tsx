@@ -49,14 +49,14 @@ export default function LoyaltyRedeemModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="loyalty-redeem-title"
-        className="mx-0 max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-6 shadow-2xl sm:mx-4 sm:rounded-3xl"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg border border-border bg-card p-4 shadow-lg"
       >
         <div className="mb-4 flex items-center justify-between">
           <h3
@@ -82,7 +82,7 @@ export default function LoyaltyRedeemModal({
               aria-pressed={tab === id}
               className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors ${
                 tab === id
-                  ? "bg-white text-foreground shadow-sm"
+                  ? "bg-white text-black shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

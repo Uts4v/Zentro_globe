@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Copy, Link2, Pencil, Plus, ScanLine, TicketPercent } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { useAuth } from "@/shared/lib/auth";
 import { merchantOffersApi, type Campaign } from "@/features/offers/api/offers";
 import { CampaignWizard } from "./CampaignWizard";
@@ -19,6 +21,10 @@ const STATUS_STYLE: Record<Campaign["effective_status"], string> = {
   archived: "bg-mist text-muted-foreground",
 };
 
+type OfferPopup =
+  | { type: "end" | "claims" | "delete"; campaign: Campaign }
+  | { type: "share"; url: string };
+
 export function MerchantOffersPage() {
   const { merchantProfile } = useAuth();
   const currencySymbol = merchantProfile?.currency_symbol || "Rs";
@@ -27,24 +33,23 @@ export function MerchantOffersPage() {
   const [editing, setEditing] = useState<Campaign | "new" | null>(null);
   const [statsFor, setStatsFor] = useState<Campaign | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [popup, setPopup] = useState<OfferPopup | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const confirmBusy = useRef(false);
+  const keepCodesButton = useRef<HTMLButtonElement>(null);
+  const popupType = popup?.type;
+
+  useEffect(() => {
+    if (popupType === "claims") keepCodesButton.current?.focus();
+  }, [popupType]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["offers", "merchant"] });
 
   async function act(
     c: Campaign,
     action: "publish" | "pause" | "resume" | "end" | "archive" | "duplicate",
+    body: Record<string, unknown> = {},
   ) {
-    let body: Record<string, unknown> = {};
-    if (action === "end") {
-      if (!confirm(`End "${c.title}"? Customers can't claim it any more.`)) return;
-      if (c.claims_count > 0) {
-        body = {
-          revoke_claims: confirm(
-            "Also stop the codes customers already saved?\n\nOK = stop them now\nCancel = let them use it until it expires",
-          ),
-        };
-      }
-    }
     setBusyId(c.id);
     try {
       await merchantOffersApi.action(c.id, action, body);
@@ -72,12 +77,11 @@ export function MerchantOffersPage() {
       await navigator.clipboard.writeText(url);
       toast.success("Link copied.");
     } catch {
-      prompt("Copy this link:", url);
+      setPopup({ type: "share", url });
     }
   }
 
   async function removeDraft(c: Campaign) {
-    if (!confirm(`Delete draft "${c.title}"?`)) return;
     try {
       await merchantOffersApi.remove(c.id);
       refresh();
@@ -85,6 +89,51 @@ export function MerchantOffersPage() {
       toast.error((e as Error).message);
     }
   }
+
+  function closePopup() {
+    if (!confirmBusy.current) setPopup(null);
+  }
+
+  async function confirmOfferAction(revokeClaims?: boolean) {
+    if (!popup || popup.type === "share" || confirmBusy.current) return;
+    const { campaign, type } = popup;
+    if (type === "end" && campaign.claims_count > 0) {
+      setPopup({ type: "claims", campaign });
+      return;
+    }
+    confirmBusy.current = true;
+    setConfirming(true);
+    try {
+      if (type === "delete") await removeDraft(campaign);
+      else
+        await act(
+          campaign,
+          "end",
+          type === "claims" ? { revoke_claims: revokeClaims === true } : {},
+        );
+    } finally {
+      confirmBusy.current = false;
+      setConfirming(false);
+      setPopup(null);
+    }
+  }
+
+  const popupTitle =
+    popup?.type === "share"
+      ? "Copy this link"
+      : popup?.type === "end"
+        ? `End “${popup.campaign.title}”?`
+        : popup?.type === "claims"
+          ? "Also stop the codes customers already saved?"
+          : popup?.type === "delete"
+            ? `Delete draft “${popup.campaign.title}”?`
+            : "";
+  const popupDescription =
+    popup?.type === "end"
+      ? "Customers can't claim it any more."
+      : popup?.type === "claims"
+        ? "You can stop saved codes now or let customers use them until they expire."
+        : undefined;
 
   const list = campaigns.data ?? [];
 
@@ -182,7 +231,10 @@ export function MerchantOffersPage() {
                 </SmallButton>
               )}
               {(c.status === "published" || c.status === "paused") && (
-                <SmallButton onClick={() => act(c, "end")} busy={busyId === c.id}>
+                <SmallButton
+                  onClick={() => setPopup({ type: "end", campaign: c })}
+                  busy={busyId === c.id}
+                >
                   End
                 </SmallButton>
               )}
@@ -192,7 +244,9 @@ export function MerchantOffersPage() {
                 </SmallButton>
               )}
               {c.status === "draft" && c.claims_count === 0 && (
-                <SmallButton onClick={() => removeDraft(c)}>Delete</SmallButton>
+                <SmallButton onClick={() => setPopup({ type: "delete", campaign: c })}>
+                  Delete
+                </SmallButton>
               )}
               <SmallButton onClick={() => act(c, "duplicate")} icon={Copy} busy={busyId === c.id}>
                 Duplicate
@@ -231,6 +285,60 @@ export function MerchantOffersPage() {
           onClose={() => setStatsFor(null)}
         />
       )}
+      <MerchantModal
+        isOpen={popup !== null}
+        onClose={closePopup}
+        title={popupTitle}
+        description={popupDescription}
+        size="max-w-md"
+        dismissible={!confirming}
+        closeOnBackdrop={popup?.type === "share"}
+      >
+        {popup?.type === "share" ? (
+          <Input
+            aria-label="Offer link"
+            readOnly
+            value={popup.url}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        ) : popup?.type === "claims" ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={closePopup} disabled={confirming}>
+              Cancel
+            </Button>
+            <Button
+              ref={keepCodesButton}
+              variant="secondary"
+              disabled={confirming}
+              onClick={() => confirmOfferAction(false)}
+            >
+              Keep saved codes
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={confirming}
+              onClick={() => confirmOfferAction(true)}
+            >
+              Stop saved codes
+            </Button>
+          </div>
+        ) : (
+          popup && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={closePopup} disabled={confirming}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={confirming}
+                onClick={() => confirmOfferAction()}
+              >
+                {popup.type === "end" ? "End offer" : "Delete draft"}
+              </Button>
+            </div>
+          )
+        )}
+      </MerchantModal>
     </div>
   );
 }

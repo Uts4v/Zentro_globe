@@ -7,7 +7,7 @@ type PdfMenuUploadPanelProps = {
   fileInputRef: RefObject<HTMLInputElement | null>;
   handleUpload: (file: File) => Promise<void>;
   uploadingProgress: number;
-  handleRemove: () => Promise<void>;
+  onRemove: () => void;
 };
 
 export function PdfMenuUploadPanel({
@@ -16,7 +16,7 @@ export function PdfMenuUploadPanel({
   fileInputRef,
   handleUpload,
   uploadingProgress,
-  handleRemove,
+  onRemove,
 }: PdfMenuUploadPanelProps) {
   return (
     <div className="mt-6 rounded-3xl border border-border bg-card p-6">
@@ -69,7 +69,7 @@ export function PdfMenuUploadPanel({
             <span>PDF menu is live and ready to scan</span>
           </div>
           <button
-            onClick={handleRemove}
+            onClick={onRemove}
             disabled={uploading}
             className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
           >

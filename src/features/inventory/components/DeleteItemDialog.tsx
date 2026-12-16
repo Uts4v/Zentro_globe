@@ -60,17 +60,19 @@ export function DeleteItemDialog({
       onConfirm={confirm}
       body={
         <>
-          <p>{c.withHistory}</p>
+          <span className="block">{c.withHistory}</span>
           {hasStock && item && (
-            <p className="font-medium text-foreground">
+            <span className="block font-medium text-foreground">
               {c.stockLeft(formatQty(stock), item.base_unit_code)}
-            </p>
+            </span>
           )}
-          {blocked && <p className="font-medium text-danger">{copy.common.noPermission}</p>}
+          {blocked && (
+            <span className="block font-medium text-danger">{copy.common.noPermission}</span>
+          )}
           {error && (
-            <p role="alert" className="font-medium text-danger">
+            <span role="alert" className="block font-medium text-danger">
               {error}
-            </p>
+            </span>
           )}
         </>
       }

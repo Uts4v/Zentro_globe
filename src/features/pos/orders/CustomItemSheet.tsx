@@ -13,6 +13,7 @@ export interface CustomItemDraft {
 
 interface Props {
   open: boolean;
+  embedded?: boolean;
   currencySymbol: string;
   onClose: () => void;
   onSubmit: (draft: CustomItemDraft) => void;
@@ -34,6 +35,7 @@ const MAX_QTY = 999;
  */
 export default function CustomItemSheet({
   open,
+  embedded = false,
   currencySymbol,
   onClose,
   onSubmit,
@@ -50,13 +52,13 @@ export default function CustomItemSheet({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, embedded, onClose]);
 
   if (!open) return null;
 
@@ -88,16 +90,31 @@ export default function CustomItemSheet({
   }
 
   const sheet = (
-    <div className="fixed inset-0 z-70 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
+    <div
+      className={
+        embedded
+          ? "contents"
+          : "fixed inset-0 z-70 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
+      }
+    >
       <div
-        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]"
-        style={{ border: "1px solid var(--border)" }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="custom-item-title"
+        className={
+          embedded
+            ? "contents"
+            : "flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-border bg-background shadow-2xl sm:rounded-[28px]"
+        }
+        role={embedded ? undefined : "dialog"}
+        aria-modal={embedded ? undefined : true}
+        aria-labelledby={embedded ? undefined : "custom-item-title"}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div
+          className={
+            embedded
+              ? "hidden"
+              : "flex items-center justify-between border-b border-border px-5 py-4"
+          }
+        >
           <div className="flex items-center gap-2">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-mist text-foreground">
               <Sparkles className="h-4 w-4" />
@@ -120,9 +137,18 @@ export default function CustomItemSheet({
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div
+          className={
+            embedded
+              ? "min-h-0 flex-1 space-y-3 overflow-y-auto p-4"
+              : "flex-1 space-y-5 overflow-y-auto px-5 py-5"
+          }
+        >
           <div>
-            <label htmlFor="custom-name" className="mb-2 block text-sm font-semibold text-foreground">
+            <label
+              htmlFor="custom-name"
+              className="mb-2 block text-sm font-semibold text-foreground"
+            >
               Name
             </label>
             <input
@@ -211,19 +237,35 @@ export default function CustomItemSheet({
           )}
         </div>
 
-        <div className="border-t border-border bg-card/80 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
+        <div
+          className={
+            embedded
+              ? "shrink-0 border-t border-border p-3"
+              : "border-t border-border bg-card/80 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm"
+          }
+        >
           <button
             onClick={handleSubmit}
-            className="flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-foreground text-sm font-semibold text-background transition-transform active:scale-[0.98]"
+            className={
+              embedded
+                ? "min-h-[44px] w-full rounded-md bg-primary px-2 text-sm font-semibold text-primary-foreground"
+                : "flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-foreground text-sm font-semibold text-background transition-transform active:scale-[0.98]"
+            }
           >
             {submitLabel}
-            <ChevronRight className="h-4 w-4" />
-            {total > 0 && <span className="font-display text-base">{formatCurrency(total, currencySymbol, 2)}</span>}
+            {!embedded && <ChevronRight className="h-4 w-4" />}
+            {total > 0 && (
+              <span className={embedded ? "numeric" : "font-display text-base"}>
+                {embedded && " · "}
+                {formatCurrency(total, currencySymbol, 2)}
+              </span>
+            )}
           </button>
         </div>
       </div>
     </div>
   );
 
+  if (embedded) return sheet;
   return typeof document === "undefined" ? null : createPortal(sheet, document.body);
 }

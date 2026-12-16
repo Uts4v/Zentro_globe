@@ -239,7 +239,7 @@ export function MembershipCardStack() {
                   aria-label={card.merchant.name}
                   aria-pressed={index === activeIdx}
                   onClick={() => setActiveIdx(index)}
-                  className="group grid min-h-[30px] min-w-[28px] place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group grid min-h-8 min-w-[28px] place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <span className="h-[7px] w-[7px] rounded-full bg-muted-foreground/40 group-aria-pressed:w-5 group-aria-pressed:bg-ember motion-safe:transition-all" />
                 </button>

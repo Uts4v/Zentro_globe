@@ -1,17 +1,11 @@
 // Small pieces shared by the Accounts tabs: period handling, money and date
 // formatting, the "record money" form and the cancel-a-record form.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { Field, errorMessage, inputCls } from "@/features/inventory/components/bits";
 import { safeUuid } from "@/shared/lib/utils";
 import {
@@ -191,6 +185,7 @@ export function EntryDialog({
   const text = KIND_TEXT[preset.kind];
   const isTransfer = preset.kind === "bank_deposit" || preset.kind === "bank_withdrawal";
   const [amount, setAmount] = useState(preset.amount ?? "");
+  const amountInput = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(todayIso());
   const [method, setMethod] = useState<EntryMethod>("cash");
   const [category, setCategory] = useState("other");
@@ -228,158 +223,163 @@ export function EntryDialog({
   const supplierOk = preset.kind !== "supplier_payment" || Boolean(supplierId);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{text.title}</DialogTitle>
-          <DialogDescription>{preset.subject ?? text.hint}</DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError("");
-            if (amountOk && supplierOk && !save.isPending) save.mutate();
-          }}
-        >
-          {preset.kind === "supplier_payment" && !preset.supplierId && (
-            <Field label="Supplier" htmlFor="acc-supplier">
-              <select
-                id="acc-supplier"
-                value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value ? Number(e.target.value) : "")}
-                className={inputCls}
-              >
-                <option value="">Choose a supplier</option>
-                {(preset.suppliers ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          {preset.kind === "supplier_payment" && (preset.receivings?.length ?? 0) > 0 && (
-            <Field label="For which delivery" optional htmlFor="acc-receiving">
-              <select
-                id="acc-receiving"
-                value={receivingId}
-                onChange={(e) => setReceivingId(e.target.value ? Number(e.target.value) : "")}
-                className={inputCls}
-              >
-                <option value="">Not for one delivery</option>
-                {(preset.receivings ?? []).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label} · {money(r.outstanding, symbol)} unpaid
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <Field label={`Amount (${symbol})`} htmlFor="acc-amount">
-            <input
-              id="acc-amount"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              autoFocus
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+    <MerchantModal
+      isOpen
+      onClose={onClose}
+      title={text.title}
+      description={preset.subject ?? text.hint}
+      size="max-w-md"
+      dismissible={!save.isPending}
+      onOpenAutoFocus={(event) => {
+        if (amountInput.current) {
+          event.preventDefault();
+          amountInput.current.focus({ preventScroll: true });
+        }
+      }}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError("");
+          if (amountOk && supplierOk && !save.isPending) save.mutate();
+        }}
+      >
+        {preset.kind === "supplier_payment" && !preset.supplierId && (
+          <Field label="Supplier" htmlFor="acc-supplier">
+            <select
+              id="acc-supplier"
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value ? Number(e.target.value) : "")}
               className={inputCls}
-            />
-          </Field>
-          {preset.kind === "expense" && (
-            <Field label="What was it for" htmlFor="acc-category">
-              <select
-                id="acc-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className={inputCls}
-              >
-                {(settings?.expense_categories ?? [{ key: "other", label: "Other" }]).map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          {!isTransfer && (
-            <Field
-              label={preset.kind === "other_income" ? "How it was received" : "How it was paid"}
-              htmlFor="acc-method"
-              hint={
-                method === "cash"
-                  ? "Counted in the cash drawer."
-                  : "Counted in the bank balance."
-              }
             >
-              <select
-                id="acc-method"
-                value={method}
-                onChange={(e) => setMethod(e.target.value as EntryMethod)}
-                className={inputCls}
-              >
-                {(settings?.payment_methods ?? [{ key: "cash" as EntryMethod, label: "Cash" }]).map(
-                  (m) => (
-                    <option key={m.key} value={m.key}>
-                      {m.label}
-                    </option>
-                  ),
-                )}
-              </select>
-            </Field>
-          )}
-          <Field label="Date" htmlFor="acc-date">
-            <input
-              id="acc-date"
-              type="date"
-              max={todayIso()}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={inputCls}
-            />
+              <option value="">Choose a supplier</option>
+              {(preset.suppliers ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Reference" optional htmlFor="acc-ref" hint="Bill, cheque or transfer number.">
-            <input
-              id="acc-ref"
-              value={reference}
-              maxLength={120}
-              onChange={(e) => setReference(e.target.value)}
+        )}
+        {preset.kind === "supplier_payment" && (preset.receivings?.length ?? 0) > 0 && (
+          <Field label="For which delivery" optional htmlFor="acc-receiving">
+            <select
+              id="acc-receiving"
+              value={receivingId}
+              onChange={(e) => setReceivingId(e.target.value ? Number(e.target.value) : "")}
               className={inputCls}
-            />
-          </Field>
-          <Field label="Note" optional htmlFor="acc-note">
-            <input
-              id="acc-note"
-              value={note}
-              maxLength={255}
-              onChange={(e) => setNote(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="flex gap-2 pt-1">
-            <Button type="button" variant="outline" className="h-11 flex-1" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="h-11 flex-1"
-              disabled={!amountOk || !supplierOk || save.isPending}
             >
-              {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {text.save}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <option value="">Not for one delivery</option>
+              {(preset.receivings ?? []).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label} · {money(r.outstanding, symbol)} unpaid
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label={`Amount (${symbol})`} htmlFor="acc-amount">
+          <input
+            id="acc-amount"
+            ref={amountInput}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        {preset.kind === "expense" && (
+          <Field label="What was it for" htmlFor="acc-category">
+            <select
+              id="acc-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={inputCls}
+            >
+              {(settings?.expense_categories ?? [{ key: "other", label: "Other" }]).map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {!isTransfer && (
+          <Field
+            label={preset.kind === "other_income" ? "How it was received" : "How it was paid"}
+            htmlFor="acc-method"
+            hint={
+              method === "cash" ? "Counted in the cash drawer." : "Counted in the bank balance."
+            }
+          >
+            <select
+              id="acc-method"
+              value={method}
+              onChange={(e) => setMethod(e.target.value as EntryMethod)}
+              className={inputCls}
+            >
+              {(settings?.payment_methods ?? [{ key: "cash" as EntryMethod, label: "Cash" }]).map(
+                (m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ),
+              )}
+            </select>
+          </Field>
+        )}
+        <Field label="Date" htmlFor="acc-date">
+          <input
+            id="acc-date"
+            type="date"
+            max={todayIso()}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Reference" optional htmlFor="acc-ref" hint="Bill, cheque or transfer number.">
+          <input
+            id="acc-ref"
+            value={reference}
+            maxLength={120}
+            onChange={(e) => setReference(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Note" optional htmlFor="acc-note">
+          <input
+            id="acc-note"
+            value={note}
+            maxLength={255}
+            onChange={(e) => setNote(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2 pt-1">
+          <Button type="button" variant="outline" className="h-11 flex-1" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            className="h-11 flex-1"
+            disabled={!amountOk || !supplierOk || save.isPending}
+          >
+            {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {text.save}
+          </Button>
+        </div>
+      </form>
+    </MerchantModal>
   );
 }
 
@@ -406,46 +406,45 @@ export function VoidDialog({
     onError: (e) => setError(errorMessage(e, "Could not cancel this record.")),
   });
   return (
-    <Dialog open onOpenChange={(open) => !open && !cancel.isPending && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Cancel this record?</DialogTitle>
-          <DialogDescription>
-            {label}. It stops counting in the balances but stays in the history with your reason.
-          </DialogDescription>
-        </DialogHeader>
-        <Field label="Why is it being cancelled" htmlFor="acc-void-reason">
-          <input
-            id="acc-void-reason"
-            autoFocus
-            value={reason}
-            maxLength={255}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Entered twice"
-            className={inputCls}
-          />
-        </Field>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" className="h-11 flex-1" onClick={onClose}>
-            Keep it
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            className="h-11 flex-1"
-            disabled={!reason.trim() || cancel.isPending}
-            onClick={() => cancel.mutate()}
-          >
-            {cancel.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Cancel record
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <MerchantModal
+      isOpen
+      onClose={onClose}
+      title="Cancel this record?"
+      description={`${label}. It stops counting in the balances but stays in the history with your reason.`}
+      size="max-w-md"
+      bodyClassName="space-y-4"
+      dismissible={!cancel.isPending}
+    >
+      <Field label="Why is it being cancelled" htmlFor="acc-void-reason">
+        <input
+          id="acc-void-reason"
+          value={reason}
+          maxLength={255}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="e.g. Entered twice"
+          className={inputCls}
+        />
+      </Field>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" className="h-11 flex-1" onClick={onClose}>
+          Keep it
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          className="h-11 flex-1"
+          disabled={!reason.trim() || cancel.isPending}
+          onClick={() => cancel.mutate()}
+        >
+          {cancel.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Cancel record
+        </Button>
+      </div>
+    </MerchantModal>
   );
 }

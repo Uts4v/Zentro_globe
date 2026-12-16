@@ -208,9 +208,9 @@ export function MoveScreen() {
         confirmLabel={c.submit}
         onConfirm={submit}
         body={
-          <p className="text-base text-foreground">
+          <span className="block text-base text-foreground">
             {formatQty(amount)} {item?.base_unit_code} {item?.name}: {fromName} → {toName}
-          </p>
+          </span>
         }
       />
     </form>
@@ -393,11 +393,11 @@ export function WasteScreen() {
         onConfirm={submit}
         body={
           <>
-            <p className="text-base text-foreground">
+            <span className="block text-base text-foreground">
               {formatQty(amount)} {item?.base_unit_code} {item?.name} ·{" "}
               {reason ? c.reasons[reason] : ""}
-            </p>
-            <p>{c.confirmBody}</p>
+            </span>
+            <span className="block">{c.confirmBody}</span>
           </>
         }
       />
@@ -609,15 +609,15 @@ export function FixScreen() {
         onConfirm={submit}
         body={
           <>
-            <p className="text-base text-foreground">
+            <span className="block text-base text-foreground">
               {item?.name}: {direction === "remove" ? "−" : "+"}
               {formatQty(amount)} {item?.base_unit_code} · {finalReason}
-            </p>
-            <p>
+            </span>
+            <span className="block">
               {needsApproval
                 ? c.needsApproval
                 : c.willBecome(formatQty(after), item?.base_unit_code ?? "")}
-            </p>
+            </span>
           </>
         }
       />

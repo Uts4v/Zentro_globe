@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { AlertCircle, X } from "lucide-react";
+import type React from "react";
+import { AlertCircle } from "lucide-react";
 
 export const inputCls =
   "w-full rounded-2xl border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-ring/40";
@@ -109,46 +109,6 @@ export function Chip({ label, value }: { label: string; value: string }) {
     <div>
       <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className="text-xs font-medium text-foreground">{value}</p>
-    </div>
-  );
-}
-
-export function Modal({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md space-y-4 rounded-t-3xl bg-background p-6 shadow-2xl sm:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <h3 className="font-display text-xl text-foreground">{title}</h3>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:bg-muted"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        {children}
-      </div>
     </div>
   );
 }

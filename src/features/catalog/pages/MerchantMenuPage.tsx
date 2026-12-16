@@ -14,7 +14,7 @@ import { usePreparationAreas, usePreparationSettings } from "@/features/preparat
 import { MenuScannerDialog } from "@/features/catalog/components/MenuScannerDialog";
 import { MenuCatalogList } from "@/features/catalog/components/MenuCatalogList";
 import { Button } from "@/shared/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { Input } from "@/shared/components/ui/input";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useAuth } from "@/shared/lib/auth";
@@ -47,6 +47,8 @@ export function MerchantMenuPage() {
   const [form, setForm] = useState<MerchantMenuFormValues>(merchantMenuDefaults);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<string | null>(null);
+  const deletingRef = useRef(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [filterCat, setFilterCat] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState("");
@@ -162,15 +164,6 @@ export function MerchantMenuPage() {
 
   const sortedCats = [...categories].sort((a, b) => a.display_order - b.display_order);
 
-  useEffect(() => {
-    if (!showLayout) return;
-    const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowLayout(false);
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [showLayout]);
-
   async function createCat() {
     if (!newCatName.trim()) return;
     try {
@@ -191,7 +184,6 @@ export function MerchantMenuPage() {
       setError("Move items out of this section before deleting it.");
       return;
     }
-    if (!confirm(`Delete section "${cat.name}"?`)) return;
     try {
       await menuApi.deleteCategory(cat.id);
       setCategories((prev) => prev.filter((c) => c.id !== cat.id));
@@ -309,7 +301,8 @@ export function MerchantMenuPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this item? This cannot be undone.")) return;
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     setDeleting(id);
     try {
       await menuApi.delete(id);
@@ -317,7 +310,9 @@ export function MerchantMenuPage() {
     } catch (e: unknown) {
       setError(errMessage(e));
     } finally {
+      deletingRef.current = false;
       setDeleting(null);
+      setItemToDelete(null);
     }
   }
 
@@ -448,133 +443,157 @@ export function MerchantMenuPage() {
           pageCount={pageCount}
           onPageChange={setPage}
           onEdit={openEdit}
-          onDelete={handleDelete}
+          onDelete={setItemToDelete}
           onToggle={handleToggle}
           deleting={deleting}
           toggling={toggling}
         />
       )}
 
-      <Dialog
-        open={showForm}
-        onOpenChange={(open) => {
-          if (!open && !saving && !imgUploading) closeForm();
+      <MerchantModal
+        isOpen={showForm}
+        onClose={() => {
+          if (!savingRef.current && !imgUploading) closeForm();
+        }}
+        title={createdItem ? "Item added" : editing ? "Edit item" : "New item"}
+        description={
+          createdItem
+            ? `“${createdItem.name}” is saved.`
+            : "Start with the basics. Customize the rest only if you need to."
+        }
+        size="max-w-[580px]"
+        dismissible={!saving && !imgUploading}
+        bodyClassName="flex flex-col overflow-hidden p-0 sm:p-0"
+        onCloseAutoFocus={(event) => {
+          if (itemTrigger.current?.isConnected) {
+            event.preventDefault();
+            itemTrigger.current.focus();
+          }
         }}
       >
-        <DialogContent
-          className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-[580px] flex-col gap-0 overflow-hidden rounded-2xl bg-card p-0"
-          onCloseAutoFocus={(event) => {
-            if (itemTrigger.current?.isConnected) {
-              event.preventDefault();
-              itemTrigger.current.focus();
-            }
-          }}
-        >
-          <div className="shrink-0 border-b border-border bg-accent/55 px-4 py-4 pr-12 sm:px-6 sm:pr-12">
-            <p className="workspace-kicker">Menu / Item details</p>
-            <DialogTitle className="wrap-break-word text-2xl font-bold">
-              {createdItem ? "Item added" : editing ? "Edit item" : "New item"}
-            </DialogTitle>
-            <DialogDescription className="mt-1">
-              {createdItem
-                ? `“${createdItem.name}” is saved.`
-                : "Start with the basics. Customize the rest only if you need to."}
-            </DialogDescription>
+        {createdItem ? (
+          <div className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
+            <p className="text-sm text-muted-foreground">
+              Does this item come in different sizes or have extras? Set them up separately, or
+              finish now.
+            </p>
+            <ItemOptionLinks item={createdItem} />
+            <Button type="button" onClick={closeForm} className="mt-4 w-full">
+              Done
+            </Button>
           </div>
-          {createdItem ? (
-            <div className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
-              <p className="text-sm text-muted-foreground">
-                Does this item come in different sizes or have extras? Set them up separately, or
-                finish now.
-              </p>
-              <ItemOptionLinks item={createdItem} />
-              <Button type="button" onClick={closeForm} className="mt-4 w-full">
-                Done
-              </Button>
-            </div>
-          ) : (
-            <form
-              className="flex min-h-0 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void handleSave();
-              }}
-            >
-              <div className="min-h-0 space-y-3.5 overflow-y-auto px-4 py-4 sm:px-6">
-                <label className="block space-y-1.5 text-sm font-semibold">
-                  <span>Item name</span>
-                  <Input
-                    required
-                    maxLength={255}
-                    value={form.name}
-                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="e.g. Flat white"
-                  />
-                </label>
-                <MenuItemCoreFields
-                  currencySymbol={currencySymbol}
-                  form={form}
-                  setForm={setForm}
-                  customSection={customSection}
-                  categories={categories}
-                  setCustomSection={setCustomSection}
-                  sortedCats={sortedCats}
+        ) : (
+          <form
+            className="flex min-h-0 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSave();
+            }}
+          >
+            <div className="min-h-0 space-y-3.5 overflow-y-auto px-4 py-4 sm:px-6">
+              <label className="block space-y-1.5 text-sm font-semibold">
+                <span>Item name</span>
+                <Input
+                  required
+                  maxLength={255}
+                  value={form.name}
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="e.g. Flat white"
                 />
-                {customSection && (
-                  <label className="block space-y-1.5 text-sm font-semibold">
-                    <span>New section name</span>
-                    <Input
-                      maxLength={100}
-                      value={form.category}
-                      onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                      placeholder="e.g. Pastries"
-                    />
-                  </label>
-                )}
-                <label className="block space-y-1.5 text-sm font-semibold">
-                  <span>
-                    Description{" "}
-                    <span className="font-normal text-muted-foreground">· Optional</span>
-                  </span>
-                  <Textarea
-                    rows={2}
-                    value={form.description}
-                    onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                    placeholder="What makes it special?"
-                    className="min-h-16 resize-y font-normal"
-                  />
-                </label>
-                <MenuItemPhoto
-                  handleImgDrop={handleImgDrop}
-                  imgPreviewUrl={imgPreviewUrl}
-                  imgUploading={imgUploading}
-                  imgState={imgState}
-                  imgInputRef={imgInputRef}
-                  handleImgInputChange={handleImgInputChange}
-                  saving={saving}
-                  merchantId={merchantId}
-                  clearImage={clearImage}
-                />
-                <MenuItemAdvancedFields
-                  form={form}
-                  setForm={setForm}
-                  currencySymbol={currencySymbol}
-                  showPrepFields={showPrepFields}
-                  prepAreas={prepAreas}
-                />
-              </div>
-              <MenuItemSaveActions
-                saveError={saveError}
-                editing={editing}
-                closeForm={closeForm}
-                saving={saving}
-                imgUploading={imgUploading}
+              </label>
+              <MenuItemCoreFields
+                currencySymbol={currencySymbol}
                 form={form}
+                setForm={setForm}
+                customSection={customSection}
+                categories={categories}
+                setCustomSection={setCustomSection}
+                sortedCats={sortedCats}
               />
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+              {customSection && (
+                <label className="block space-y-1.5 text-sm font-semibold">
+                  <span>New section name</span>
+                  <Input
+                    maxLength={100}
+                    value={form.category}
+                    onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                    placeholder="e.g. Pastries"
+                  />
+                </label>
+              )}
+              <label className="block space-y-1.5 text-sm font-semibold">
+                <span>
+                  Description <span className="font-normal text-muted-foreground">· Optional</span>
+                </span>
+                <Textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                  placeholder="What makes it special?"
+                  className="min-h-16 resize-y font-normal"
+                />
+              </label>
+              <MenuItemPhoto
+                handleImgDrop={handleImgDrop}
+                imgPreviewUrl={imgPreviewUrl}
+                imgUploading={imgUploading}
+                imgState={imgState}
+                imgInputRef={imgInputRef}
+                handleImgInputChange={handleImgInputChange}
+                saving={saving}
+                merchantId={merchantId}
+                clearImage={clearImage}
+              />
+              <MenuItemAdvancedFields
+                form={form}
+                setForm={setForm}
+                currencySymbol={currencySymbol}
+                showPrepFields={showPrepFields}
+                prepAreas={prepAreas}
+              />
+            </div>
+            <MenuItemSaveActions
+              saveError={saveError}
+              editing={editing}
+              closeForm={closeForm}
+              saving={saving}
+              imgUploading={imgUploading}
+              form={form}
+            />
+          </form>
+        )}
+      </MerchantModal>
+
+      <MerchantModal
+        isOpen={itemToDelete !== null}
+        onClose={() => {
+          if (!deletingRef.current) setItemToDelete(null);
+        }}
+        title="Delete this item?"
+        description="This cannot be undone."
+        size="max-w-sm"
+        dismissible={deleting === null}
+        closeOnBackdrop={false}
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            disabled={deleting !== null}
+            onClick={() => setItemToDelete(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={deleting !== null}
+            onClick={() => {
+              if (itemToDelete !== null) void handleDelete(itemToDelete);
+            }}
+          >
+            {deleting !== null ? "Deleting…" : "Delete item"}
+          </Button>
+        </div>
+      </MerchantModal>
 
       <MenuScannerDialog
         open={showScanner}

@@ -146,11 +146,11 @@ export function ActionsScreen() {
         onConfirm={decide}
         body={
           deciding && (
-            <p className="text-base text-foreground">
+            <span className="block text-base text-foreground">
               {deciding.adj.item_name}: {Number(deciding.adj.quantity_delta) > 0 ? "+" : "−"}
               {formatQty(Math.abs(Number(deciding.adj.quantity_delta)))} {deciding.adj.unit_code} ·{" "}
               {deciding.adj.reason}
-            </p>
+            </span>
           )
         }
       />

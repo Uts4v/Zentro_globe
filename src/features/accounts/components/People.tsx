@@ -1,16 +1,10 @@
 // Accounts → Suppliers (what is owed for deliveries) and Salaries.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Loader2, Plus, Truck, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
   EmptyState,
   ErrorBlock,
@@ -213,87 +207,113 @@ function SupplierDialog({
   const d = detail.data;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{d?.name ?? "Supplier"}</DialogTitle>
-          <DialogDescription>
-            {d?.payment_terms ? `Payment terms: ${d.payment_terms}` : "Deliveries and payments for this supplier."}
-          </DialogDescription>
-        </DialogHeader>
-        {detail.isLoading && <ListSkeleton rows={3} />}
-        {detail.isError && (
-          <ErrorBlock message={errorMessage(detail.error, "Could not load this supplier.")} onRetry={() => detail.refetch()} />
-        )}
-        {d && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-2">
-              <Figure label="Bought" value={money(d.purchase_amount, symbol)} />
-              <Figure label="Paid" value={money(d.amount_paid, symbol)} />
-              <Figure label="To pay" value={money(d.outstanding, symbol)} tone={Number(d.outstanding) > 0 ? "out" : undefined} />
-            </div>
-            {canManage && (
-              <Button
-                className="h-11 w-full"
-                onClick={() =>
-                  onPay({
-                    kind: "supplier_payment",
-                    subject: `Paying ${d.name}`,
-                    supplierId: d.id,
-                    amount: Number(d.outstanding) > 0 ? d.outstanding : "",
-                    receivings: d.purchases
-                      .filter((p) => Number(p.outstanding) > 0)
-                      .map((p) => ({
-                        id: p.id,
-                        label: `${p.receipt_number} · ${fmtDay(p.date)}`,
-                        outstanding: p.outstanding,
-                      })),
-                  })
-                }
-              >
-                <Plus className="mr-1.5 h-4 w-4" /> Record a payment
-              </Button>
-            )}
-            <Panel title="Deliveries (purchases)">
-              {d.purchases.length === 0 ? (
-                <p className="px-4 py-4 text-sm text-muted-foreground">No deliveries from this supplier yet.</p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {d.purchases.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">
-                          {p.receipt_number} · {fmtDay(p.date)}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {p.reference ? `${p.reference} · ` : ""}Paid {money(p.paid, symbol)}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="numeric text-sm font-semibold text-foreground">{money(p.amount, symbol)}</p>
-                        <p className={`text-xs ${Number(p.outstanding) > 0 ? "text-destructive" : "text-muted-foreground"}`}>
-                          {Number(p.outstanding) > 0 ? `${money(p.outstanding, symbol)} unpaid` : "Paid"}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-            <Panel title="Payment history">
-              <PaymentList payments={d.payments} symbol={symbol} canManage={canManage} onVoid={setVoiding} />
-            </Panel>
+    <MerchantModal
+      isOpen
+      onClose={onClose}
+      title={d?.name ?? "Supplier"}
+      description={
+        d?.payment_terms
+          ? `Payment terms: ${d.payment_terms}`
+          : "Deliveries and payments for this supplier."
+      }
+      size="max-w-2xl"
+      bodyClassName="space-y-4"
+    >
+      {detail.isLoading && <ListSkeleton rows={3} />}
+      {detail.isError && (
+        <ErrorBlock
+          message={errorMessage(detail.error, "Could not load this supplier.")}
+          onRetry={() => detail.refetch()}
+        />
+      )}
+      {d && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2">
+            <Figure label="Bought" value={money(d.purchase_amount, symbol)} />
+            <Figure label="Paid" value={money(d.amount_paid, symbol)} />
+            <Figure
+              label="To pay"
+              value={money(d.outstanding, symbol)}
+              tone={Number(d.outstanding) > 0 ? "out" : undefined}
+            />
           </div>
-        )}
-        {voiding && (
-          <VoidDialog
-            entryId={voiding.id}
-            label={`Payment of ${money(voiding.amount, symbol)} on ${fmtDay(voiding.date)}`}
-            onClose={() => setVoiding(null)}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+          {canManage && (
+            <Button
+              className="h-11 w-full"
+              onClick={() =>
+                onPay({
+                  kind: "supplier_payment",
+                  subject: `Paying ${d.name}`,
+                  supplierId: d.id,
+                  amount: Number(d.outstanding) > 0 ? d.outstanding : "",
+                  receivings: d.purchases
+                    .filter((p) => Number(p.outstanding) > 0)
+                    .map((p) => ({
+                      id: p.id,
+                      label: `${p.receipt_number} · ${fmtDay(p.date)}`,
+                      outstanding: p.outstanding,
+                    })),
+                })
+              }
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> Record a payment
+            </Button>
+          )}
+          <Panel title="Deliveries (purchases)">
+            {d.purchases.length === 0 ? (
+              <p className="px-4 py-4 text-sm text-muted-foreground">
+                No deliveries from this supplier yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {d.purchases.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        {p.receipt_number} · {fmtDay(p.date)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {p.reference ? `${p.reference} · ` : ""}Paid {money(p.paid, symbol)}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="numeric text-sm font-semibold text-foreground">
+                        {money(p.amount, symbol)}
+                      </p>
+                      <p
+                        className={`text-xs ${Number(p.outstanding) > 0 ? "text-destructive" : "text-muted-foreground"}`}
+                      >
+                        {Number(p.outstanding) > 0
+                          ? `${money(p.outstanding, symbol)} unpaid`
+                          : "Paid"}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel title="Payment history">
+            <PaymentList
+              payments={d.payments}
+              symbol={symbol}
+              canManage={canManage}
+              onVoid={setVoiding}
+            />
+          </Panel>
+        </div>
+      )}
+      {voiding && (
+        <VoidDialog
+          entryId={voiding.id}
+          label={`Payment of ${money(voiding.amount, symbol)} on ${fmtDay(voiding.date)}`}
+          onClose={() => setVoiding(null)}
+        />
+      )}
+    </MerchantModal>
   );
 }
 
@@ -314,6 +334,11 @@ export function SalariesTab({ symbol, settings, canManage }: TabProps) {
   const [paying, setPaying] = useState<EntryPreset | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [voiding, setVoiding] = useState<MoneyEntry | null>(null);
+  const [removingSalary, setRemovingSalary] = useState<Salary | null>(null);
+  const removeInFlight = useRef(false);
+  const selectedSalary = list.data?.rows.find((salary) => salary.id === removingSalary?.id);
+  const canRemove =
+    canManage && selectedSalary !== undefined && (selectedSalary.payments ?? []).length === 0;
   const qc = useQueryClient();
   const remove = useMutation({
     mutationFn: (id: number) => financeApi.deleteSalary(id),
@@ -322,7 +347,21 @@ export function SalariesTab({ symbol, settings, canManage }: TabProps) {
       toast.success("Salary removed");
     },
     onError: (e) => toast.error(errorMessage(e, "Could not remove this salary.")),
+    onSettled: () => {
+      removeInFlight.current = false;
+      setRemovingSalary(null);
+    },
   });
+
+  function closeRemove() {
+    if (!removeInFlight.current) setRemovingSalary(null);
+  }
+
+  function confirmRemove() {
+    if (!canRemove || !selectedSalary || removeInFlight.current) return;
+    removeInFlight.current = true;
+    remove.mutate(selectedSalary.id);
+  }
 
   return (
     <div className="space-y-4">
@@ -422,9 +461,7 @@ export function SalariesTab({ symbol, settings, canManage }: TabProps) {
                             <div className="px-4 pb-3">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  if (window.confirm(`Remove the ${s.period_label} salary for ${s.worker_name}?`)) remove.mutate(s.id);
-                                }}
+                                onClick={() => setRemovingSalary(s)}
                                 className="min-h-[40px] rounded-lg px-2 text-xs font-medium text-destructive hover:bg-destructive/10"
                               >
                                 Remove this salary record
@@ -442,6 +479,38 @@ export function SalariesTab({ symbol, settings, canManage }: TabProps) {
         </>
       )}
 
+      {removingSalary && (
+        <MerchantModal
+          isOpen
+          onClose={closeRemove}
+          title="Remove this salary record?"
+          description={`Remove the ${removingSalary.period_label} salary for ${removingSalary.worker_name}?`}
+          size="max-w-md"
+          dismissible={!remove.isPending}
+        >
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 flex-1"
+              onClick={closeRemove}
+              disabled={remove.isPending}
+            >
+              Keep it
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="h-11 flex-1"
+              onClick={confirmRemove}
+              disabled={!canRemove || remove.isPending}
+            >
+              {remove.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Remove salary
+            </Button>
+          </div>
+        </MerchantModal>
+      )}
       {adding && <SalaryDialog symbol={symbol} defaultMonth={month || thisMonth()} onClose={() => setAdding(false)} />}
       {paying && <EntryDialog preset={paying} settings={settings} symbol={symbol} onClose={() => setPaying(null)} />}
       {voiding && (
@@ -475,74 +544,87 @@ function SalaryDialog({ symbol, defaultMonth, onClose }: { symbol: string; defau
   const ready = Boolean(workerId) && Boolean(period) && Number(amount) > 0;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add salary</DialogTitle>
-          <DialogDescription>What an employee is owed for one month. Record payments against it afterwards.</DialogDescription>
-        </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError("");
-            if (ready && !save.isPending) save.mutate();
-          }}
-        >
-          <Field label="Employee" htmlFor="acc-sal-worker">
-            <select
-              id="acc-sal-worker"
-              value={workerId}
-              onChange={(e) => {
-                setWorkerId(e.target.value);
-                const last = staff.data?.find((w) => w.id === e.target.value)?.last_salary;
-                if (last && !amount) setAmount(last);
-              }}
-              className={inputCls}
-            >
-              <option value="">{staff.isLoading ? "Loading…" : "Choose an employee"}</option>
-              {(staff.data ?? []).map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                  {w.is_active ? "" : " (not active)"}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Month" htmlFor="acc-sal-period">
-            <input id="acc-sal-period" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls} />
-          </Field>
-          <Field label={`Salary amount (${symbol})`} htmlFor="acc-sal-amount">
-            <input
-              id="acc-sal-amount"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Note" optional htmlFor="acc-sal-note">
-            <input id="acc-sal-note" value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} className={inputCls} />
-          </Field>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="flex gap-2 pt-1">
-            <Button type="button" variant="outline" className="h-11 flex-1" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" className="h-11 flex-1" disabled={!ready || save.isPending}>
-              {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save salary
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <MerchantModal
+      isOpen
+      onClose={onClose}
+      title="Add salary"
+      description="What an employee is owed for one month. Record payments against it afterwards."
+      size="max-w-md"
+      dismissible={!save.isPending}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError("");
+          if (ready && !save.isPending) save.mutate();
+        }}
+      >
+        <Field label="Employee" htmlFor="acc-sal-worker">
+          <select
+            id="acc-sal-worker"
+            value={workerId}
+            onChange={(e) => {
+              setWorkerId(e.target.value);
+              const last = staff.data?.find((w) => w.id === e.target.value)?.last_salary;
+              if (last && !amount) setAmount(last);
+            }}
+            className={inputCls}
+          >
+            <option value="">{staff.isLoading ? "Loading…" : "Choose an employee"}</option>
+            {(staff.data ?? []).map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+                {w.is_active ? "" : " (not active)"}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Month" htmlFor="acc-sal-period">
+          <input
+            id="acc-sal-period"
+            type="month"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        <Field label={`Salary amount (${symbol})`} htmlFor="acc-sal-amount">
+          <input
+            id="acc-sal-amount"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Note" optional htmlFor="acc-sal-note">
+          <input
+            id="acc-sal-note"
+            value={note}
+            maxLength={255}
+            onChange={(e) => setNote(e.target.value)}
+            className={inputCls}
+          />
+        </Field>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2 pt-1">
+          <Button type="button" variant="outline" className="h-11 flex-1" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" className="h-11 flex-1" disabled={!ready || save.isPending}>
+            {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save salary
+          </Button>
+        </div>
+      </form>
+    </MerchantModal>
   );
 }
