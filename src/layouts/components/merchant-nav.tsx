@@ -105,7 +105,10 @@ export function MerchantNav({
         <div className="px-2 py-1">
           <ThemeToggle compact />
         </div>
-        <ClearCacheNavButton className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" />
+        <ClearCacheNavButton
+          merchant
+          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+        />
       </details>
       <button
         onClick={onSignOut}

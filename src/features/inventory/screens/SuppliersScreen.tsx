@@ -11,15 +11,9 @@ import {
   type Supplier,
 } from "@/features/inventory/api/inventory";
 import { Button } from "@/shared/components/ui/button";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
-import {
+  ConfirmDialog,
   ErrorBlock,
   Field,
   LoadingBlock,
@@ -49,6 +43,10 @@ const PO_STATUS_LABEL: Record<string, string> = {
   RECEIVED: "Delivered",
   CANCELLED: "Cancelled",
 };
+
+function canCancelOrder(po: PurchaseOrder) {
+  return po.status === "DRAFT" || po.status === "SENT";
+}
 
 interface POLine {
   inventory_item: string;
@@ -94,6 +92,10 @@ export function SuppliersTab({
   const [recvCost, setRecvCost] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
+  const [cancelOrderId, setCancelOrderId] = useState<number | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const cancelInFlight = useRef(false);
+  const orderToCancel = pos.find((po) => po.id === cancelOrderId && canCancelOrder(po));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -247,18 +249,19 @@ export function SuppliersTab({
     }
   }
 
-  async function cancelPO(po: PurchaseOrder) {
-    if (
-      !window.confirm(
-        `Cancel order ${po.po_number}? Nothing has arrived yet, so stock does not change.`,
-      )
-    )
-      return;
+  async function cancelPO() {
+    if (!orderToCancel || cancelInFlight.current) return;
+    cancelInFlight.current = true;
+    setCancelBusy(true);
     try {
-      await inventoryApi.cancelPurchaseOrder(po.id);
+      await inventoryApi.cancelPurchaseOrder(orderToCancel.id);
       load();
     } catch (e: unknown) {
       setError(errorMessage(e, "Could not cancel this order."));
+    } finally {
+      cancelInFlight.current = false;
+      setCancelBusy(false);
+      setCancelOrderId(null);
     }
   }
 
@@ -383,8 +386,12 @@ export function SuppliersTab({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-2">
-                        {(po.status === "DRAFT" || po.status === "SENT") && (
-                          <Button size="sm" variant="outline" onClick={() => cancelPO(po)}>
+                        {canCancelOrder(po) && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setCancelOrderId(po.id)}
+                          >
                             Cancel
                           </Button>
                         )}
@@ -403,232 +410,108 @@ export function SuppliersTab({
         )}
       </div>
 
+      <ConfirmDialog
+        open={Boolean(orderToCancel)}
+        onOpenChange={(open) => {
+          if (!open && !cancelInFlight.current) setCancelOrderId(null);
+        }}
+        title={orderToCancel ? `Cancel order ${orderToCancel.po_number}?` : "Cancel order?"}
+        body="Nothing has arrived yet, so stock does not change."
+        confirmLabel="Cancel order"
+        onConfirm={cancelPO}
+        busy={cancelBusy}
+        danger
+      />
+
       {/* Supplier dialog */}
-      <Dialog open={supOpen} onOpenChange={setSupOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add Supplier</DialogTitle>
-            <DialogDescription>
-              Basic vendor details; items can be linked after creation.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <Field label="Name">
+      <MerchantModal
+        isOpen={supOpen}
+        onClose={() => setSupOpen(false)}
+        title="Add Supplier"
+        description="Basic vendor details; items can be linked after creation."
+        size="max-w-md"
+        bodyClassName="space-y-4"
+      >
+        <div className="grid gap-3">
+          <Field label="Name">
+            <input
+              className={inputCls}
+              value={supName}
+              onChange={(e) => setSupName(e.target.value)}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Contact Person" optional>
               <input
                 className={inputCls}
-                value={supName}
-                onChange={(e) => setSupName(e.target.value)}
+                value={supContact}
+                onChange={(e) => setSupContact(e.target.value)}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Contact Person" optional>
-                <input
-                  className={inputCls}
-                  value={supContact}
-                  onChange={(e) => setSupContact(e.target.value)}
-                />
-              </Field>
-              <Field label="Phone" optional>
-                <input
-                  className={inputCls}
-                  value={supPhone}
-                  onChange={(e) => setSupPhone(e.target.value)}
-                />
-              </Field>
-            </div>
-            <Field label="Payment Terms" optional>
+            <Field label="Phone" optional>
               <input
                 className={inputCls}
-                value={supTerms}
-                onChange={(e) => setSupTerms(e.target.value)}
-                placeholder="e.g. Net 30"
+                value={supPhone}
+                onChange={(e) => setSupPhone(e.target.value)}
               />
             </Field>
           </div>
-          {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {formError}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSupOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={createSupplier} disabled={busy || !supName.trim()}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add Supplier
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <Field label="Payment Terms" optional>
+            <input
+              className={inputCls}
+              value={supTerms}
+              onChange={(e) => setSupTerms(e.target.value)}
+              placeholder="e.g. Net 30"
+            />
+          </Field>
+        </div>
+        {formError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {formError}
+          </div>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => setSupOpen(false)}>
+            Cancel
+          </Button>
+          <Button onClick={createSupplier} disabled={busy || !supName.trim()}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add Supplier
+          </Button>
+        </div>
+      </MerchantModal>
 
       {/* New PO dialog */}
-      <Dialog open={poOpen} onOpenChange={setPoOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>New Supplier Order</DialogTitle>
-            <DialogDescription>
-              Drafts the order. It becomes payable/expected stock only when received.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Supplier">
-                <select
-                  className={inputCls}
-                  value={poSupplier}
-                  onChange={(e) => setPoSupplier(e.target.value)}
-                >
-                  <option value="">— Select —</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Deliver to">
-                <select
-                  className={inputCls}
-                  value={poLocation}
-                  onChange={(e) => setPoLocation(e.target.value)}
-                >
-                  <option value="">— Select —</option>
-                  {locations.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Expected Date" optional>
-                <input
-                  type="date"
-                  className={inputCls}
-                  value={poDate}
-                  onChange={(e) => setPoDate(e.target.value)}
-                />
-              </Field>
-              <Field label="Notes" optional>
-                <input
-                  className={inputCls}
-                  value={poNotes}
-                  onChange={(e) => setPoNotes(e.target.value)}
-                />
-              </Field>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                  Lines
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setPoLines((prev) => [
-                      ...prev,
-                      { inventory_item: "", quantity: "", unit_cost: "" },
-                    ])
-                  }
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add line
-                </Button>
-              </div>
-              {poLines.map((l, i) => (
-                <div
-                  key={i}
-                  className="flex items-end gap-2 rounded-xl border border-border bg-muted/30 p-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <Field label="Item">
-                      <select
-                        className={inputCls}
-                        value={l.inventory_item}
-                        onChange={(e) => setPoLine(i, { inventory_item: e.target.value })}
-                      >
-                        <option value="">— Select —</option>
-                        {items.map((it) => (
-                          <option key={it.id} value={it.id}>
-                            {it.name}
-                            {it.purchase_unit_label ? ` (${it.purchase_unit_label})` : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                  </div>
-                  <div className="w-24">
-                    <Field label="How many?">
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        className={inputCls}
-                        value={l.quantity}
-                        onChange={(e) => setPoLine(i, { quantity: e.target.value })}
-                      />
-                    </Field>
-                  </div>
-                  <div className="w-28">
-                    <Field label="Unit Cost" optional>
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        className={inputCls}
-                        value={l.unit_cost}
-                        onChange={(e) => setPoLine(i, { unit_cost: e.target.value })}
-                      />
-                    </Field>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-9 w-9"
-                    disabled={poLines.length === 1}
-                    onClick={() => setPoLines((prev) => prev.filter((_, idx) => idx !== i))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-          {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {formError}
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPoOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={createPO} disabled={busy}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create Order
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Receive PO dialog */}
-      <Dialog open={!!receiving} onOpenChange={(v) => !v && setReceiving(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Add Delivery · {receiving?.po_number ?? ""}</DialogTitle>
-            <DialogDescription>
-              Enter what actually arrived. Only these amounts are added to stock.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <Field label="Where did it arrive?" optional>
+      <MerchantModal
+        isOpen={poOpen}
+        onClose={() => setPoOpen(false)}
+        title="New Supplier Order"
+        description="Drafts the order. It becomes payable/expected stock only when received."
+        size="max-w-2xl"
+        bodyClassName="space-y-4"
+      >
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Supplier">
               <select
                 className={inputCls}
-                value={recvLocation}
-                onChange={(e) => setRecvLocation(e.target.value)}
+                value={poSupplier}
+                onChange={(e) => setPoSupplier(e.target.value)}
               >
-                <option value="">Delivery location ({receiving?.delivery_location_name})</option>
+                <option value="">— Select —</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Deliver to">
+              <select
+                className={inputCls}
+                value={poLocation}
+                onChange={(e) => setPoLocation(e.target.value)}
+              >
+                <option value="">— Select —</option>
                 {locations.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -636,72 +519,206 @@ export function SuppliersTab({
                 ))}
               </select>
             </Field>
-            <div className="overflow-hidden rounded-xl border border-border">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border/60 bg-muted/30 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                    <th className="px-3 py-2">Item</th>
-                    <th className="px-3 py-2 text-right">Ordered</th>
-                    <th className="px-3 py-2 text-right">Remaining</th>
-                    <th className="px-3 py-2 text-right">Arrived</th>
-                    <th className="px-3 py-2 text-right">Unit Cost</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {receiving?.lines.map((l) => (
-                    <tr key={l.id} className="border-b border-border/40 last:border-0">
-                      <td className="px-3 py-2 font-medium text-foreground">{l.item_name}</td>
-                      <td className="px-3 py-2 text-right text-muted-foreground">
-                        {formatQty(l.quantity)}
-                      </td>
-                      <td className="px-3 py-2 text-right text-muted-foreground">
-                        {formatQty(l.remaining)}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          className={`${inputCls} w-28 text-right`}
-                          value={recvQty[l.id] ?? ""}
-                          onChange={(e) =>
-                            setRecvQty((prev) => ({ ...prev, [l.id]: e.target.value }))
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          className={`${inputCls} w-28 text-right`}
-                          value={recvCost[l.id] ?? ""}
-                          onChange={(e) =>
-                            setRecvCost((prev) => ({ ...prev, [l.id]: e.target.value }))
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
-          {formError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {formError}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Expected Date" optional>
+              <input
+                type="date"
+                className={inputCls}
+                value={poDate}
+                onChange={(e) => setPoDate(e.target.value)}
+              />
+            </Field>
+            <Field label="Notes" optional>
+              <input
+                className={inputCls}
+                value={poNotes}
+                onChange={(e) => setPoNotes(e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                Lines
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setPoLines((prev) => [
+                    ...prev,
+                    { inventory_item: "", quantity: "", unit_cost: "" },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" /> Add line
+              </Button>
             </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setReceiving(null)}>
-              Cancel
-            </Button>
-            <Button onClick={submitReceive} disabled={busy}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add to Stock
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            {poLines.map((l, i) => (
+              <div
+                key={i}
+                className="flex items-end gap-2 rounded-xl border border-border bg-muted/30 p-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <Field label="Item">
+                    <select
+                      className={inputCls}
+                      value={l.inventory_item}
+                      onChange={(e) => setPoLine(i, { inventory_item: e.target.value })}
+                    >
+                      <option value="">— Select —</option>
+                      {items.map((it) => (
+                        <option key={it.id} value={it.id}>
+                          {it.name}
+                          {it.purchase_unit_label ? ` (${it.purchase_unit_label})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <div className="w-24">
+                  <Field label="How many?">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      className={inputCls}
+                      value={l.quantity}
+                      onChange={(e) => setPoLine(i, { quantity: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <div className="w-28">
+                  <Field label="Unit Cost" optional>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      className={inputCls}
+                      value={l.unit_cost}
+                      onChange={(e) => setPoLine(i, { unit_cost: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  disabled={poLines.length === 1}
+                  onClick={() => setPoLines((prev) => prev.filter((_, idx) => idx !== i))}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+        {formError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {formError}
+          </div>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => setPoOpen(false)}>
+            Cancel
+          </Button>
+          <Button onClick={createPO} disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create Order
+          </Button>
+        </div>
+      </MerchantModal>
+
+      {/* Receive PO dialog */}
+      <MerchantModal
+        isOpen={Boolean(receiving)}
+        onClose={() => setReceiving(null)}
+        title={`Add Delivery · ${receiving?.po_number ?? ""}`}
+        description="Enter what actually arrived. Only these amounts are added to stock."
+        size="max-w-2xl"
+        bodyClassName="space-y-4"
+      >
+        <div className="grid gap-3">
+          <Field label="Where did it arrive?" optional>
+            <select
+              className={inputCls}
+              value={recvLocation}
+              onChange={(e) => setRecvLocation(e.target.value)}
+            >
+              <option value="">Delivery location ({receiving?.delivery_location_name})</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-border/60 bg-muted/30 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  <th className="px-3 py-2">Item</th>
+                  <th className="px-3 py-2 text-right">Ordered</th>
+                  <th className="px-3 py-2 text-right">Remaining</th>
+                  <th className="px-3 py-2 text-right">Arrived</th>
+                  <th className="px-3 py-2 text-right">Unit Cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receiving?.lines.map((l) => (
+                  <tr key={l.id} className="border-b border-border/40 last:border-0">
+                    <td className="px-3 py-2 font-medium text-foreground">{l.item_name}</td>
+                    <td className="px-3 py-2 text-right text-muted-foreground">
+                      {formatQty(l.quantity)}
+                    </td>
+                    <td className="px-3 py-2 text-right text-muted-foreground">
+                      {formatQty(l.remaining)}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        className={`${inputCls} w-28 text-right`}
+                        value={recvQty[l.id] ?? ""}
+                        onChange={(e) =>
+                          setRecvQty((prev) => ({ ...prev, [l.id]: e.target.value }))
+                        }
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        className={`${inputCls} w-28 text-right`}
+                        value={recvCost[l.id] ?? ""}
+                        onChange={(e) =>
+                          setRecvCost((prev) => ({ ...prev, [l.id]: e.target.value }))
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {formError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {formError}
+          </div>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => setReceiving(null)}>
+            Cancel
+          </Button>
+          <Button onClick={submitReceive} disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add to Stock
+          </Button>
+        </div>
+      </MerchantModal>
     </div>
   );
 }

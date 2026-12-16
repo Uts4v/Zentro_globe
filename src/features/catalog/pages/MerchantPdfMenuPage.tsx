@@ -5,6 +5,8 @@ import { Loader2 } from "lucide-react";
 import { pdfMenuApi } from "@/features/catalog/api/pdf-menu";
 import { useAuth } from "@/shared/lib/auth";
 import { toast } from "sonner";
+import { MerchantModal } from "@/shared/components/MerchantModal";
+import { Button } from "@/shared/components/ui/button";
 import { PdfMenuUploadPanel } from "../components/PdfMenuUploadPanel";
 import { PdfMenuQrPanel } from "../components/PdfMenuQrPanel";
 
@@ -16,6 +18,9 @@ export function MerchantPdfMenuPage() {
   const { merchantProfile } = useAuth();
   const { info, setInfo, loading } = useMerchantPdfMenu(showLoadError);
   const [uploading, setUploading] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const removingRef = useRef(false);
   const [uploadingProgress, setUploadingProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -40,8 +45,8 @@ export function MerchantPdfMenuPage() {
       setUploadingProgress(100);
       setInfo(data);
       toast.success("PDF menu uploaded!");
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to upload PDF menu");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string } | null)?.message || "Failed to upload PDF menu");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -49,13 +54,19 @@ export function MerchantPdfMenuPage() {
   }
 
   async function handleRemove() {
-    if (!confirm("Remove this PDF menu? The QR code will no longer show a menu.")) return;
+    if (removingRef.current) return;
+    removingRef.current = true;
+    setRemoving(true);
     try {
       const data = await pdfMenuApi.remove();
       setInfo(data);
       toast.success("PDF menu removed");
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to remove PDF menu");
+    } catch (e: unknown) {
+      toast.error((e as { message?: string } | null)?.message || "Failed to remove PDF menu");
+    } finally {
+      removingRef.current = false;
+      setRemoving(false);
+      setConfirmRemove(false);
     }
   }
 
@@ -130,7 +141,7 @@ export function MerchantPdfMenuPage() {
         fileInputRef={fileInputRef}
         handleUpload={handleUpload}
         uploadingProgress={uploadingProgress}
-        handleRemove={handleRemove}
+        onRemove={() => setConfirmRemove(true)}
       />
 
       {/* QR code card */}
@@ -140,6 +151,26 @@ export function MerchantPdfMenuPage() {
         handleDownloadQR={handleDownloadQR}
         handleCopyUrl={handleCopyUrl}
       />
+      <MerchantModal
+        isOpen={confirmRemove}
+        onClose={() => {
+          if (!removingRef.current) setConfirmRemove(false);
+        }}
+        title="Remove this PDF menu?"
+        description="The QR code will no longer show a menu."
+        size="max-w-sm"
+        dismissible={!removing}
+        closeOnBackdrop={false}
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={() => setConfirmRemove(false)} disabled={removing}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={handleRemove} disabled={removing}>
+            {removing ? "Removing…" : "Remove PDF"}
+          </Button>
+        </div>
+      </MerchantModal>
     </div>
   );
 }

@@ -11,12 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { Input } from "@/shared/components/ui/input";
 import { menuApi } from "@/features/catalog/api/menu";
 import { type MenuItem, type MenuOption, type MenuOptionGroup } from "@/shared/types/api.types";
@@ -57,6 +52,10 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
   const [attempt, setAttempt] = useState(0);
   const [pageError, setPageError] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [removing, setRemoving] = useState<{
+    group: MenuOptionGroup;
+    option?: MenuOption;
+  } | null>(null);
   const [editError, setEditError] = useState("");
   const [working, setWorking] = useState(false);
   const busy = useRef(false);
@@ -216,11 +215,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
   }
 
   async function remove(group: MenuOptionGroup, option?: MenuOption) {
-    if (
-      busy.current ||
-      !confirm(option ? `Delete “${option.name}”?` : `Delete “${group.name}” and all its choices?`)
-    )
-      return;
+    if (busy.current) return;
     busy.current = true;
     setWorking(true);
     setPageError("");
@@ -233,6 +228,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
     } finally {
       busy.current = false;
       setWorking(false);
+      setRemoving(null);
     }
   }
 
@@ -389,7 +385,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
                   variant="ghost"
                   className="text-destructive"
                   aria-label={`Delete group ${group.name}`}
-                  onClick={() => remove(group)}
+                  onClick={() => setRemoving({ group })}
                   disabled={working}
                 >
                   <Trash2 />
@@ -445,7 +441,7 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
                       variant="ghost"
                       className="text-destructive"
                       aria-label={`Delete ${option.name}`}
-                      onClick={() => remove(group, option)}
+                      onClick={() => setRemoving({ group, option })}
                       disabled={working}
                     >
                       <Trash2 />
@@ -463,260 +459,93 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
         ))
       )}
 
-      <Dialog
-        open={editor !== null}
-        onOpenChange={(open) => {
-          if (!open && !working) setEditor(null);
+      <MerchantModal
+        isOpen={editor !== null}
+        onClose={() => {
+          if (!busy.current) setEditor(null);
+        }}
+        title={
+          editor?.type === "copy"
+            ? `Use existing ${groupLabel}`
+            : editor
+              ? `${editor.id != null ? "Edit" : "New"} ${editor.type === "group" ? groupLabel : optionLabel}`
+              : ""
+        }
+        description={
+          editor?.type === "copy"
+            ? "Copy a group with its choices and prices. Edits to the copy won’t change the original."
+            : editor?.type === "group"
+              ? isVariant
+                ? "Customers can choose up to one variant in this group."
+                : "Set how many extras customers can choose."
+              : editor?.type === "option"
+                ? `Add a choice to ${editor.group.name}.`
+                : undefined
+        }
+        size="max-w-md"
+        dismissible={!working}
+        onCloseAutoFocus={(event) => {
+          if (trigger.current?.isConnected) {
+            event.preventDefault();
+            trigger.current.focus();
+          }
         }}
       >
-        <DialogContent
-          className="max-h-[94dvh] w-[calc(100%-1rem)] max-w-md gap-3 overflow-y-auto rounded-xl bg-card p-4 sm:p-6"
-          onCloseAutoFocus={(event) => {
-            if (trigger.current?.isConnected) {
-              event.preventDefault();
-              trigger.current.focus();
-            }
-          }}
-        >
-          {editor?.type === "copy" && (
-            <>
-              <DialogTitle className="pr-8 text-xl">Use existing {groupLabel}</DialogTitle>
-              <DialogDescription>
-                Copy a group with its choices and prices. Edits to the copy won’t change the
-                original.
-              </DialogDescription>
-              {copySources.length === 0 ? (
-                <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                  There are no groups with choices on other menu items yet.
-                </p>
-              ) : (
-                <form onSubmit={save} className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="menu-option-copy-source"
-                      className="block text-sm font-semibold"
-                    >
-                      Group to copy
-                    </label>
-                    <select
-                      id="menu-option-copy-source"
-                      value={editor.sourceId}
-                      onChange={(event) =>
-                        setEditor({ type: "copy", sourceId: event.target.value })
-                      }
-                      className="h-[44px] w-full rounded-lg border border-input bg-card px-3 text-sm"
-                      required
-                      disabled={working}
-                    >
-                      <option value="">Choose a group</option>
-                      {copySources.map(({ group, sourceItem, alreadyAdded }) => (
-                        <option key={group.id} value={String(group.id)} disabled={alreadyAdded}>
-                          {group.name} · {sourceItem.name}
-                          {alreadyAdded ? " (already on this item)" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {copySource && (
-                    <div className="rounded-lg border border-border bg-background p-3">
-                      <p className="text-sm font-semibold">Choices included</p>
-                      <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto text-sm text-muted-foreground">
-                        {copySource.group.options.map((option) => (
-                          <li
-                            key={option.id}
-                            className="flex flex-wrap justify-between gap-x-3 wrap-anywhere"
-                          >
-                            <span>
-                              {option.name}
-                              {!option.is_available && " (unavailable)"}
-                            </span>
-                            <span>
-                              {isVariant
-                                ? option.price == null
-                                  ? "Base price"
-                                  : formatCurrency(option.price, currency)
-                                : Number(option.price_delta)
-                                  ? `+${formatCurrency(option.price_delta ?? 0, currency)}`
-                                  : "Included"}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {editError && (
-                    <p role="alert" className="text-sm text-destructive">
-                      {editError}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setEditor(null)}
-                      disabled={working}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={working || !copySource}>
-                      {working && <Loader2 className="animate-spin" aria-hidden="true" />} Copy
-                      group
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </>
-          )}
-          {editor && editor.type !== "copy" && (
-            <>
-              <DialogTitle className="pr-8 text-xl">
-                {editor.id != null ? "Edit" : "New"}{" "}
-                {editor.type === "group" ? groupLabel : optionLabel}
-              </DialogTitle>
-              <DialogDescription>
-                {editor.type === "group"
-                  ? isVariant
-                    ? "Customers can choose up to one variant in this group."
-                    : "Set how many extras customers can choose."
-                  : `Add a choice to ${editor.group.name}.`}
-              </DialogDescription>
-              <form onSubmit={save} className="space-y-3.5">
-                <label className="block space-y-1.5 text-sm font-semibold">
-                  <span>{editor.type === "group" ? "Group name" : "Choice name"}</span>
-                  <Input
+        {editor?.type === "copy" && (
+          <>
+            {copySources.length === 0 ? (
+              <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+                There are no groups with choices on other menu items yet.
+              </p>
+            ) : (
+              <form onSubmit={save} className="space-y-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="menu-option-copy-source" className="block text-sm font-semibold">
+                    Group to copy
+                  </label>
+                  <select
+                    id="menu-option-copy-source"
+                    value={editor.sourceId}
+                    onChange={(event) => setEditor({ type: "copy", sourceId: event.target.value })}
+                    className="h-[44px] w-full rounded-lg border border-input bg-card px-3 text-sm"
                     required
-                    value={editor.form.name}
-                    placeholder={
-                      editor.type === "group"
-                        ? isVariant
-                          ? "Size"
-                          : "Extras"
-                        : isVariant
-                          ? "Large"
-                          : "Extra shot"
-                    }
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      setEditor(
-                        editor.type === "group"
-                          ? { ...editor, form: { ...editor.form, name } }
-                          : { ...editor, form: { ...editor.form, name } },
-                      );
-                    }}
-                  />
-                </label>
-                {editor.type === "group" ? (
-                  <>
-                    <Toggle
-                      label="Require a choice"
-                      checked={editor.form.required}
-                      onChange={(required) =>
-                        setEditor({
-                          ...editor,
-                          form: {
-                            ...editor.form,
-                            required,
-                            min_select: required ? Math.max(1, editor.form.min_select) : 0,
-                          },
-                        })
-                      }
-                    />
-                    {!isVariant && (
-                      <div className="flex flex-wrap gap-3">
-                        {editor.form.required && (
-                          <label className="min-w-0 flex-1 basis-28 space-y-1.5 text-sm font-semibold">
-                            <span>Minimum choices</span>
-                            <Input
-                              type="number"
-                              min={1}
-                              max={editor.form.max_select}
-                              required
-                              value={editor.form.min_select}
-                              onChange={(e) =>
-                                setEditor({
-                                  ...editor,
-                                  form: { ...editor.form, min_select: Number(e.target.value) },
-                                })
-                              }
-                            />
-                          </label>
-                        )}
-                        <label className="min-w-0 flex-1 basis-28 space-y-1.5 text-sm font-semibold">
-                          <span>Maximum choices</span>
-                          <Input
-                            type="number"
-                            min={1}
-                            required
-                            value={editor.form.max_select}
-                            onChange={(e) =>
-                              setEditor({
-                                ...editor,
-                                form: { ...editor.form, max_select: Number(e.target.value) },
-                              })
-                            }
-                          />
-                        </label>
-                      </div>
-                    )}
-                    <Toggle
-                      label="Active"
-                      checked={editor.form.is_active}
-                      onChange={(is_active) =>
-                        setEditor({ ...editor, form: { ...editor.form, is_active } })
-                      }
-                    />
-                  </>
-                ) : (
-                  <>
-                    <label className="block space-y-1.5 text-sm font-semibold">
-                      <span>
-                        {isVariant ? "Full price" : "Extra price"} ({currency})
-                      </span>
-                      <Input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        inputMode="decimal"
-                        value={editor.form.price}
-                        placeholder={
-                          isVariant
-                            ? "Leave blank to use the base price"
-                            : "Leave blank for no extra charge"
-                        }
-                        onChange={(e) =>
-                          setEditor({ ...editor, form: { ...editor.form, price: e.target.value } })
-                        }
-                      />
-                    </label>
-                    <Toggle
-                      label="Available"
-                      checked={editor.form.is_available}
-                      onChange={(is_available) =>
-                        setEditor({ ...editor, form: { ...editor.form, is_available } })
-                      }
-                    />
-                    <details className="rounded-lg border border-border p-2.5">
-                      <summary className="cursor-pointer text-sm font-semibold">
-                        More settings
-                      </summary>
-                      <label className="mt-2 block space-y-1.5 text-sm font-semibold">
-                        <span>SKU (optional)</span>
-                        <Input
-                          value={editor.form.sku}
-                          onChange={(e) =>
-                            setEditor({ ...editor, form: { ...editor.form, sku: e.target.value } })
-                          }
-                        />
-                      </label>
-                      <Toggle
-                        label="Selected by default"
-                        checked={editor.form.is_default}
-                        onChange={(is_default) =>
-                          setEditor({ ...editor, form: { ...editor.form, is_default } })
-                        }
-                      />
-                    </details>
-                  </>
+                    disabled={working}
+                  >
+                    <option value="">Choose a group</option>
+                    {copySources.map(({ group, sourceItem, alreadyAdded }) => (
+                      <option key={group.id} value={String(group.id)} disabled={alreadyAdded}>
+                        {group.name} · {sourceItem.name}
+                        {alreadyAdded ? " (already on this item)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {copySource && (
+                  <div className="rounded-lg border border-border bg-background p-3">
+                    <p className="text-sm font-semibold">Choices included</p>
+                    <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto text-sm text-muted-foreground">
+                      {copySource.group.options.map((option) => (
+                        <li
+                          key={option.id}
+                          className="flex flex-wrap justify-between gap-x-3 wrap-anywhere"
+                        >
+                          <span>
+                            {option.name}
+                            {!option.is_available && " (unavailable)"}
+                          </span>
+                          <span>
+                            {isVariant
+                              ? option.price == null
+                                ? "Base price"
+                                : formatCurrency(option.price, currency)
+                              : Number(option.price_delta)
+                                ? `+${formatCurrency(option.price_delta ?? 0, currency)}`
+                                : "Included"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 {editError && (
                   <p role="alert" className="text-sm text-destructive">
@@ -732,16 +561,206 @@ export function OptionGroupsEditor({ itemId, kind }: { itemId: string; kind: Kin
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={working || !editor.form.name.trim()}>
-                    {working && <Loader2 className="animate-spin" aria-hidden="true" />}
-                    {editor.type === "group" ? "Save group" : "Save choice"}
+                  <Button type="submit" disabled={working || !copySource}>
+                    {working && <Loader2 className="animate-spin" aria-hidden="true" />} Copy group
                   </Button>
                 </div>
               </form>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+            )}
+          </>
+        )}
+        {editor && editor.type !== "copy" && (
+          <>
+            <form onSubmit={save} className="space-y-3.5">
+              <label className="block space-y-1.5 text-sm font-semibold">
+                <span>{editor.type === "group" ? "Group name" : "Choice name"}</span>
+                <Input
+                  required
+                  value={editor.form.name}
+                  placeholder={
+                    editor.type === "group"
+                      ? isVariant
+                        ? "Size"
+                        : "Extras"
+                      : isVariant
+                        ? "Large"
+                        : "Extra shot"
+                  }
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    setEditor(
+                      editor.type === "group"
+                        ? { ...editor, form: { ...editor.form, name } }
+                        : { ...editor, form: { ...editor.form, name } },
+                    );
+                  }}
+                />
+              </label>
+              {editor.type === "group" ? (
+                <>
+                  <Toggle
+                    label="Require a choice"
+                    checked={editor.form.required}
+                    onChange={(required) =>
+                      setEditor({
+                        ...editor,
+                        form: {
+                          ...editor.form,
+                          required,
+                          min_select: required ? Math.max(1, editor.form.min_select) : 0,
+                        },
+                      })
+                    }
+                  />
+                  {!isVariant && (
+                    <div className="flex flex-wrap gap-3">
+                      {editor.form.required && (
+                        <label className="min-w-0 flex-1 basis-28 space-y-1.5 text-sm font-semibold">
+                          <span>Minimum choices</span>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={editor.form.max_select}
+                            required
+                            value={editor.form.min_select}
+                            onChange={(e) =>
+                              setEditor({
+                                ...editor,
+                                form: { ...editor.form, min_select: Number(e.target.value) },
+                              })
+                            }
+                          />
+                        </label>
+                      )}
+                      <label className="min-w-0 flex-1 basis-28 space-y-1.5 text-sm font-semibold">
+                        <span>Maximum choices</span>
+                        <Input
+                          type="number"
+                          min={1}
+                          required
+                          value={editor.form.max_select}
+                          onChange={(e) =>
+                            setEditor({
+                              ...editor,
+                              form: { ...editor.form, max_select: Number(e.target.value) },
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <Toggle
+                    label="Active"
+                    checked={editor.form.is_active}
+                    onChange={(is_active) =>
+                      setEditor({ ...editor, form: { ...editor.form, is_active } })
+                    }
+                  />
+                </>
+              ) : (
+                <>
+                  <label className="block space-y-1.5 text-sm font-semibold">
+                    <span>
+                      {isVariant ? "Full price" : "Extra price"} ({currency})
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      inputMode="decimal"
+                      value={editor.form.price}
+                      placeholder={
+                        isVariant
+                          ? "Leave blank to use the base price"
+                          : "Leave blank for no extra charge"
+                      }
+                      onChange={(e) =>
+                        setEditor({ ...editor, form: { ...editor.form, price: e.target.value } })
+                      }
+                    />
+                  </label>
+                  <Toggle
+                    label="Available"
+                    checked={editor.form.is_available}
+                    onChange={(is_available) =>
+                      setEditor({ ...editor, form: { ...editor.form, is_available } })
+                    }
+                  />
+                  <details className="rounded-lg border border-border p-2.5">
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      More settings
+                    </summary>
+                    <label className="mt-2 block space-y-1.5 text-sm font-semibold">
+                      <span>SKU (optional)</span>
+                      <Input
+                        value={editor.form.sku}
+                        onChange={(e) =>
+                          setEditor({ ...editor, form: { ...editor.form, sku: e.target.value } })
+                        }
+                      />
+                    </label>
+                    <Toggle
+                      label="Selected by default"
+                      checked={editor.form.is_default}
+                      onChange={(is_default) =>
+                        setEditor({ ...editor, form: { ...editor.form, is_default } })
+                      }
+                    />
+                  </details>
+                </>
+              )}
+              {editError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {editError}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditor(null)}
+                  disabled={working}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={working || !editor.form.name.trim()}>
+                  {working && <Loader2 className="animate-spin" aria-hidden="true" />}
+                  {editor.type === "group" ? "Save group" : "Save choice"}
+                </Button>
+              </div>
+            </form>
+          </>
+        )}
+      </MerchantModal>
+
+      <MerchantModal
+        isOpen={removing !== null}
+        onClose={() => {
+          if (!busy.current) setRemoving(null);
+        }}
+        title={removing ? `Delete “${removing.option?.name ?? removing.group.name}”?` : ""}
+        description={
+          removing && !removing.option ? "This also deletes all its choices." : undefined
+        }
+        size="max-w-sm"
+        dismissible={!working}
+        closeOnBackdrop={false}
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={() => setRemoving(null)} disabled={working}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              if (removing) void remove(removing.group, removing.option);
+            }}
+            disabled={working}
+          >
+            {working ? "Deleting…" : "Delete"}
+          </Button>
+        </div>
+      </MerchantModal>
     </div>
   );
 }

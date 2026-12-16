@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { MerchantPunchCard } from "@/shared/types/api.types";
-import { Modal, FL, inputCls } from "@/shared/components/LoyaltyShared";
+import { FL, inputCls } from "@/shared/components/LoyaltyShared";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { Upload, Image as ImageIcon, Smile, Palette } from "lucide-react";
 
 const EMOJI_PRESETS = [
@@ -49,8 +50,13 @@ export function PunchCardModal({
   const previewFilled = 0;
 
   return (
-    <Modal title={initial ? "Edit punch card" : "New punch card"} onClose={onClose}>
-      <div className="space-y-4 max-h-[80vh] overflow-y-auto px-1 pb-1">
+    <MerchantModal
+      isOpen
+      title={initial ? "Edit punch card" : "New punch card"}
+      size="max-w-md"
+      onClose={onClose}
+    >
+      <div className="space-y-4 px-1 pb-1">
         {/* Live Preview */}
         <div
           className="rounded-3xl bg-white p-5 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
@@ -329,6 +335,6 @@ export function PunchCardModal({
           </button>
         </div>
       </div>
-    </Modal>
+    </MerchantModal>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { type Order } from "@/shared/types/api.types";
 
 export function CancelOrderModal({
@@ -15,19 +16,15 @@ export function CancelOrderModal({
   const [reason, setReason] = useState("customer_request");
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
+    <MerchantModal
+      isOpen
+      title={`Cancel order #${String(order.id).slice(0, 8)}?`}
+      description="Customer will be notified immediately."
+      size="max-w-md"
+      dismissible={!loading}
+      onClose={onClose}
     >
-      <div
-        className="w-full max-w-md space-y-4 rounded-t-3xl bg-background p-6 shadow-2xl sm:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="font-display text-xl text-foreground">
-          Cancel order #{String(order.id).slice(0, 8)}?
-        </h3>
-        <p className="text-sm text-muted-foreground">Customer will be notified immediately.</p>
-
+      <div className="space-y-4">
         <div>
           <label
             htmlFor="cancel-order-reason"
@@ -38,6 +35,7 @@ export function CancelOrderModal({
           <select
             id="cancel-order-reason"
             value={reason}
+            disabled={loading}
             onChange={(e) => setReason(e.target.value)}
             className="mt-1.5 h-11 w-full rounded-2xl bg-mist px-4 text-sm text-foreground outline-none"
           >
@@ -51,6 +49,7 @@ export function CancelOrderModal({
         <div className="flex gap-2 pt-2">
           <button
             onClick={onClose}
+            disabled={loading}
             className="h-11 flex-1 rounded-2xl border border-border text-sm text-muted-foreground"
           >
             Keep order
@@ -64,6 +63,6 @@ export function CancelOrderModal({
           </button>
         </div>
       </div>
-    </div>
+    </MerchantModal>
   );
 }

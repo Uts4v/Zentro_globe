@@ -9,13 +9,7 @@ import {
   type StaffRole,
 } from "@/features/team/api/team";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
   ConfirmDialog,
   EmptyState,
@@ -250,87 +244,84 @@ export function RolesTab() {
         ))}
       </ul>
 
-      <Dialog open={editing !== null} onOpenChange={(v) => !busy && !v && setEditing(null)}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              {isNew ? t.createRole : `${t.editRole} · ${role?.name ?? ""}`}
-            </DialogTitle>
-            {role?.description && <DialogDescription>{role.description}</DialogDescription>}
-          </DialogHeader>
-          {role?.is_admin ? (
-            <p className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground">{t.adminNote}</p>
-          ) : (
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                save();
-              }}
-            >
-              {(isNew || (role && !role.is_system)) && (
-                <Field label={t.roleName} htmlFor="role-name">
-                  <input
-                    id="role-name"
-                    autoFocus={isNew}
-                    className={inputCls}
-                    maxLength={60}
-                    placeholder="e.g. Senior Cashier"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </Field>
-              )}
-              {isNew && (
-                <Field label={t.startFrom} htmlFor="role-clone">
-                  <select
-                    id="role-clone"
-                    className={inputCls}
-                    value={cloneFrom}
-                    onChange={(e) => {
-                      const id = e.target.value ? Number(e.target.value) : "";
-                      setCloneFrom(id);
-                      const source = roles.find((r) => r.id === id);
-                      setPerms(new Set(source?.permissions ?? []));
-                    }}
-                  >
-                    <option value="">{t.choose}</option>
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              )}
-              <PermissionEditor groups={groups} value={perms} onChange={setPerms} disabled={busy} />
-              {error && <ErrorBlock message={error} />}
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                {role && !role.is_system ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-11 text-danger"
-                    onClick={() => setDeleting(role)}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" /> {t.deleteRole}
-                  </Button>
-                ) : (
-                  <span />
-                )}
-                <Button
-                  type="submit"
-                  className="h-11 sm:min-w-32"
-                  disabled={busy || (isNew && !name.trim())}
+      <MerchantModal
+        isOpen={editing !== null}
+        onClose={() => setEditing(null)}
+        title={isNew ? t.createRole : `${t.editRole} · ${role?.name ?? ""}`}
+        description={role?.description}
+        dismissible={!busy}
+      >
+        {role?.is_admin ? (
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-foreground">{t.adminNote}</p>
+        ) : (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            {(isNew || (role && !role.is_system)) && (
+              <Field label={t.roleName} htmlFor="role-name">
+                <input
+                  id="role-name"
+                  className={inputCls}
+                  maxLength={60}
+                  placeholder="e.g. Senior Cashier"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </Field>
+            )}
+            {isNew && (
+              <Field label={t.startFrom} htmlFor="role-clone">
+                <select
+                  id="role-clone"
+                  className={inputCls}
+                  value={cloneFrom}
+                  onChange={(e) => {
+                    const id = e.target.value ? Number(e.target.value) : "";
+                    setCloneFrom(id);
+                    const source = roles.find((r) => r.id === id);
+                    setPerms(new Set(source?.permissions ?? []));
+                  }}
                 >
-                  {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {isNew ? t.createRole : t.saveRole}
+                  <option value="">{t.choose}</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <PermissionEditor groups={groups} value={perms} onChange={setPerms} disabled={busy} />
+            {error && <ErrorBlock message={error} />}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+              {role && !role.is_system ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11 text-danger"
+                  onClick={() => setDeleting(role)}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" /> {t.deleteRole}
                 </Button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+              ) : (
+                <span />
+              )}
+              <Button
+                type="submit"
+                className="h-11 sm:min-w-32"
+                disabled={busy || (isNew && !name.trim())}
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {isNew ? t.createRole : t.saveRole}
+              </Button>
+            </div>
+          </form>
+        )}
+      </MerchantModal>
 
       <ConfirmDialog
         open={Boolean(deleting)}

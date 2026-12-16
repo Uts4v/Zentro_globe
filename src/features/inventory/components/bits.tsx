@@ -15,14 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import type { InventoryStatus } from "@/features/inventory/api/inventory";
 import { copy } from "@/features/inventory/copy";
 
@@ -589,6 +582,7 @@ export function ConfirmDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
+  /** Text or inline markup for the dialog description. */
   body?: ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
@@ -597,38 +591,38 @@ export function ConfirmDialog({
   children?: ReactNode;
 }) {
   return (
-    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {body && (
-            <DialogDescription asChild>
-              <div className="space-y-2 text-sm text-muted-foreground">{body}</div>
-            </DialogDescription>
-          )}
-        </DialogHeader>
-        {children}
-        <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={busy}
-          >
-            {copy.common.cancel}
-          </Button>
-          <Button
-            className="h-11"
-            variant={danger ? "destructive" : "default"}
-            onClick={onConfirm}
-            disabled={busy}
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            {confirmLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <MerchantModal
+      isOpen={open}
+      onClose={() => onOpenChange(false)}
+      title={title}
+      description={body ? <span className="block space-y-2">{body}</span> : undefined}
+      size="max-w-md"
+      bodyClassName="space-y-4"
+      dismissible={!busy}
+    >
+      {children}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11"
+          onClick={() => onOpenChange(false)}
+          disabled={busy}
+        >
+          {copy.common.cancel}
+        </Button>
+        <Button
+          type="button"
+          className="h-11"
+          variant={danger ? "destructive" : "default"}
+          onClick={onConfirm}
+          disabled={busy}
+        >
+          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {confirmLabel}
+        </Button>
+      </div>
+    </MerchantModal>
   );
 }
 

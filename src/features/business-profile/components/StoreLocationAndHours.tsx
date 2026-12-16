@@ -1,9 +1,11 @@
 import { MapPin, Clock, Loader2, Save } from "lucide-react";
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { MerchantModal } from "@/shared/components/MerchantModal";
+import { Button } from "@/shared/components/ui/button";
 import { type MerchantProfile } from "@/shared/types/api.types";
 import { LocationPicker } from "@/features/store-locator/components/LocationPicker";
 import { DISCOVERY_RADIUS_KM, type LatLng } from "@/features/store-locator/lib/geo";
 import { Field } from "./StoreConfigField";
-import type { Dispatch, SetStateAction } from "react";
 
 type StoreLocationAndHoursProps = {
   form: {
@@ -56,6 +58,8 @@ export function StoreLocationAndHours({
   setForm,
   profile,
 }: StoreLocationAndHoursProps) {
+  const [confirmRemovePin, setConfirmRemovePin] = useState(false);
+
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <section className="glass-strong rounded-3xl p-6">
@@ -138,15 +142,7 @@ export function StoreLocationAndHours({
                   : "You'll appear in Discover once your store is approved."}{" "}
                 <button
                   type="button"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Remove your map pin? You won't appear in Discover until you set it again.",
-                      )
-                    ) {
-                      void saveLocation(null);
-                    }
-                  }}
+                  onClick={() => setConfirmRemovePin(true)}
                   disabled={savingLocation}
                   className="underline underline-offset-2 hover:text-foreground"
                 >
@@ -175,6 +171,30 @@ export function StoreLocationAndHours({
         </ul>
         <p className="mt-3 text-[11px] italic text-muted-foreground">Hours editing coming soon</p>
       </section>
+      <MerchantModal
+        isOpen={confirmRemovePin}
+        title="Remove your map pin?"
+        description="You won't appear in Discover until you set it again."
+        size="max-w-sm"
+        onClose={() => setConfirmRemovePin(false)}
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => setConfirmRemovePin(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={savingLocation}
+            onClick={() => {
+              setConfirmRemovePin(false);
+              void saveLocation(null);
+            }}
+          >
+            Remove pin
+          </Button>
+        </div>
+      </MerchantModal>
     </div>
   );
 }

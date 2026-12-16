@@ -12,13 +12,7 @@ import {
   type ItemType,
 } from "@/features/inventory/api/inventory";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
   ChoiceGroup,
   Field,
@@ -253,409 +247,405 @@ export function ItemFormDialog({
   const displayUnits = units.filter((u) => unit && u.kind === unit.kind && u.id !== unit.id);
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{item ? c.editTitle : c.addTitle}</DialogTitle>
-          {item && <DialogDescription>{c.editHint}</DialogDescription>}
-        </DialogHeader>
+    <MerchantModal
+      isOpen={open}
+      onClose={() => onOpenChange(false)}
+      title={item ? c.editTitle : c.addTitle}
+      description={item ? c.editHint : undefined}
+      size="max-w-xl"
+      dismissible={!busy}
+    >
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Field label={`1. ${c.q1}`} htmlFor="item-name" error={errors.name}>
+          <input
+            id="item-name"
+            className={inputCls}
+            value={d.name}
+            maxLength={255}
+            placeholder={c.q1Placeholder}
+            onChange={(e) => set("name", e.target.value)}
+          />
+        </Field>
 
-        <form
-          className="space-y-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <Field label={`1. ${c.q1}`} htmlFor="item-name" error={errors.name}>
-            <input
-              id="item-name"
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-foreground">2. {c.q2}</p>
+          <ChoiceGroup
+            label={c.q2}
+            value={d.item_type}
+            onChange={(v) => set("item_type", v)}
+            options={ITEM_TYPES.map((t) => ({
+              value: t,
+              label: copy.itemType[t],
+              hint: copy.itemTypeHint[t],
+            }))}
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={`3. ${c.q3}`}
+            htmlFor="item-unit"
+            hint={item ? undefined : c.q3Hint}
+            error={errors.base_unit}
+          >
+            <select
+              id="item-unit"
               className={inputCls}
-              value={d.name}
-              autoFocus
-              maxLength={255}
-              placeholder={c.q1Placeholder}
-              onChange={(e) => set("name", e.target.value)}
+              value={d.base_unit ?? ""}
+              disabled={Boolean(item)}
+              onChange={(e) => {
+                set("base_unit", e.target.value ? Number(e.target.value) : null);
+                set("preferred_display_unit", null);
+              }}
+            >
+              <option value="" disabled>
+                {c.choose}
+              </option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.code === u.name ? u.code : `${u.code} (${u.name})`}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={`4. ${c.q4}`} htmlFor="item-location" error={errors.default_location}>
+            <LocationSelect
+              id="item-location"
+              value={d.default_location}
+              onChange={(v) => set("default_location", v)}
+              locations={locations.active}
             />
           </Field>
+        </div>
 
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-foreground">2. {c.q2}</p>
-            <ChoiceGroup
-              label={c.q2}
-              value={d.item_type}
-              onChange={(v) => set("item_type", v)}
-              options={ITEM_TYPES.map((t) => ({
-                value: t,
-                label: copy.itemType[t],
-                hint: copy.itemTypeHint[t],
-              }))}
+        {canAddStartingStock && (
+          <Field label={`5. ${c.q5}`} htmlFor="item-opening" hint={c.q5Hint} optional>
+            <QuantityInput
+              id="item-opening"
+              value={d.opening_quantity}
+              onChange={(v) => set("opening_quantity", v)}
+              unit={unitCode}
             />
-          </div>
+          </Field>
+        )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={`3. ${c.q3}`}
-              htmlFor="item-unit"
-              hint={item ? undefined : c.q3Hint}
-              error={errors.base_unit}
-            >
-              <select
-                id="item-unit"
-                className={inputCls}
-                value={d.base_unit ?? ""}
-                disabled={Boolean(item)}
-                onChange={(e) => {
-                  set("base_unit", e.target.value ? Number(e.target.value) : null);
-                  set("preferred_display_unit", null);
-                }}
-              >
-                <option value="" disabled>
-                  {c.choose}
-                </option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code === u.name ? u.code : `${u.code} (${u.name})`}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={`4. ${c.q4}`} htmlFor="item-location" error={errors.default_location}>
-              <LocationSelect
-                id="item-location"
-                value={d.default_location}
-                onChange={(v) => set("default_location", v)}
-                locations={locations.active}
-              />
-            </Field>
-          </div>
+        {/* Advanced */}
+        <div className="rounded-2xl border border-border">
+          <button
+            type="button"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((v) => !v)}
+            className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>
+              <span className="block text-sm font-semibold text-foreground">{c.advanced}</span>
+              <span className="block text-xs text-muted-foreground">{c.advancedHint}</span>
+            </span>
+            <ChevronDown
+              className={`h-5 w-5 transition ${showAdvanced ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          {showAdvanced && (
+            <div className="space-y-5 border-t border-border px-4 py-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={c.category} htmlFor="item-category" optional>
+                  <select
+                    id="item-category"
+                    className={inputCls}
+                    value={d.category ?? ""}
+                    onChange={(e) =>
+                      set("category", e.target.value ? Number(e.target.value) : null)
+                    }
+                  >
+                    <option value="">{c.choose}</option>
+                    {categories.active.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={c.displayUnit} htmlFor="item-display-unit" optional>
+                  <select
+                    id="item-display-unit"
+                    className={inputCls}
+                    value={d.preferred_display_unit ?? ""}
+                    onChange={(e) =>
+                      set("preferred_display_unit", e.target.value ? Number(e.target.value) : null)
+                    }
+                  >
+                    <option value="">{unitCode || c.choose}</option>
+                    {displayUnits.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.code}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={c.sku} htmlFor="item-sku" optional>
+                  <input
+                    id="item-sku"
+                    className={inputCls}
+                    value={d.sku}
+                    maxLength={120}
+                    onChange={(e) => set("sku", e.target.value)}
+                  />
+                </Field>
+                <Field label={c.barcode} htmlFor="item-barcode" optional>
+                  <input
+                    id="item-barcode"
+                    inputMode="numeric"
+                    className={inputCls}
+                    value={d.barcode}
+                    maxLength={120}
+                    onChange={(e) => set("barcode", e.target.value)}
+                  />
+                </Field>
+              </div>
 
-          {canAddStartingStock && (
-            <Field label={`5. ${c.q5}`} htmlFor="item-opening" hint={c.q5Hint} optional>
-              <QuantityInput
-                id="item-opening"
-                value={d.opening_quantity}
-                onChange={(v) => set("opening_quantity", v)}
-                unit={unitCode}
-              />
-            </Field>
-          )}
-
-          {/* Advanced */}
-          <div className="rounded-2xl border border-border">
-            <button
-              type="button"
-              aria-expanded={showAdvanced}
-              onClick={() => setShowAdvanced((v) => !v)}
-              className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span>
-                <span className="block text-sm font-semibold text-foreground">{c.advanced}</span>
-                <span className="block text-xs text-muted-foreground">{c.advancedHint}</span>
-              </span>
-              <ChevronDown
-                className={`h-5 w-5 transition ${showAdvanced ? "rotate-180" : ""}`}
-                aria-hidden="true"
-              />
-            </button>
-            {showAdvanced && (
-              <div className="space-y-5 border-t border-border px-4 py-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label={c.category} htmlFor="item-category" optional>
-                    <select
-                      id="item-category"
-                      className={inputCls}
-                      value={d.category ?? ""}
-                      onChange={(e) =>
-                        set("category", e.target.value ? Number(e.target.value) : null)
-                      }
-                    >
-                      <option value="">{c.choose}</option>
-                      {categories.active.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label={c.displayUnit} htmlFor="item-display-unit" optional>
-                    <select
-                      id="item-display-unit"
-                      className={inputCls}
-                      value={d.preferred_display_unit ?? ""}
-                      onChange={(e) =>
-                        set(
-                          "preferred_display_unit",
-                          e.target.value ? Number(e.target.value) : null,
-                        )
-                      }
-                    >
-                      <option value="">{unitCode || c.choose}</option>
-                      {displayUnits.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.code}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label={c.sku} htmlFor="item-sku" optional>
-                    <input
-                      id="item-sku"
-                      className={inputCls}
-                      value={d.sku}
-                      maxLength={120}
-                      onChange={(e) => set("sku", e.target.value)}
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-semibold text-foreground">{c.alerts}</legend>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={c.keepAround} htmlFor="item-par" hint={c.keepAroundHint} optional>
+                    <QuantityInput
+                      id="item-par"
+                      value={d.par_level}
+                      onChange={(v) => set("par_level", v)}
+                      unit={unitCode}
+                      placeholder=""
                     />
                   </Field>
-                  <Field label={c.barcode} htmlFor="item-barcode" optional>
-                    <input
-                      id="item-barcode"
-                      inputMode="numeric"
-                      className={inputCls}
-                      value={d.barcode}
-                      maxLength={120}
-                      onChange={(e) => set("barcode", e.target.value)}
+                  <Field
+                    label={c.warnMeBelow}
+                    htmlFor="item-reorder"
+                    hint={c.warnMeBelowHint}
+                    optional
+                  >
+                    <QuantityInput
+                      id="item-reorder"
+                      value={d.reorder_point}
+                      onChange={(v) => set("reorder_point", v)}
+                      unit={unitCode}
+                      placeholder=""
+                    />
+                  </Field>
+                  <Field label={c.veryLow} htmlFor="item-critical" hint={c.veryLowHint} optional>
+                    <QuantityInput
+                      id="item-critical"
+                      value={d.critical_level}
+                      onChange={(v) => set("critical_level", v)}
+                      unit={unitCode}
+                      placeholder=""
                     />
                   </Field>
                 </div>
+              </fieldset>
 
-                <fieldset className="space-y-3">
-                  <legend className="text-sm font-semibold text-foreground">{c.alerts}</legend>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <Field label={c.keepAround} htmlFor="item-par" hint={c.keepAroundHint} optional>
-                      <QuantityInput
-                        id="item-par"
-                        value={d.par_level}
-                        onChange={(v) => set("par_level", v)}
-                        unit={unitCode}
-                        placeholder=""
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-semibold text-foreground">{c.buying}</legend>
+                <p className="text-sm text-foreground">{c.howBuy}</p>
+                <ChoiceGroup
+                  label={c.howBuy}
+                  value={d.buyInPacks ? "packs" : "same"}
+                  onChange={(v) => set("buyInPacks", v === "packs")}
+                  options={[
+                    { value: "same", label: c.sameAsCount },
+                    { value: "packs", label: c.inPacks },
+                  ]}
+                />
+                {d.buyInPacks && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={c.buyAs} htmlFor="item-pack-label">
+                      <input
+                        id="item-pack-label"
+                        className={inputCls}
+                        value={d.purchase_unit_label}
+                        maxLength={80}
+                        placeholder={c.buyAsPlaceholder}
+                        onChange={(e) => set("purchase_unit_label", e.target.value)}
                       />
                     </Field>
                     <Field
-                      label={c.warnMeBelow}
-                      htmlFor="item-reorder"
-                      hint={c.warnMeBelowHint}
-                      optional
+                      label={c.oneContains(d.purchase_unit_label.toLowerCase())}
+                      htmlFor="item-pack-size"
                     >
                       <QuantityInput
-                        id="item-reorder"
-                        value={d.reorder_point}
-                        onChange={(v) => set("reorder_point", v)}
+                        id="item-pack-size"
+                        value={d.purchase_unit_conversion}
+                        onChange={(v) => set("purchase_unit_conversion", v)}
                         unit={unitCode}
-                        placeholder=""
                       />
                     </Field>
-                    <Field label={c.veryLow} htmlFor="item-critical" hint={c.veryLowHint} optional>
-                      <QuantityInput
-                        id="item-critical"
-                        value={d.critical_level}
-                        onChange={(v) => set("critical_level", v)}
-                        unit={unitCode}
-                        placeholder=""
-                      />
-                    </Field>
-                  </div>
-                </fieldset>
-
-                <fieldset className="space-y-3">
-                  <legend className="text-sm font-semibold text-foreground">{c.buying}</legend>
-                  <p className="text-sm text-foreground">{c.howBuy}</p>
-                  <ChoiceGroup
-                    label={c.howBuy}
-                    value={d.buyInPacks ? "packs" : "same"}
-                    onChange={(v) => set("buyInPacks", v === "packs")}
-                    options={[
-                      { value: "same", label: c.sameAsCount },
-                      { value: "packs", label: c.inPacks },
-                    ]}
-                  />
-                  {d.buyInPacks && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field label={c.buyAs} htmlFor="item-pack-label">
-                        <input
-                          id="item-pack-label"
-                          className={inputCls}
-                          value={d.purchase_unit_label}
-                          maxLength={80}
-                          placeholder={c.buyAsPlaceholder}
-                          onChange={(e) => set("purchase_unit_label", e.target.value)}
-                        />
-                      </Field>
-                      <Field
-                        label={c.oneContains(d.purchase_unit_label.toLowerCase())}
-                        htmlFor="item-pack-size"
-                      >
-                        <QuantityInput
-                          id="item-pack-size"
-                          value={d.purchase_unit_conversion}
-                          onChange={(v) => set("purchase_unit_conversion", v)}
-                          unit={unitCode}
-                        />
-                      </Field>
-                      {d.purchase_unit_label && d.purchase_unit_conversion && (
-                        <p className="rounded-xl bg-muted px-3 py-2 text-sm font-medium text-foreground sm:col-span-2">
-                          {c.packSummary(
-                            d.purchase_unit_label.toLowerCase(),
-                            d.purchase_unit_conversion,
-                            unitCode,
-                          )}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {(can(P.RECEIVE) || can(P.MANAGE_SUPPLIERS)) &&
-                    (suppliers.data?.length ?? 0) > 0 && (
-                      <Field label={c.supplier} htmlFor="item-supplier" optional>
-                        <select
-                          id="item-supplier"
-                          className={inputCls}
-                          value={d.primary_supplier ?? ""}
-                          onChange={(e) =>
-                            set("primary_supplier", e.target.value ? Number(e.target.value) : null)
-                          }
-                        >
-                          <option value="">{c.noSupplier}</option>
-                          {suppliers.data?.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
+                    {d.purchase_unit_label && d.purchase_unit_conversion && (
+                      <p className="rounded-xl bg-muted px-3 py-2 text-sm font-medium text-foreground sm:col-span-2">
+                        {c.packSummary(
+                          d.purchase_unit_label.toLowerCase(),
+                          d.purchase_unit_conversion,
+                          unitCode,
+                        )}
+                      </p>
                     )}
-                  {canAddStartingStock && can(P.VIEW_COST) && d.opening_quantity && (
-                    <Field label={c.startingCost} htmlFor="item-opening-cost" optional>
-                      <QuantityInput
-                        id="item-opening-cost"
-                        value={d.opening_unit_cost}
-                        onChange={(v) => set("opening_unit_cost", v)}
-                        unit={unitCode ? `/ ${unitCode}` : ""}
-                        placeholder=""
-                      />
-                    </Field>
-                  )}
-                </fieldset>
-
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-semibold text-foreground">{c.menuLinks}</legend>
-                  <p className="text-xs text-muted-foreground">{c.menuLinksHint}</p>
-                  {links.map((link, i) => (
-                    <div key={i} className="flex items-center gap-2">
+                  </div>
+                )}
+                {(can(P.RECEIVE) || can(P.MANAGE_SUPPLIERS)) &&
+                  (suppliers.data?.length ?? 0) > 0 && (
+                    <Field label={c.supplier} htmlFor="item-supplier" optional>
                       <select
-                        aria-label={c.menuItem}
-                        className={`${inputCls} min-w-0 flex-1`}
-                        value={link.menu_item}
+                        id="item-supplier"
+                        className={inputCls}
+                        value={d.primary_supplier ?? ""}
                         onChange={(e) =>
-                          setLinks((prev) =>
-                            prev.map((l, j) => (j === i ? { ...l, menu_item: e.target.value } : l)),
-                          )
+                          set("primary_supplier", e.target.value ? Number(e.target.value) : null)
                         }
                       >
-                        <option value="">{c.menuItem}</option>
-                        {link.menu_item &&
-                          !(menuItems.data ?? []).some((m) => String(m.id) === link.menu_item) && (
-                            <option value={link.menu_item}>{link.menu_item_name}</option>
-                          )}
-                        {(Array.isArray(menuItems.data) ? menuItems.data : [])
-                          .filter((m) => m.status !== "archived")
-                          .map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name}
-                            </option>
-                          ))}
+                        <option value="">{c.noSupplier}</option>
+                        {suppliers.data?.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
                       </select>
-                      <div className="w-32 shrink-0">
-                        <QuantityInput
-                          ariaLabel={c.perSale}
-                          value={link.quantity_per_unit}
-                          onChange={(v) =>
-                            setLinks((prev) =>
-                              prev.map((l, j) => (j === i ? { ...l, quantity_per_unit: v } : l)),
-                            )
-                          }
-                          unit={unitCode}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={copy.delivery.remove}
-                        onClick={() => setLinks((prev) => prev.filter((_, j) => j !== i))}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-bordeaux-soft hover:text-danger"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11"
-                    onClick={() =>
-                      setLinks((prev) => [
-                        ...prev,
-                        { menu_item: "", menu_item_name: "", quantity_per_unit: "1" },
-                      ])
-                    }
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" /> {c.linkMenuItem}
-                  </Button>
-                </fieldset>
-              </div>
-            )}
-          </div>
-
-          {duplicate && (
-            <div
-              role="alert"
-              className="space-y-3 rounded-2xl border border-warning/40 bg-butter-soft px-4 py-3 text-sm"
-            >
-              <p className="font-medium text-foreground">{c.duplicate(duplicate.name)}</p>
-              <div className="flex flex-wrap gap-2">
-                {onOpenExisting && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11"
-                    onClick={() => {
-                      onOpenChange(false);
-                      onOpenExisting(duplicate.id);
-                    }}
-                  >
-                    {c.openExisting}
-                  </Button>
+                    </Field>
+                  )}
+                {canAddStartingStock && can(P.VIEW_COST) && d.opening_quantity && (
+                  <Field label={c.startingCost} htmlFor="item-opening-cost" optional>
+                    <QuantityInput
+                      id="item-opening-cost"
+                      value={d.opening_unit_cost}
+                      onChange={(v) => set("opening_unit_cost", v)}
+                      unit={unitCode ? `/ ${unitCode}` : ""}
+                      placeholder=""
+                    />
+                  </Field>
                 )}
-                <Button type="button" className="h-11" onClick={() => submit(true)} disabled={busy}>
-                  {c.addAnyway}
+              </fieldset>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold text-foreground">{c.menuLinks}</legend>
+                <p className="text-xs text-muted-foreground">{c.menuLinksHint}</p>
+                {links.map((link, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <select
+                      aria-label={c.menuItem}
+                      className={`${inputCls} min-w-0 flex-1`}
+                      value={link.menu_item}
+                      onChange={(e) =>
+                        setLinks((prev) =>
+                          prev.map((l, j) => (j === i ? { ...l, menu_item: e.target.value } : l)),
+                        )
+                      }
+                    >
+                      <option value="">{c.menuItem}</option>
+                      {link.menu_item &&
+                        !(menuItems.data ?? []).some((m) => String(m.id) === link.menu_item) && (
+                          <option value={link.menu_item}>{link.menu_item_name}</option>
+                        )}
+                      {(Array.isArray(menuItems.data) ? menuItems.data : [])
+                        .filter((m) => m.status !== "archived")
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                    </select>
+                    <div className="w-32 shrink-0">
+                      <QuantityInput
+                        ariaLabel={c.perSale}
+                        value={link.quantity_per_unit}
+                        onChange={(v) =>
+                          setLinks((prev) =>
+                            prev.map((l, j) => (j === i ? { ...l, quantity_per_unit: v } : l)),
+                          )
+                        }
+                        unit={unitCode}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={copy.delivery.remove}
+                      onClick={() => setLinks((prev) => prev.filter((_, j) => j !== i))}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-bordeaux-soft hover:text-danger"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() =>
+                    setLinks((prev) => [
+                      ...prev,
+                      { menu_item: "", menu_item_name: "", quantity_per_unit: "1" },
+                    ])
+                  }
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" /> {c.linkMenuItem}
                 </Button>
-              </div>
+              </fieldset>
             </div>
           )}
-          {formError && (
-            <p
-              role="alert"
-              className="rounded-xl border border-danger/30 bg-bordeaux-soft px-3 py-2 text-sm text-danger"
-            >
-              {formError}
-            </p>
-          )}
+        </div>
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => onOpenChange(false)}
-              disabled={busy}
-            >
-              {copy.common.cancel}
-            </Button>
-            <Button type="submit" className="h-11 sm:min-w-32" disabled={busy}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {item ? c.submitEdit : c.submitAdd}
-            </Button>
+        {duplicate && (
+          <div
+            role="alert"
+            className="space-y-3 rounded-2xl border border-warning/40 bg-butter-soft px-4 py-3 text-sm"
+          >
+            <p className="font-medium text-foreground">{c.duplicate(duplicate.name)}</p>
+            <div className="flex flex-wrap gap-2">
+              {onOpenExisting && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onOpenExisting(duplicate.id);
+                  }}
+                >
+                  {c.openExisting}
+                </Button>
+              )}
+              <Button type="button" className="h-11" onClick={() => submit(true)} disabled={busy}>
+                {c.addAnyway}
+              </Button>
+            </div>
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        )}
+        {formError && (
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/30 bg-bordeaux-soft px-3 py-2 text-sm text-danger"
+          >
+            {formError}
+          </p>
+        )}
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+          >
+            {copy.common.cancel}
+          </Button>
+          <Button type="submit" className="h-11 sm:min-w-32" disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {item ? c.submitEdit : c.submitAdd}
+          </Button>
+        </div>
+      </form>
+    </MerchantModal>
   );
 }

@@ -1,7 +1,8 @@
-import { Plus, Pencil, Trash2, X } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { type MenuCategory } from "@/shared/types/api.types";
 import { Button } from "@/shared/components/ui/button";
-import type { Dispatch, SetStateAction } from "react";
+import { MerchantModal } from "@/shared/components/MerchantModal";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 type MenuSectionLayoutDialogProps = {
   setShowLayout: Dispatch<SetStateAction<boolean>>;
@@ -26,36 +27,55 @@ export function MenuSectionLayoutDialog({
   setNewCatEmoji,
   createCat,
 }: MenuSectionLayoutDialogProps) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
-      onClick={(e) => e.target === e.currentTarget && setShowLayout(false)}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="menu-layout-dialog-title"
-        className="glass-strong w-full max-w-lg rounded-t-3xl p-6 sm:rounded-3xl"
-      >
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <h2 id="menu-layout-dialog-title" className="font-display text-2xl text-foreground">
-              Menu layout
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Reorder sections — customers see them in this order.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowLayout(false)}
-            aria-label="Close dialog"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mist text-muted-foreground hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+  const [sectionToDelete, setSectionToDelete] = useState<MenuCategory | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+  const deleteTrigger = useRef<HTMLButtonElement | null>(null);
+  const cancelDelete = useRef<HTMLButtonElement>(null);
+  const sectionName = useRef<HTMLInputElement>(null);
 
-        <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+  useEffect(() => {
+    if (sectionToDelete) {
+      cancelDelete.current?.focus();
+    } else if (deleteTrigger.current) {
+      (deleteTrigger.current.isConnected ? deleteTrigger.current : sectionName.current)?.focus();
+      deleteTrigger.current = null;
+    }
+  }, [sectionToDelete]);
+
+  function close() {
+    if (deletingRef.current) return;
+    if (sectionToDelete) setSectionToDelete(null);
+    else setShowLayout(false);
+  }
+
+  async function confirmDelete() {
+    if (!sectionToDelete || deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    try {
+      await deleteCat(sectionToDelete);
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+      setSectionToDelete(null);
+    }
+  }
+
+  return (
+    <MerchantModal
+      isOpen
+      onClose={close}
+      title={sectionToDelete ? `Delete section “${sectionToDelete.name}”?` : "Menu layout"}
+      description={
+        sectionToDelete ? undefined : "Reorder sections — customers see them in this order."
+      }
+      dismissible={!deleting}
+      closeOnBackdrop={!sectionToDelete}
+      bodyClassName="flex flex-col overflow-hidden p-0 sm:p-0"
+    >
+      <div className={sectionToDelete ? "hidden" : "flex min-h-0 flex-col"}>
+        <div className="min-h-0 space-y-2 overflow-y-auto px-4 py-4 sm:px-6">
           {categories.length === 0 && (
             <p className="rounded-2xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
               No sections yet. Categories are created automatically as you write a category on an
@@ -100,7 +120,10 @@ export function MenuSectionLayoutDialog({
                   </button>
                   <button
                     disabled={c.item_count > 0}
-                    onClick={() => deleteCat(c)}
+                    onClick={(event) => {
+                      deleteTrigger.current = event.currentTarget;
+                      setSectionToDelete(c);
+                    }}
                     aria-label={`Delete ${c.name}`}
                     className="grid h-10 w-10 place-items-center rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 disabled:opacity-30"
                   >
@@ -111,8 +134,9 @@ export function MenuSectionLayoutDialog({
             ))}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2 border-t border-border px-4 py-3 sm:px-6">
           <input
+            ref={sectionName}
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
             placeholder="New section name (e.g. Pastries)"
@@ -135,6 +159,16 @@ export function MenuSectionLayoutDialog({
           </Button>
         </div>
       </div>
-    </div>
+      {sectionToDelete && (
+        <div className="flex flex-wrap justify-end gap-2 px-4 py-3 sm:px-6">
+          <Button ref={cancelDelete} variant="outline" onClick={close} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={confirmDelete} disabled={deleting}>
+            {deleting ? "Deleting…" : "Delete section"}
+          </Button>
+        </div>
+      )}
+    </MerchantModal>
   );
 }

@@ -620,7 +620,7 @@ function ReviewStep({
         busy={busy}
         confirmLabel={mode === "STOCK_COUNT" ? w.createCountN(importable) : w.importN(importable)}
         onConfirm={() => commit()}
-        body={<p>{w.bulkConfirmBody}</p>}
+        body={<span className="block">{w.bulkConfirmBody}</span>}
       />
     </div>
   );

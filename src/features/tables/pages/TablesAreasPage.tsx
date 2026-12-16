@@ -11,13 +11,7 @@ import { tableApi } from "@/features/tables/api/tables";
 import { type MerchantTable } from "@/shared/types/api.types";
 import { useAuth } from "@/shared/lib/auth";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/shared/components/ui/dialog";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
   ConfirmDialog,
   EmptyState,
@@ -298,71 +292,69 @@ export function TablesAreasPage() {
       />
 
       {/* Add more tables */}
-      <Dialog open={Boolean(addTablesTo)} onOpenChange={(v) => !busy && !v && setAddTablesTo(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              {t.addTables} · {addTablesTo?.name}
-            </DialogTitle>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!addTablesTo) return;
-              run(
-                async () => {
-                  const made = await areaApi.addTables(addTablesTo.id, toBulk(bulk));
-                  toast.success(`${t.tables(made.length)} added to ${addTablesTo.name}.`);
-                },
-                () => setAddTablesTo(null),
-              );
-            }}
-          >
-            <BulkFields value={bulk} onChange={setBulk} />
-            {error && <ErrorBlock message={error} />}
-            <Button type="submit" className="h-11 w-full" disabled={busy || !Number(bulk.count)}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {t.addTables}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <MerchantModal
+        isOpen={Boolean(addTablesTo)}
+        onClose={() => setAddTablesTo(null)}
+        title={`${t.addTables} · ${addTablesTo?.name ?? ""}`}
+        dismissible={!busy}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!addTablesTo) return;
+            run(
+              async () => {
+                const made = await areaApi.addTables(addTablesTo.id, toBulk(bulk));
+                toast.success(`${t.tables(made.length)} added to ${addTablesTo.name}.`);
+              },
+              () => setAddTablesTo(null),
+            );
+          }}
+        >
+          <BulkFields value={bulk} onChange={setBulk} />
+          {error && <ErrorBlock message={error} />}
+          <Button type="submit" className="h-11 w-full" disabled={busy || !Number(bulk.count)}>
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {t.addTables}
+          </Button>
+        </form>
+      </MerchantModal>
 
       {/* Rename area */}
-      <Dialog open={Boolean(renaming)} onOpenChange={(v) => !busy && !v && setRenaming(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t.rename}</DialogTitle>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!renaming) return;
-              run(
-                () => areaApi.update(renaming.id, { name: newName.trim() }),
-                () => setRenaming(null),
-              );
-            }}
-          >
-            <Field label={t.areaName} htmlFor="rename-area">
-              <input
-                id="rename-area"
-                autoFocus
-                className={inputCls}
-                maxLength={100}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </Field>
-            {error && <ErrorBlock message={error} />}
-            <Button type="submit" className="h-11 w-full" disabled={busy || !newName.trim()}>
-              {t.save}
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <MerchantModal
+        isOpen={Boolean(renaming)}
+        onClose={() => setRenaming(null)}
+        title={t.rename}
+        size="max-w-md"
+        dismissible={!busy}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!renaming) return;
+            run(
+              () => areaApi.update(renaming.id, { name: newName.trim() }),
+              () => setRenaming(null),
+            );
+          }}
+        >
+          <Field label={t.areaName} htmlFor="rename-area">
+            <input
+              id="rename-area"
+              className={inputCls}
+              maxLength={100}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+          </Field>
+          {error && <ErrorBlock message={error} />}
+          <Button type="submit" className="h-11 w-full" disabled={busy || !newName.trim()}>
+            {t.save}
+          </Button>
+        </form>
+      </MerchantModal>
 
       {/* Edit table */}
       <EditTableDialog
@@ -380,29 +372,29 @@ export function TablesAreasPage() {
       />
 
       {/* QR */}
-      <Dialog open={Boolean(qrFor)} onOpenChange={(v) => !v && setQrFor(null)}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{qrFor?.name}</DialogTitle>
-            <DialogDescription>{businessName}</DialogDescription>
-          </DialogHeader>
-          {qrFor && (
-            <div className="space-y-4 text-center">
-              <div id="table-qr-svg" className="mx-auto inline-block rounded-2xl bg-white p-4">
-                <QRCodeSVG value={qrUrl(qrFor)} size={220} />
-              </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button className="h-11" onClick={() => downloadQr(qrFor)}>
-                  <Download className="h-4 w-4" aria-hidden="true" /> {t.downloadQr}
-                </Button>
-                <Button variant="outline" className="h-11" onClick={() => window.print()}>
-                  <Printer className="h-4 w-4" aria-hidden="true" /> {t.printQr}
-                </Button>
-              </div>
+      <MerchantModal
+        isOpen={Boolean(qrFor)}
+        onClose={() => setQrFor(null)}
+        title={qrFor?.name ?? ""}
+        description={businessName}
+        size="max-w-sm"
+      >
+        {qrFor && (
+          <div className="space-y-4 text-center">
+            <div id="table-qr-svg" className="mx-auto inline-block rounded-2xl bg-white p-4">
+              <QRCodeSVG value={qrUrl(qrFor)} size={220} />
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button className="h-11" onClick={() => downloadQr(qrFor)}>
+                <Download className="h-4 w-4" aria-hidden="true" /> {t.downloadQr}
+              </Button>
+              <Button variant="outline" className="h-11" onClick={() => window.print()}>
+                <Printer className="h-4 w-4" aria-hidden="true" /> {t.printQr}
+              </Button>
+            </div>
+          </div>
+        )}
+      </MerchantModal>
 
       <ConfirmDialog
         open={confirm?.kind === "newQr"}
@@ -411,7 +403,7 @@ export function TablesAreasPage() {
         danger
         busy={busy}
         confirmLabel={t.newQr}
-        body={<p>{t.newQrBody}</p>}
+        body={t.newQrBody}
         onConfirm={() =>
           run(
             async () => {
@@ -428,7 +420,7 @@ export function TablesAreasPage() {
         danger
         busy={busy}
         confirmLabel={t.deleteTable}
-        body={<p>{t.deleteTableBody}</p>}
+        body={t.deleteTableBody}
         onConfirm={() =>
           run(
             async () => {
