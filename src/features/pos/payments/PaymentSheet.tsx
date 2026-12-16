@@ -965,14 +965,13 @@ export default function PaymentSheet({
   }
 
   function renderCheckout(content: ReactNode, title = "Payment") {
-    if (isDineIn) return content;
     return (
       <Dialog
         open
         onOpenChange={(next) => {
-          if (!next && !createdOrderId && !checkoutFinished && !submissionInProgress.current) {
-            onBack();
-          }
+          if (next || submissionInProgress.current) return;
+          if (isDineIn && orderPlaced) onDone();
+          else if (!createdOrderId && !checkoutFinished) onBack();
         }}
       >
         <DialogContent
@@ -1017,10 +1016,10 @@ export default function PaymentSheet({
               <Check className="h-4 w-4 text-green-600" />
             </div>
             <div>
-              <p className="text-sm font-bold text-green-800">
+              <p className="text-sm font-bold text-foreground">
                 {placedOffline ? "Order saved on this device" : "Order sent to kitchen"}
               </p>
-              <p className="text-xs text-green-600">
+              <p className="text-xs text-muted-foreground">
                 {placedOffline
                   ? "No connection — print the KOT so the kitchen gets it"
                   : "Payment will be collected after the meal"}
@@ -1157,7 +1156,9 @@ export default function PaymentSheet({
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   return renderCheckout(
     <section aria-labelledby="pos-checkout-title" className="flex min-h-0 flex-1 flex-col">
-      <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-3">
+      <header
+        className={`flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-3 ${isDineIn ? "pr-12" : ""}`}
+      >
         {!createdOrderId && (
           <button
             type="button"
@@ -1477,6 +1478,7 @@ export default function PaymentSheet({
         </button>
       </footer>
     </section>,
+    isDineIn ? "Place order" : "Payment",
   );
 }
 
