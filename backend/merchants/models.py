@@ -349,11 +349,11 @@ class MerchantProfile(models.Model):
         from pos.models import PosPayment
 
         selectable = [k for k, _ in PosPayment.METHOD_CHOICES if k != PosPayment.METHOD_SPLIT]
-        if not self.payment_methods_configured:
-            return selectable
-
         stored = self.accepted_payment_methods
-        if not isinstance(stored, (list, tuple)):
+        # Older merchant settings saved the selection without setting the flag.
+        if not isinstance(stored, (list, tuple)) or (
+            not self.payment_methods_configured and not stored
+        ):
             return selectable
         chosen = [k for k in stored if k in selectable]
         # Preserve METHOD_CHOICES order so the UI never reorders itself based on

@@ -16,6 +16,7 @@ import {
 import Receipt from "../printing/Receipt";
 import { tableLabel } from "../printing/table-label";
 import PaymentQrBlock from "./PaymentQrBlock";
+import { paymentMethodOptions } from "./payment-method-options";
 import SplitPaymentEditor from "./SplitPaymentEditor";
 import {
   buildSplitPaymentLegs,
@@ -38,48 +39,9 @@ import {
   receiptPayment,
 } from "../offline/documents";
 import { isOnline as serverReachable } from "@/shared/lib/connectivity";
-import {
-  X,
-  ChevronDown,
-  Banknote,
-  CreditCard,
-  Smartphone,
-  QrCode,
-  Wallet,
-  Check,
-  Loader2,
-  Receipt as ReceiptIcon,
-  Percent,
-  Split as SplitIcon,
-} from "lucide-react";
+import { X, ChevronDown, Check, Loader2, Receipt as ReceiptIcon, Percent } from "lucide-react";
 
 type PaymentMethod = "cash" | "card" | "bank_qr" | "mobile_wallet" | "debit" | "split";
-
-const PAYMENT_METHODS: Array<{
-  key: PaymentMethod;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { key: "cash", label: PAYMENT_METHOD_LABELS.cash, icon: Banknote },
-  { key: "card", label: PAYMENT_METHOD_LABELS.card, icon: CreditCard },
-  { key: "bank_qr", label: PAYMENT_METHOD_LABELS.bank_qr, icon: QrCode },
-  { key: "mobile_wallet", label: PAYMENT_METHOD_LABELS.mobile_wallet, icon: Smartphone },
-  { key: "debit", label: PAYMENT_METHOD_LABELS.debit, icon: Wallet },
-];
-
-/** Cash + QR is the only split this POS records, so it is not a server method. */
-const SPLIT_METHOD = {
-  key: "split" as const,
-  label: PAYMENT_METHOD_LABELS.split,
-  requiresReference: false,
-  isQr: false,
-  icon: SplitIcon,
-};
-
-const METHOD_ICONS: Record<
-  string,
-  React.ComponentType<{ className?: string }>
-> = Object.fromEntries(PAYMENT_METHODS.map((pm) => [pm.key, pm.icon]));
 
 interface CollectPaymentSheetProps {
   order: PosOrder;
@@ -161,37 +123,9 @@ export default function CollectPaymentSheet({
     }
   }, [method, queued]);
 
-  // Mirrors PaymentSheet: only offer tenders this merchant accepts, never
-  // offer QR without a real image behind it, and when the payment has to be
-  // queued only offer tenders that can be recorded without the server.
-  const availableMethods = useMemo(() => {
-    const configured = posSettings?.payment_methods;
-    const base =
-      configured && configured.length > 0
-        ? configured.map((option) => ({
-            key: option.key,
-            label: option.label,
-            requiresReference: option.requires_reference,
-            isQr: option.is_qr,
-            icon: METHOD_ICONS[option.key] ?? Banknote,
-          }))
-        : PAYMENT_METHODS.map((pm) => ({
-            key: pm.key,
-            label: pm.label,
-            requiresReference: pm.key !== "cash" && pm.key !== "debit",
-            isQr: pm.key === "bank_qr",
-            icon: pm.icon,
-          }));
-    return queued ? base.filter((m) => isOfflineCapableMethod(m.key)) : base;
-  }, [posSettings?.payment_methods, queued]);
-
-  const qr = posSettings?.payment_qr ?? null;
-  const qrMethod = availableMethods.find((m) => m.isQr);
-  const hasCashMethod = availableMethods.some((m) => m.key === "cash");
-  const methodOptions = useMemo(
-    () =>
-      qr && qrMethod && hasCashMethod ? [...availableMethods, SPLIT_METHOD] : availableMethods,
-    [availableMethods, qr, qrMethod, hasCashMethod],
+  const { methodOptions, qrMethod, qr } = useMemo(
+    () => paymentMethodOptions(posSettings, queued),
+    [posSettings, queued],
   );
   const activeMethod = methodOptions.find((m) => m.key === method);
   // A discount can still be given after the order is sent and the bill
@@ -261,7 +195,7 @@ export default function CollectPaymentSheet({
     isDebitValid &&
     isQrValid &&
     isSplitValid &&
-    methodOptions.length > 0;
+    Boolean(activeMethod);
 
   function paidUpdate() {
     return receiptData
@@ -826,7 +760,11 @@ export default function CollectPaymentSheet({
             <h4 className="px-4 pt-3 text-sm font-bold text-foreground">Payment method</h4>
           )}
 
-          {inline && methodOptions.length === 1 ? (
+          {methodOptions.length === 0 ? (
+            <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
+              No payment methods are available.
+            </p>
+          ) : inline && methodOptions.length === 1 ? (
             <p className="px-4 pt-3 pb-2 text-sm font-bold text-foreground">
               {methodOptions[0].label} payment
             </p>
@@ -858,7 +796,7 @@ export default function CollectPaymentSheet({
             </div>
           )}
 
-          {method === "split" && qr && (
+          {activeMethod?.key === "split" && qr && (
             <SplitPaymentEditor
               total={total}
               currencySymbol={currencySymbol}
@@ -878,14 +816,7 @@ export default function CollectPaymentSheet({
             />
           )}
 
-          {activeMethod?.isQr && !qr && (
-            <div className="mx-6 mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-700">
-              This merchant has no payment QR uploaded yet. Add one in settings before taking QR
-              payments.
-            </div>
-          )}
-
-          {method === "cash" && (
+          {activeMethod?.key === "cash" && (
             <div className={inline ? "px-4 pb-4" : "px-6 pb-4"}>
               <label
                 htmlFor="pos-bill-cash"
@@ -942,7 +873,7 @@ export default function CollectPaymentSheet({
             </div>
           )}
 
-          {method === "debit" && (
+          {activeMethod?.key === "debit" && (
             <div className="px-6 pb-4">
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Select debit account
@@ -986,7 +917,7 @@ export default function CollectPaymentSheet({
             </div>
           )}
 
-          {(method === "card" || method === "mobile_wallet") && (
+          {(activeMethod?.key === "card" || activeMethod?.key === "mobile_wallet") && (
             <p className="px-6 pb-4 text-center text-xs text-muted-foreground">
               Confirm once the customer has paid. It's recorded as {PAYMENT_METHOD_LABELS[method]}.
             </p>

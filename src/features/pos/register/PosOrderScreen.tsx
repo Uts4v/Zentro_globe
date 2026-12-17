@@ -19,7 +19,6 @@ import { Loader2, AlertTriangle, ChevronRight, ShoppingBag } from "lucide-react"
 export default function PosOrderScreen() {
   const bootstrap = usePosStore((s) => s.bootstrap);
   const merchant = usePosStore((s) => s.merchant);
-  const isDineIn = usePosStore((s) => s.fulfillmentType === "dine-in");
   const [loading, setLoading] = useState(!merchant);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<"menu" | "order" | "checkout" | "bills" | "table-payment">(
@@ -41,7 +40,7 @@ export default function PosOrderScreen() {
   const showCheckout = panel === "checkout";
   const showBills = panel === "bills";
   const showTablePayment = panel === "table-payment";
-  const replacingCart = (showCheckout && isDineIn) || showBills;
+
   const canViewBills = hasStaffPermission("orders.view") && hasStaffPermission("payments.take");
   const tableBill = useTableBill();
   const savedOrder = tableBill.order;
@@ -75,7 +74,7 @@ export default function PosOrderScreen() {
 
   function leaveCheckout(next: "menu" | "order") {
     setCheckoutAttempt((attempt) => attempt + 1);
-    showPanel(next, next === "menu" ? "order-button" : isDineIn ? "panel" : "checkout-button");
+    showPanel(next, next === "menu" ? "order-button" : "checkout-button");
   }
 
   function openTables() {
@@ -191,7 +190,7 @@ export default function PosOrderScreen() {
       >
         <div
           inert={showCheckout || showTablePayment || tableBill.selecting}
-          className={replacingCart ? "hidden" : "min-h-0 flex-1"}
+          className={showBills ? "hidden" : "min-h-0 flex-1"}
         >
           <CartPanel
             onBackToMenu={() => showPanel("menu", "order-button")}
@@ -224,10 +223,7 @@ export default function PosOrderScreen() {
             key={checkoutAttempt}
             open={showCheckout}
             checkoutFormId={checkoutFormId}
-            onStart={() => {
-              if (isDineIn) showPanel("checkout");
-              else setPanel("checkout");
-            }}
+            onStart={() => setPanel("checkout")}
             onBack={() => leaveCheckout("order")}
             onDone={() => leaveCheckout("menu")}
           />

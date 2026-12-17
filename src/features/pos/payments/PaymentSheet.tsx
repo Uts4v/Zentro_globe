@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialo
 import { usePosStore, cartToOrderItems, cartHasFreeItems } from "../store";
 import { mapCartLineKeysToOrderItemIds } from "../discount-targets";
 import PaymentQrBlock from "./PaymentQrBlock";
+import { paymentMethodOptions } from "./payment-method-options";
 import { isOnline as serverReachable } from "@/shared/lib/connectivity";
 import {
   posApplyDiscount,
@@ -42,16 +43,10 @@ import { hasStaffPermission } from "@/shared/lib/staff-session";
 import {
   ArrowLeft,
   ChevronDown,
-  Banknote,
-  CreditCard,
-  Smartphone,
-  QrCode,
-  Wallet,
   Check,
   Loader2,
   Receipt as ReceiptIcon,
   ShoppingBag,
-  Split as SplitIcon,
   Ticket,
 } from "lucide-react";
 
@@ -64,31 +59,6 @@ interface PaymentSheetProps {
 }
 
 type PaymentMethod = "cash" | "card" | "bank_qr" | "mobile_wallet" | "debit" | "split";
-
-/**
- * Fallback list for merchants who have never configured payment methods.
- * The backend decides the real list - see `PosSettings.payment_methods`.
- */
-const PAYMENT_METHODS: Array<{
-  key: PaymentMethod;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { key: "cash", label: PAYMENT_METHOD_LABELS.cash, icon: Banknote },
-  { key: "card", label: PAYMENT_METHOD_LABELS.card, icon: CreditCard },
-  { key: "bank_qr", label: PAYMENT_METHOD_LABELS.bank_qr, icon: QrCode },
-  { key: "mobile_wallet", label: PAYMENT_METHOD_LABELS.mobile_wallet, icon: Smartphone },
-  { key: "debit", label: PAYMENT_METHOD_LABELS.debit, icon: Wallet },
-];
-
-/** Cash + QR is the only split this POS records, so it is not a server method. */
-const SPLIT_METHOD = {
-  key: "split" as const,
-  label: PAYMENT_METHOD_LABELS.split,
-  requiresReference: false,
-  isQr: false,
-  icon: SplitIcon,
-};
 
 /**
  * Resolve a cart line's `selections` (ids only) into printable modifier names
@@ -291,11 +261,6 @@ function makeOfflineReceiptData(input: {
   };
 }
 
-const METHOD_ICONS: Record<
-  string,
-  React.ComponentType<{ className?: string }>
-> = Object.fromEntries(PAYMENT_METHODS.map((pm) => [pm.key, pm.icon]));
-
 export default function PaymentSheet({
   open,
   checkoutFormId,
@@ -384,38 +349,9 @@ export default function PaymentSheet({
     }
   }, [open, fulfillmentType, method, isOnline, debitAccounts.length]);
 
-  // Only offer tenders this merchant accepts, and never offer a QR tender
-  // without an actual QR image to show the customer. Offline, the list is
-  // narrowed to tenders that can be recorded without the server so the
-  // auto-selection below can never land on one that will be rejected.
-  const availableMethods = useMemo(() => {
-    const configured = posSettings?.payment_methods;
-    const base =
-      configured && configured.length > 0
-        ? configured.map((option) => ({
-            key: option.key,
-            label: option.label,
-            requiresReference: option.requires_reference,
-            isQr: option.is_qr,
-            icon: METHOD_ICONS[option.key] ?? Banknote,
-          }))
-        : PAYMENT_METHODS.map((pm) => ({
-            key: pm.key,
-            label: pm.label,
-            requiresReference: pm.key !== "cash" && pm.key !== "debit",
-            isQr: pm.key === "bank_qr",
-            icon: pm.icon,
-          }));
-    return isOnline ? base : base.filter((m) => isOfflineCapableMethod(m.key));
-  }, [posSettings?.payment_methods, isOnline]);
-
-  const qr = posSettings?.payment_qr ?? null;
-  const qrMethod = availableMethods.find((m) => m.isQr);
-  const hasCashMethod = availableMethods.some((m) => m.key === "cash");
-  const methodOptions = useMemo(
-    () =>
-      qr && qrMethod && hasCashMethod ? [...availableMethods, SPLIT_METHOD] : availableMethods,
-    [availableMethods, qr, qrMethod, hasCashMethod],
+  const { methodOptions, qrMethod, qr } = useMemo(
+    () => paymentMethodOptions(posSettings, !isOnline),
+    [posSettings, isOnline],
   );
   const activeMethod = methodOptions.find((m) => m.key === method);
 
@@ -549,12 +485,7 @@ export default function PaymentSheet({
   const isSplitValid = method !== "split" || splitBreakdown.error === null;
   const canPlace = !submitting && cart.length > 0 && Boolean(merchant && currentWorker && device);
   const canSubmit =
-    canPlace &&
-    methodOptions.length > 0 &&
-    isCashValid &&
-    isDebitValid &&
-    isQrValid &&
-    isSplitValid;
+    canPlace && Boolean(activeMethod) && isCashValid && isDebitValid && isQrValid && isSplitValid;
 
   /** Why this cart cannot be saved offline, or null when it can. */
   function offlineBlocker(): string | null {
@@ -965,14 +896,13 @@ export default function PaymentSheet({
   }
 
   function renderCheckout(content: ReactNode, title = "Payment") {
-    if (isDineIn) return content;
     return (
       <Dialog
         open
         onOpenChange={(next) => {
-          if (!next && !createdOrderId && !checkoutFinished && !submissionInProgress.current) {
-            onBack();
-          }
+          if (next || submissionInProgress.current) return;
+          if (isDineIn && orderPlaced) onDone();
+          else if (!createdOrderId && !checkoutFinished) onBack();
         }}
       >
         <DialogContent
@@ -1017,10 +947,10 @@ export default function PaymentSheet({
               <Check className="h-4 w-4 text-green-600" />
             </div>
             <div>
-              <p className="text-sm font-bold text-green-800">
+              <p className="text-sm font-bold text-foreground">
                 {placedOffline ? "Order saved on this device" : "Order sent to kitchen"}
               </p>
-              <p className="text-xs text-green-600">
+              <p className="text-xs text-muted-foreground">
                 {placedOffline
                   ? "No connection — print the KOT so the kitchen gets it"
                   : "Payment will be collected after the meal"}
@@ -1157,7 +1087,9 @@ export default function PaymentSheet({
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   return renderCheckout(
     <section aria-labelledby="pos-checkout-title" className="flex min-h-0 flex-1 flex-col">
-      <header className="flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-3">
+      <header
+        className={`flex min-h-[52px] shrink-0 items-center gap-2 border-b border-border bg-primary/5 px-3 ${isDineIn ? "pr-12" : ""}`}
+      >
         {!createdOrderId && (
           <button
             type="button"
@@ -1247,7 +1179,11 @@ export default function PaymentSheet({
             <h3 id="pos-payment-method" className="px-4 pt-3 text-sm font-bold text-foreground">
               Payment method
             </h3>
-            {methodOptions.length === 1 ? (
+            {methodOptions.length === 0 ? (
+              <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
+                No payment methods are available.
+              </p>
+            ) : methodOptions.length === 1 ? (
               <p className="px-6 pt-3 pb-2 text-sm font-bold text-foreground">
                 {methodOptions[0].label} payment
               </p>
@@ -1279,7 +1215,7 @@ export default function PaymentSheet({
               </div>
             )}
 
-            {method === "split" && qr && (
+            {activeMethod?.key === "split" && qr && (
               <SplitPaymentEditor
                 total={total}
                 currencySymbol={currencySymbol}
@@ -1299,14 +1235,7 @@ export default function PaymentSheet({
               />
             )}
 
-            {activeMethod?.isQr && !qr && (
-              <div className="mx-6 mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-700">
-                This merchant has no payment QR uploaded yet. Add one in settings before taking QR
-                payments.
-              </div>
-            )}
-
-            {method === "cash" && (
+            {activeMethod?.key === "cash" && (
               <div className="px-6 pb-4">
                 <label
                   htmlFor="pos-cash-received"
@@ -1380,7 +1309,7 @@ export default function PaymentSheet({
               </div>
             )}
 
-            {method === "debit" && (
+            {activeMethod?.key === "debit" && (
               <div className="px-6 pb-4">
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Select debit account
@@ -1431,7 +1360,7 @@ export default function PaymentSheet({
               </div>
             )}
 
-            {(method === "card" || method === "mobile_wallet") && (
+            {(activeMethod?.key === "card" || activeMethod?.key === "mobile_wallet") && (
               <p className="px-6 pb-4 text-center text-xs text-muted-foreground">
                 Confirm once the customer has paid. It's recorded as {PAYMENT_METHOD_LABELS[method]}
                 .
@@ -1477,6 +1406,7 @@ export default function PaymentSheet({
         </button>
       </footer>
     </section>,
+    isDineIn ? "Place order" : "Payment",
   );
 }
 
