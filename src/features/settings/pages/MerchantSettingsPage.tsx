@@ -192,226 +192,224 @@ export function MerchantSettingsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="workspace-heading">
-        <div>
-          <p className="workspace-kicker">Store administration</p>
-          <h1 className="workspace-title">Settings</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage pricing, payments, and how this store operates.
-          </p>
-        </div>
-      </div>
-
-      <nav
-        aria-label="Settings sections"
-        className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-2"
-      >
-        {(
-          [
-            ["settings-currency", "Currency"],
-            ["settings-tax", "Tax"],
-            ["settings-receipts", "Receipts"],
-            ["settings-payments", "Payments"],
-            ["settings-account", "Account"],
-            ["settings-browser", "This browser"],
-          ] as const
-        ).map(([id, label]) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-primary hover:bg-accent"
+    <div className="mx-auto max-w-7xl space-y-4">
+      <header className="sticky top-16 z-20 border-b border-border bg-background/95 py-3 backdrop-blur-sm sm:py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="workspace-kicker hidden sm:block">Store administration</p>
+            <h1 className="font-editorial text-3xl leading-none text-foreground sm:text-4xl">
+              Settings
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground hover:bg-(--primary-hover) disabled:opacity-50 sm:min-w-36 sm:px-4"
           >
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      {/* ── Currency ──────────────────────────────────────────────────────── */}
-      <CurrencySettings profile={profile} handleCurrencyChange={handleCurrencyChange} />
-
-      {/* ── Tax Configuration ──────────────────────────────────────────────── */}
-      <TaxSettings
-        totalTaxRate={totalTaxRate}
-        setProfile={setProfile}
-        profile={profile}
-        applyPreset={applyPreset}
-        taxComponents={taxComponents}
-        updateTaxComponent={updateTaxComponent}
-        removeTaxComponent={removeTaxComponent}
-        addTaxComponent={addTaxComponent}
-      />
-
-      {/* ── GST / Tax Identification ────────────────────────────────────────── */}
-      <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
-        <div className="flex items-center gap-2 mb-2">
-          <FileText className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
-            GST / Tax Identification
-          </h2>
+            {saving ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : saved ? (
+              <Check className="size-4" aria-hidden="true" />
+            ) : (
+              <Save className="size-4" aria-hidden="true" />
+            )}
+            {saving ? "Saving…" : saved ? "Saved" : "Save settings"}
+          </button>
         </div>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Enter your Goods and Services Tax (GST) or Tax Identification Number. It will
-          automatically be displayed directly below your company name on every printed or downloaded
-          bill, receipt, and invoice.
-        </p>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">GST Number</label>
-          <input
-            type="text"
-            placeholder="e.g. 27ABCDE1234F1Z5"
-            value={profile.gst_number ?? ""}
-            onChange={(e) => setProfile((p) => (p ? { ...p, gst_number: e.target.value } : p))}
-            maxLength={50}
-            className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
-          />
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            Leave blank if you do not have a GST number. When empty, the GST line will be hidden on
-            all bills and receipts.
-          </p>
-        </div>
-      </section>
-
-      {/* ── Bill / Receipt ──────────────────────────────────────────────────── */}
-      <section
-        id="settings-receipts"
-        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
-      >
-        <div className="flex items-center gap-2 mb-2">
-          <FileText className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
-            Bill / Receipt
-          </h2>
-        </div>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Control what customers see on printed and on-screen bills. Your store tagline (from Store
-          details) is printed directly under your store name on every bill.
-        </p>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            Custom message on bill
-          </label>
-          <textarea
-            rows={3}
-            placeholder="e.g. Thank you for dining with us! No refunds on prepared food."
-            value={profile.receipt_footer_text ?? ""}
-            onChange={(e) =>
-              setProfile((p) => (p ? { ...p, receipt_footer_text: e.target.value } : p))
-            }
-            maxLength={255}
-            className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink resize-y"
-          />
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            Printed at the bottom center of every bill and receipt. Leave blank to hide it — no
-            empty section is shown.
-          </p>
-        </div>
-      </section>
-
-      {/* ── Service charge ─────────────────────────────────────────────────── */}
-      <ServiceChargeSettings profile={profile} setProfile={setProfile} />
-
-      {/* ── Free items ─────────────────────────────────────────────────────── */}
-      <FreeItemsSettings
-        enabled={Boolean(profile.free_items_enabled)}
-        pinSet={Boolean(profile.free_item_pin_set)}
-        onChange={(next) => setProfile((p) => (p ? { ...p, ...next } : p))}
-      />
-
-      {/* ── Notification sounds ───────────────────────────────────────────── */}
-      <NotificationSoundSettings profile={profile} setProfile={setProfile} />
-
-      {/* ── Payment methods ────────────────────────────────────────────────── */}
-      <PaymentMethodSettings
-        acceptedMethods={acceptedMethods}
-        profile={profile}
-        togglePaymentMethod={togglePaymentMethod}
-        setPaymentLabel={setPaymentLabel}
-      />
-
-      {/* ── Payment QR ─────────────────────────────────────────────────────── */}
-      <PaymentQrSettings
-        profile={profile}
-        setProfile={setProfile}
-        qrInputRef={qrInputRef}
-        uploadPaymentQr={uploadPaymentQr}
-        setQrDragOver={setQrDragOver}
-        handleQrDrop={handleQrDrop}
-        qrUploading={qrUploading}
-        qrDragOver={qrDragOver}
-        removePaymentQr={removePaymentQr}
-        setQrError={setQrError}
-        setError={setError}
-        qrError={qrError}
-      />
-
-      {/* ── Summary ──────────────────────────────────────────────────────── */}
-      <MerchantSettingsSummary profile={profile} taxComponents={taxComponents} acceptedMethods={acceptedMethods} />
-
-      {/* ── Account security ────────────────────────────────────────────── */}
-      <section
-        id="settings-account"
-        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
-      >
-        <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
-          Account Security
-        </h2>
-        <button
-          onClick={() => setChangePasswordOpen(true)}
-          className="flex w-full items-center gap-3 rounded-2xl bg-mist px-4 py-3 text-left transition-opacity hover:opacity-80"
-        >
-          <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="flex-1">
-            <span className="block text-sm font-medium text-foreground">Change password</span>
-            <span className="block text-xs text-muted-foreground">
-              Update the password you use to sign in to Zentro
-            </span>
-          </span>
-        </button>
-      </section>
-
-      {/* ── This browser ───────────────────────────────────────────────── */}
-      <section
-        id="settings-browser"
-        className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
-      >
-        <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
-          This Browser
-        </h2>
-        <p className="mb-4 text-xs text-muted-foreground">
-          A POS terminal keeps a copy of your menu, tables and staff so it can keep selling when the
-          internet goes. If a terminal is showing an old menu, or was left signed in by someone
-          else, clear what this browser has saved.
-        </p>
-        <ClearCacheRow />
-      </section>
-
-      {/* ── Save ──────────────────────────────────────────────────────── */}
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-sm sm:px-4">
-        {error ? (
-          <p role="alert" className="flex min-w-0 items-center gap-2 text-sm text-destructive">
-            <AlertTriangle className="size-4 shrink-0" /> {error}
-          </p>
-        ) : (
-          <p role="status" className="text-sm text-muted-foreground">
-            {saved ? "Settings saved." : "Changes apply across the store."}
+        {error && (
+          <p role="alert" className="mt-2 flex items-start gap-2 text-sm text-destructive">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {error}
           </p>
         )}
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {saving ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : saved ? (
-            <Check className="h-4 w-4" />
-          ) : (
-            <Save className="h-4 w-4" />
-          )}
-          {saving ? "Saving…" : saved ? "Saved" : "Save settings"}
-        </button>
+        <p role="status" className="sr-only">
+          {saved ? "Settings saved." : ""}
+        </p>
+      </header>
+
+      <div className="space-y-6 **:[[id^=settings-]]:scroll-mt-40">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+              Store settings
+            </h2>
+            <CurrencySettings profile={profile} handleCurrencyChange={handleCurrencyChange} />
+            <TaxSettings
+              totalTaxRate={totalTaxRate}
+              setProfile={setProfile}
+              profile={profile}
+              applyPreset={applyPreset}
+              taxComponents={taxComponents}
+              updateTaxComponent={updateTaxComponent}
+              removeTaxComponent={removeTaxComponent}
+              addTaxComponent={addTaxComponent}
+            />
+
+            {/* ── GST / Tax Identification ────────────────────────────────────────── */}
+            <section className="rounded-xl border border-border bg-card p-4 sm:p-6">
+              <div className="flex items-center gap-2 mb-2">
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
+                  GST / Tax Identification
+                </h2>
+              </div>
+              <p className="mb-4 text-xs text-muted-foreground">
+                Enter your Goods and Services Tax (GST) or Tax Identification Number. It will
+                automatically be displayed directly below your company name on every printed or
+                downloaded bill, receipt, and invoice.
+              </p>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  GST Number
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 27ABCDE1234F1Z5"
+                  value={profile.gst_number ?? ""}
+                  onChange={(e) =>
+                    setProfile((p) => (p ? { ...p, gst_number: e.target.value } : p))
+                  }
+                  maxLength={50}
+                  className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink"
+                />
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  Leave blank if you do not have a GST number. When empty, the GST line will be
+                  hidden on all bills and receipts.
+                </p>
+              </div>
+            </section>
+
+            {/* ── Bill / Receipt ──────────────────────────────────────────────────── */}
+            <section
+              id="settings-receipts"
+              className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
+                  Bill / Receipt
+                </h2>
+              </div>
+              <p className="mb-4 text-xs text-muted-foreground">
+                Control what customers see on printed and on-screen bills. Your store tagline (from
+                Store details) is printed directly under your store name on every bill.
+              </p>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Custom message on bill
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="e.g. Thank you for dining with us! No refunds on prepared food."
+                  value={profile.receipt_footer_text ?? ""}
+                  onChange={(e) =>
+                    setProfile((p) => (p ? { ...p, receipt_footer_text: e.target.value } : p))
+                  }
+                  maxLength={255}
+                  className="w-full rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink resize-y"
+                />
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  Printed at the bottom center of every bill and receipt. Leave blank to hide it —
+                  no empty section is shown.
+                </p>
+              </div>
+            </section>
+
+            {/* ── Service charge ─────────────────────────────────────────────────── */}
+            <ServiceChargeSettings profile={profile} setProfile={setProfile} />
+
+            {/* ── Free items ─────────────────────────────────────────────────────── */}
+            <FreeItemsSettings
+              enabled={Boolean(profile.free_items_enabled)}
+              pinSet={Boolean(profile.free_item_pin_set)}
+              onChange={(next) => setProfile((p) => (p ? { ...p, ...next } : p))}
+            />
+
+            {/* ── Notification sounds ───────────────────────────────────────────── */}
+            <NotificationSoundSettings profile={profile} setProfile={setProfile} />
+          </div>
+
+          <div className="min-w-0 space-y-4">
+            <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+              Payments
+            </h2>
+
+            {/* ── Payment methods ────────────────────────────────────────────────── */}
+            <PaymentMethodSettings
+              acceptedMethods={acceptedMethods}
+              profile={profile}
+              togglePaymentMethod={togglePaymentMethod}
+              setPaymentLabel={setPaymentLabel}
+            />
+
+            {/* ── Payment QR ─────────────────────────────────────────────────────── */}
+            <PaymentQrSettings
+              profile={profile}
+              setProfile={setProfile}
+              qrInputRef={qrInputRef}
+              uploadPaymentQr={uploadPaymentQr}
+              setQrDragOver={setQrDragOver}
+              handleQrDrop={handleQrDrop}
+              qrUploading={qrUploading}
+              qrDragOver={qrDragOver}
+              removePaymentQr={removePaymentQr}
+              setQrError={setQrError}
+              setError={setError}
+              qrError={qrError}
+            />
+
+            {/* ── Summary ──────────────────────────────────────────────────────── */}
+            <MerchantSettingsSummary
+              profile={profile}
+              taxComponents={taxComponents}
+              acceptedMethods={acceptedMethods}
+            />
+          </div>
+        </div>
+
+        <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-x-6">
+          <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase lg:col-span-2">
+            Account &amp; browser
+          </h2>
+
+          {/* ── Account security ────────────────────────────────────────────── */}
+          <section
+            id="settings-account"
+            className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+          >
+            <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
+              Account Security
+            </h2>
+            <button
+              onClick={() => setChangePasswordOpen(true)}
+              className="flex w-full items-center gap-3 rounded-2xl bg-mist px-4 py-3 text-left transition-opacity hover:opacity-80"
+            >
+              <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="flex-1">
+                <span className="block text-sm font-medium text-foreground">Change password</span>
+                <span className="block text-xs text-muted-foreground">
+                  Update the password you use to sign in to Zentro
+                </span>
+              </span>
+            </button>
+          </section>
+
+          {/* ── This browser ───────────────────────────────────────────────── */}
+          <section
+            id="settings-browser"
+            className="scroll-mt-24 rounded-xl border border-border bg-card p-4 sm:p-6"
+          >
+            <h2 className="mb-4 text-sm font-bold text-foreground uppercase tracking-wider">
+              This Browser
+            </h2>
+            <p className="mb-4 text-xs text-muted-foreground">
+              A POS terminal keeps a copy of your menu, tables and staff so it can keep selling when
+              the internet goes. If a terminal is showing an old menu, or was left signed in by
+              someone else, clear what this browser has saved.
+            </p>
+            <ClearCacheRow />
+          </section>
+        </div>
       </div>
 
       <ChangePasswordDialog
