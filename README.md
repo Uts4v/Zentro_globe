@@ -56,6 +56,17 @@ To improve cost-effectiveness and simplify the architecture, the project can be 
 
 ---
 
+## Interactive API Documentation
+
+With the backend running in development (`DEBUG=True`), open:
+
+- Swagger UI: `http://localhost:8000/api/docs/`
+- OpenAPI schema: `http://localhost:8000/api/schema/`
+
+Use `POST /api/auth/login/` from Swagger UI, then click **Authorize** and paste the returned `access` token into `jwtAuth`. POS/staff endpoints also accept `X-Zentro-Staff` (or `Authorization: Staff <token>`) via the `staffToken` / `staffAuthorization` schemes.
+
+The committed schema lives at `backend/openapi.yaml`. Regenerate it after route or serializer changes with `npm run docs:api`, and verify it is current with `npm run docs:api:check`. Docs URLs are not registered when `DEBUG=False` unless `ENABLE_API_DOCS=True` is set explicitly.
+
 ## Core Functionality
 
 The application is a feature-rich loyalty and ordering platform connecting customers with merchants.

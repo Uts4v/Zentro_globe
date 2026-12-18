@@ -33,10 +33,17 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.tokens import RefreshToken, AccessToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.exceptions import TokenError
 
+from config.api_docs import (
+    AuthTokensResponseSerializer,
+    ErrorResponseSerializer,
+    LogoutRequestSerializer,
+    MessageResponseSerializer,
+)
 from config.media_utils import UploadValidationError, validate_image_upload, validate_payment_qr_upload
 
 from .models import User, CustomerProfile, PasswordResetToken, OtpCode
@@ -151,6 +158,12 @@ def _unique_username(email: str) -> str:
 
 # ── Login ─────────────────────────────────────────────────────────────────────
 
+@extend_schema(
+    request=CustomTokenObtainPairSerializer,
+    responses={200: AuthTokensResponseSerializer, 400: ErrorResponseSerializer},
+    summary="Sign in and obtain JWT tokens",
+    description="Use the returned access token as `Authorization: Bearer <access>` on protected requests.",
+)
 class LoginView(TokenObtainPairView):
     """
     POST /api/auth/login/
@@ -165,6 +178,11 @@ class LoginView(TokenObtainPairView):
 
 # ── Register ──────────────────────────────────────────────────────────────────
 
+@extend_schema(
+    request=RegisterSerializer,
+    responses={201: AuthTokensResponseSerializer, 400: ErrorResponseSerializer},
+    summary="Register a customer or merchant account",
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([ScopedRateThrottle])
@@ -218,6 +236,11 @@ register.throttle_scope = "login"
 
 # ── Logout ────────────────────────────────────────────────────────────────────
 
+@extend_schema(
+    request=LogoutRequestSerializer,
+    responses={200: MessageResponseSerializer, 400: ErrorResponseSerializer},
+    summary="Blacklist a refresh token",
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout(request):

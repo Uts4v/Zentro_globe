@@ -45,7 +45,9 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
+from drf_spectacular.utils import extend_schema
 
+from config.api_docs import ErrorResponseSerializer
 from config.media_utils import UploadValidationError, validate_pdf_upload
 
 from .ai.gemini_scanner import MenuScanError, extract_menu, parse_menu, sniff_menu_upload
@@ -772,6 +774,15 @@ def _create_scanned_options(merchant, item, row) -> None:
         ])
 
 
+@extend_schema(
+    request=MenuItemEditorSerializer,
+    responses={
+        200: MenuItemSerializer(many=True),
+        201: MenuItemEditorSerializer,
+        400: ErrorResponseSerializer,
+    },
+    summary="List or create merchant menu items",
+)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def menu_item_list_create(request):

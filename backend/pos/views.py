@@ -16,11 +16,13 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from drf_spectacular.utils import extend_schema
 
+from config.api_docs import ErrorResponseSerializer
 from merchants.models import MerchantProfile, MenuItem
 from merchants.serializers import MenuOptionGroupSerializer
 from orders.models import Order, OrderItem, OrderItemOption, DiningSession, KitchenOrderTicket
-from orders.serializers import KitchenOrderTicketSerializer
+from orders.serializers import KitchenOrderTicketSerializer, OrderSerializer
 from orders.services.dining import (
     generate_next_kot_number,
     serialize_kot_items_data,
@@ -1704,6 +1706,11 @@ def list_staff_shifts(request):
 # POS ORDERS
 # ══════════════════════════════════════════════════════════════════════════════
 
+@extend_schema(
+    responses={201: OrderSerializer, 400: ErrorResponseSerializer},
+    summary="Create a POS order",
+    description="Prices are recomputed by the server. Send `client_mutation_id` to make offline retries idempotent.",
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 @transaction.atomic
@@ -2232,6 +2239,10 @@ def update_order_status_uuid(request):
     return Response(OrderSerializer(order, context={"request": request}).data)
 
 
+@extend_schema(
+    responses={200: OrderSerializer(many=True)},
+    summary="List POS orders",
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 def pos_orders(request):
@@ -2365,6 +2376,11 @@ def _table_payment_conflict(order, data, amount):
     )
 
 
+@extend_schema(
+    request=CreatePaymentSerializer,
+    responses={201: PosPaymentSerializer, 400: ErrorResponseSerializer},
+    summary="Record a payment against a POS order",
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 @transaction.atomic

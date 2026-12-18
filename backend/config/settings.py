@@ -21,6 +21,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ── Security ──────────────────────────────────────────────────────────────────
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+ENABLE_API_DOCS = DEBUG or os.getenv("ENABLE_API_DOCS", "").lower() in ("true", "1", "yes")
 
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 if not SECRET_KEY:
@@ -58,6 +59,7 @@ INSTALLED_APPS = [
     "channels",                      # ← moved up
     "django.contrib.staticfiles",
     "rest_framework",
+    "drf_spectacular",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
@@ -349,8 +351,37 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "DEFAULT_SCHEMA_CLASS": "config.spectacular_schema.ZentroAutoSchema",
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
+    ],
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Zentro API",
+    "DESCRIPTION": "Interactive reference for the Zentro merchant, loyalty, ordering, POS, inventory, offers, finance and AI APIs.",
+    "VERSION": "1.0.0",
+    "SCHEMA_PATH_PREFIX": "/api",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SWAGGER_UI_SETTINGS": {
+        "deepLinking": True,
+        "displayRequestDuration": True,
+        "persistAuthorization": True,
+    },
+    "TAGS": [
+        {"name": "auth", "description": "Authentication, registration and password recovery."},
+        {"name": "media", "description": "Image and payment QR uploads."},
+        {"name": "merchants", "description": "Merchant profiles, menus, tables and QR codes."},
+        {"name": "loyalty", "description": "Loyalty programmes, punch cards, rewards and missions."},
+        {"name": "customer/memberships", "description": "Customer-facing membership cards."},
+        {"name": "orders", "description": "Customer and merchant order workflows."},
+        {"name": "notifications", "description": "In-app notifications and web push subscriptions."},
+        {"name": "pos", "description": "Point-of-sale sessions, payments, staff and reporting."},
+        {"name": "inventory", "description": "Stock, suppliers, purchase orders and stock counts."},
+        {"name": "offers", "description": "Campaigns, offers and redemptions."},
+        {"name": "finance", "description": "Financial summaries, entries and suppliers."},
+        {"name": "ai", "description": "AI insights and chat assistants."},
     ],
 }
 
@@ -605,3 +636,5 @@ LOGGING = {
 VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:dev@zentro.local")
+
+import config.spectacular_extensions
