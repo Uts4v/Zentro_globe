@@ -2,6 +2,7 @@
 from decimal import ROUND_HALF_UP
 
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import MerchantCategory, MerchantProfile, MenuItem, MenuCategory, MenuOptionGroup, MenuOption
 import re
 
@@ -114,9 +115,11 @@ class MenuItemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_discount_price(self, obj):
         return _discount_price(obj)
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
     def get_discount_amount(self, obj):
         return _discount_amount(obj)
 
@@ -168,12 +171,15 @@ class MenuItemEditorSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "discount_source", "created_at", "updated_at"]
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
     def get_from_price(self, obj):
         return _from_price(obj)
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_discount_price(self, obj):
         return _discount_price(obj)
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
     def get_discount_amount(self, obj):
         return _discount_amount(obj)
 
@@ -252,12 +258,15 @@ class PublicMenuItemSerializer(serializers.ModelSerializer):
             "groups", "from_price", "discount_price", "discount_amount",
         ]
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
     def get_from_price(self, obj):
         return _from_price(obj)
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True))
     def get_discount_price(self, obj):
         return _discount_price(obj)
 
+    @extend_schema_field(serializers.DecimalField(max_digits=10, decimal_places=2))
     def get_discount_amount(self, obj):
         return _discount_amount(obj)
 
@@ -422,6 +431,7 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
                     seen.add(key)
                     cleaned.append(key)
             attrs["accepted_payment_methods"] = cleaned
+            attrs["payment_methods_configured"] = True
 
         qr_url = attrs.get("payment_qr_url", self.instance.payment_qr_url if self.instance else "")
         qr_enabled = attrs.get(

@@ -151,23 +151,27 @@ export async function bridgeInstallPrinter(target: {
   return body.queue?.name || target.name;
 }
 
+function toBase64(data: Uint8Array): string {
+  const bytes = new Uint8Array(data);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function makeJobId(doc: PrintDocType, printerId: string, explicit?: string): string {
+  if (explicit) return explicit;
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `zentro:${doc}:printer:${printerId}:${Date.now()}:${rand}`;
+}
+
 /** Send one encoded job to one printer through the bridge. */
 export async function bridgePrintJob(
   printer: PrinterConfig,
   data: Uint8Array,
   copies = 1,
+  jobId?: string,
 ): Promise<void> {
-  let base64: string;
-  const bytes = new Uint8Array(data);
-  if (typeof Buffer !== "undefined") {
-    // Node/SSR environments never reach here (printing is browser-only),
-    // but btoa rejects bytes > 255, so this is the safe general path.
-    base64 = Buffer.from(bytes).toString("base64");
-  } else {
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-    base64 = btoa(binary);
-  }
+  const base64 = toBase64(data);
 
   const res = await fetchWithTimeout(
     `${PRINT_BRIDGE_URL}/print`,
@@ -175,6 +179,7 @@ export async function bridgePrintJob(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        job_id: jobId,
         connection: printer.connection,
         address: printer.address,
         copies,
@@ -205,13 +210,13 @@ export interface DispatchResult {
 export interface PrintBackend {
   id: string;
   isAvailable(): Promise<boolean>;
-  print(printer: PrinterConfig, data: Uint8Array, copies?: number): Promise<void>;
+  print(printer: PrinterConfig, data: Uint8Array, copies?: number, jobId?: string): Promise<void>;
 }
 
 export const bridgeBackend: PrintBackend = {
   id: "bridge",
   isAvailable: () => bridgeStatus(),
-  print: (printer, data, copies) => bridgePrintJob(printer, data, copies),
+  print: (printer, data, copies, jobId) => bridgePrintJob(printer, data, copies, jobId),
 };
 
 /** Registered backends, tried in order. Add qzBackend here when needed. */
@@ -233,6 +238,7 @@ async function resolveBackend(): Promise<PrintBackend | null> {
 export async function dispatchPrint(
   doc: PrintDocType,
   encode: (paper: TicketPaper) => Uint8Array,
+  options?: { jobIdBase?: string },
 ): Promise<DispatchResult> {
   const settings = loadPrinterSettings();
   const targets = printersForDoc(settings, doc);
@@ -243,7 +249,7 @@ export async function dispatchPrint(
 
   const backend = await resolveBackend();
   if (!backend) {
-    toast.warning("Print bridge is offline — using the browser print dialog instead.");
+    toast.warning("Zentro Print Helper is not running — using browser print dialog.");
     return empty;
   }
 
@@ -251,7 +257,8 @@ export async function dispatchPrint(
   const failed: Array<{ printer: string; error: string }> = [];
   for (const printer of targets) {
     try {
-      await backend.print(printer, encode(printer.paper));
+      const jobId = makeJobId(doc, printer.id, options?.jobIdBase ? `${options.jobIdBase}:printer:${printer.id}` : undefined);
+      await backend.print(printer, encode(printer.paper), 1, jobId);
       sent.push(printer.name);
     } catch (err) {
       failed.push({ printer: printer.name, error: (err as Error).message });
@@ -260,7 +267,7 @@ export async function dispatchPrint(
 
   if (failed.length > 0) {
     toast.error(
-      `Could not print on: ${failed.map((f) => f.printer).join(", ")} — ${failed[0].error}`,
+      `Could not print on: ${failed.map((f) => f.printer).join(", ")}. ${failed[0].error}`,
     );
   }
 

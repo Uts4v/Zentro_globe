@@ -1,8 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { CalendarDays, ChevronRight } from "lucide-react";
-import type { OfferClaim } from "@/lib/api/offers";
-import { formatCurrency } from "@/lib/currency";
-import { cn } from "@/lib/utils";
+import type { OfferClaim } from "@/features/offers/api/offers";
+import { formatCurrency } from "@/shared/lib/currency";
+import { cn } from "@/shared/lib/utils";
 import { claimState, formatDate, offerBadge, offerDescription } from "../lib/format";
 import { MerchantMark, OfferBadge, StateLabel } from "./OfferVisuals";
 

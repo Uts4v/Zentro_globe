@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Gift, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { merchantApi } from "@/lib/api";
+import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { posSetFreeItemPin } from "@/features/pos/api";
 
 interface FreeItemsSettingsProps {
@@ -167,7 +167,7 @@ export function FreeItemsSettings({ enabled, pinSet, onChange }: FreeItemsSettin
                   type="button"
                   onClick={() => savePin(pin)}
                   disabled={!pinValid || !proofGiven || savingPin}
-                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-ink px-5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-40"
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-[var(--primary-hover)] disabled:opacity-40"
                 >
                   {savingPin && <Loader2 className="h-4 w-4 animate-spin" />}
                   Save PIN

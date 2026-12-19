@@ -7,6 +7,7 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import path, re_path, include
 from django.conf import settings
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from accounts.views import upload_image, upload_payment_qr
 from config.views import healthz, serve_media
 from config.db_browser import db_browser
@@ -40,5 +41,15 @@ urlpatterns = [
     ),
 ]
 
-if settings.DEBUG:
-    urlpatterns.insert(2, path("__db__/", db_browser, name="db_browser"))
+# Superuser-only DB explorer (read-only). Available in all environments.
+urlpatterns.insert(2, path("__db__/", db_browser, name="db_browser"))
+
+if settings.ENABLE_API_DOCS:
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
+        path(
+            "api/docs/",
+            SpectacularSwaggerView.as_view(url_name="api-schema"),
+            name="api-docs",
+        ),
+    ]

@@ -12,7 +12,7 @@
 ```
 scripts/architecture/
 ├── README.md          ← you are here
-├── scan-frontend.ts   ← TS scanner: src/routes + src/features + src/components + imports
+├── scan-frontend.ts   ← TS scanner: src/router/routes + src/features + src/shared/components + imports
 ├── scan-backend.py    ← Python scanner: apps, models, FKs, views→services→ORM, celery tasks
 ├── scan-realtime.py   ← Python scanner: Channels consumers + ws token + channel groups
 └── generate.py        ← merges the three into graph/zentro-graph.json + facts/*.json
@@ -34,7 +34,7 @@ scripts/architecture/
 ```mermaid
 flowchart LR
     subgraph Inputs
-        FR["src/routes, src/features, src/components<br/>src/lib/api"]
+        FR["src/router/routes, src/features, src/shared/components"]
         BE["backend/*/apps.py, models.py, views.py,<br/>services/, tasks/"]
         RT["notifications/consumers.py, routing.py,<br/>orders/services/preparation.py"]
     end
@@ -51,10 +51,10 @@ flowchart LR
 
 ### scan-frontend.ts
 
-- Route files under `src/routes/` → node `route:<file>`; group by feature dir under
+- Route files under `src/router/routes/` → node `route:<file>`; group by feature dir under
   `src/features/` → node `feature:<name>`.
 - Static imports (`import ... from "@/features/..."`) → edge `uses`.
-- API clients under `src/lib/api` + `src/lib/ws.ts` → edges to backend method names.
+- Feature `api/` modules and reusable components → nodes linked by resolved frontend imports.
 
 ### scan-backend.py
 

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Gift, Loader2, Percent, Repeat, Tag, X } from "lucide-react";
-import { menuApi, type MenuCategory, type MenuItem } from "@/lib/api";
+import { ArrowLeft, ArrowRight, Gift, Loader2, Percent, Repeat, Tag } from "lucide-react";
+import { menuApi } from "@/features/catalog/api/menu";
+import { type MenuCategory, type MenuItem } from "@/shared/types/api.types";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import {
   merchantOffersApi,
   type BenefitKind,
   type Campaign,
   type CampaignInput,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import { TargetPicker, type TargetRef } from "./TargetPicker";
 
 type Draft = {
@@ -257,12 +258,6 @@ export function CampaignWizard({
     );
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !saving && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, saving]);
-
   const summary = useMemo(() => sentence(draft, currencySymbol), [draft, currencySymbol]);
   const itemBased = draft.kind === "free_item" || draft.kind === "buy_x_get_y";
 
@@ -300,453 +295,435 @@ export function CampaignWizard({
 
   const locked = rulesLocked && step <= 2;
 
-  const body = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="wizard-title"
-        className="glass-strong flex max-h-[94dvh] w-full max-w-xl flex-col rounded-t-3xl sm:rounded-3xl"
-      >
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <div>
-            <h2 id="wizard-title" className="font-display text-2xl text-foreground">
-              {campaign ? "Edit offer" : "New offer"}
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Step {step + 1} of {STEPS.length} · {STEPS[step]}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={saving}
-            aria-label="Close"
-            className="grid h-10 w-10 place-items-center rounded-full bg-mist text-muted-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+  return (
+    <MerchantModal
+      isOpen
+      onClose={onClose}
+      title={campaign ? "Edit offer" : "New offer"}
+      description={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`}
+      size="max-w-xl"
+      dismissible={!saving}
+      closeOnBackdrop={false}
+      bodyClassName="flex flex-col overflow-hidden p-0 sm:p-0"
+    >
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+        <div className="rounded-2xl bg-ember-soft px-4 py-3">
+          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+            Customers will see
+          </p>
+          <p className="font-display text-xl text-ember">{summary}</p>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-          <div className="rounded-2xl bg-ember-soft px-4 py-3">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              Customers will see
-            </p>
-            <p className="font-display text-xl text-ember">{summary}</p>
-          </div>
+        {locked && (
+          <p className="rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            Customers already hold this offer, so the deal itself can't change. Duplicate the offer
+            to make a new version.
+          </p>
+        )}
 
-          {locked && (
-            <p className="rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
-              Customers already hold this offer, so the deal itself can't change. Duplicate the
-              offer to make a new version.
-            </p>
+        <fieldset disabled={locked} className="space-y-5 disabled:opacity-60">
+          {step === 0 && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                {KINDS.map(({ kind, title, hint, icon: Icon }) => (
+                  <button
+                    type="button"
+                    key={kind}
+                    onClick={() => set({ kind })}
+                    className={`rounded-2xl border p-3 text-left ${draft.kind === kind ? "border-ink bg-card" : "border-border bg-muted/30"}`}
+                  >
+                    <Icon className="h-4 w-4 text-ember" />
+                    <p className="mt-1.5 text-sm font-bold text-foreground">{title}</p>
+                    <p className="text-[11px] text-muted-foreground">{hint}</p>
+                  </button>
+                ))}
+              </div>
+              {!itemBased && (
+                <div className="max-w-48">
+                  <label className={labelCls} htmlFor="offer-value">
+                    {draft.kind === "percent_off"
+                      ? "Percent off"
+                      : `Amount off (${currencySymbol})`}
+                  </label>
+                  <input
+                    id="offer-value"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={draft.value}
+                    onChange={(e) => set({ value: e.target.value })}
+                    className={input}
+                  />
+                </div>
+              )}
+            </>
           )}
 
-          <fieldset disabled={locked} className="space-y-5 disabled:opacity-60">
-            {step === 0 && (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  {KINDS.map(({ kind, title, hint, icon: Icon }) => (
+          {step === 1 && (
+            <>
+              {!itemBased && (
+                <div className="flex gap-2">
+                  {(["order", "targets"] as const).map((s) => (
                     <button
                       type="button"
-                      key={kind}
-                      onClick={() => set({ kind })}
-                      className={`rounded-2xl border p-3 text-left ${draft.kind === kind ? "border-ink bg-card" : "border-border bg-muted/30"}`}
+                      key={s}
+                      onClick={() => set({ scope: s })}
+                      className={`flex-1 rounded-xl py-2 text-sm font-semibold ${draft.scope === s ? "bg-ink text-primary-foreground" : "bg-mist text-foreground"}`}
                     >
-                      <Icon className="h-4 w-4 text-ember" />
-                      <p className="mt-1.5 text-sm font-bold text-foreground">{title}</p>
-                      <p className="text-[11px] text-muted-foreground">{hint}</p>
+                      {s === "order" ? "Whole order" : "Selected products"}
                     </button>
                   ))}
                 </div>
-                {!itemBased && (
-                  <div className="max-w-[12rem]">
-                    <label className={labelCls} htmlFor="offer-value">
-                      {draft.kind === "percent_off"
-                        ? "Percent off"
-                        : `Amount off (${currencySymbol})`}
+              )}
+              {draft.kind === "buy_x_get_y" && (
+                <div className="space-y-2">
+                  <p className="text-sm font-bold text-foreground">Customer buys</p>
+                  <div className="max-w-40">
+                    <label className={labelCls} htmlFor="buy-qty">
+                      Quantity
                     </label>
                     <input
-                      id="offer-value"
+                      id="buy-qty"
                       type="number"
-                      min={0}
-                      step="0.01"
-                      value={draft.value}
-                      onChange={(e) => set({ value: e.target.value })}
+                      min={1}
+                      value={draft.qualifyingQuantity}
+                      onChange={(e) =>
+                        set({ qualifyingQuantity: Math.max(1, Number(e.target.value) || 1) })
+                      }
                       className={input}
                     />
                   </div>
-                )}
-              </>
-            )}
-
-            {step === 1 && (
-              <>
-                {!itemBased && (
-                  <div className="flex gap-2">
-                    {(["order", "targets"] as const).map((s) => (
-                      <button
-                        type="button"
-                        key={s}
-                        onClick={() => set({ scope: s })}
-                        className={`flex-1 rounded-xl py-2 text-sm font-semibold ${draft.scope === s ? "bg-ink text-primary-foreground" : "bg-mist text-foreground"}`}
-                      >
-                        {s === "order" ? "Whole order" : "Selected products"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {draft.kind === "buy_x_get_y" && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-bold text-foreground">Customer buys</p>
-                    <div className="max-w-[10rem]">
-                      <label className={labelCls} htmlFor="buy-qty">
-                        Quantity
-                      </label>
-                      <input
-                        id="buy-qty"
-                        type="number"
-                        min={1}
-                        value={draft.qualifyingQuantity}
-                        onChange={(e) =>
-                          set({ qualifyingQuantity: Math.max(1, Number(e.target.value) || 1) })
-                        }
-                        className={input}
-                      />
-                    </div>
-                    <TargetPicker
-                      items={items}
-                      categories={categories}
-                      value={draft.qualifyingTargets}
-                      onChange={(v) => set({ qualifyingTargets: v })}
-                    />
-                  </div>
-                )}
-                {(itemBased || draft.scope === "targets") && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-bold text-foreground">
-                      {itemBased
-                        ? "Customer gets (they can choose one of these)"
-                        : "Discount applies to"}
-                    </p>
-                    {itemBased && (
-                      <div className="grid grid-cols-3 gap-2">
+                  <TargetPicker
+                    items={items}
+                    categories={categories}
+                    value={draft.qualifyingTargets}
+                    onChange={(v) => set({ qualifyingTargets: v })}
+                  />
+                </div>
+              )}
+              {(itemBased || draft.scope === "targets") && (
+                <div className="space-y-2">
+                  <p className="text-sm font-bold text-foreground">
+                    {itemBased
+                      ? "Customer gets (they can choose one of these)"
+                      : "Discount applies to"}
+                  </p>
+                  {itemBased && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className={labelCls} htmlFor="get-qty">
+                          Quantity
+                        </label>
+                        <input
+                          id="get-qty"
+                          type="number"
+                          min={1}
+                          value={draft.rewardQuantity}
+                          onChange={(e) =>
+                            set({ rewardQuantity: Math.max(1, Number(e.target.value) || 1) })
+                          }
+                          className={input}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls} htmlFor="get-pct">
+                          % off
+                        </label>
+                        <input
+                          id="get-pct"
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={draft.rewardPercent}
+                          onChange={(e) => set({ rewardPercent: e.target.value })}
+                          className={input}
+                        />
+                      </div>
+                      {draft.kind === "buy_x_get_y" && (
                         <div>
-                          <label className={labelCls} htmlFor="get-qty">
-                            Quantity
+                          <label className={labelCls} htmlFor="max-apps">
+                            Times per order
                           </label>
                           <input
-                            id="get-qty"
+                            id="max-apps"
                             type="number"
                             min={1}
-                            value={draft.rewardQuantity}
+                            value={draft.maxApplications}
                             onChange={(e) =>
-                              set({ rewardQuantity: Math.max(1, Number(e.target.value) || 1) })
+                              set({ maxApplications: Math.max(1, Number(e.target.value) || 1) })
                             }
                             className={input}
                           />
                         </div>
-                        <div>
-                          <label className={labelCls} htmlFor="get-pct">
-                            % off
-                          </label>
-                          <input
-                            id="get-pct"
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={draft.rewardPercent}
-                            onChange={(e) => set({ rewardPercent: e.target.value })}
-                            className={input}
-                          />
-                        </div>
-                        {draft.kind === "buy_x_get_y" && (
-                          <div>
-                            <label className={labelCls} htmlFor="max-apps">
-                              Times per order
-                            </label>
-                            <input
-                              id="max-apps"
-                              type="number"
-                              min={1}
-                              value={draft.maxApplications}
-                              onChange={(e) =>
-                                set({ maxApplications: Math.max(1, Number(e.target.value) || 1) })
-                              }
-                              className={input}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <TargetPicker
-                      items={items}
-                      categories={categories}
-                      value={draft.benefitTargets}
-                      onChange={(v) => set({ benefitTargets: v })}
-                    />
-                  </div>
-                )}
-                {!itemBased && draft.scope === "order" && (
-                  <p className="text-sm text-muted-foreground">
-                    The discount applies to everything in the order.
-                  </p>
-                )}
-              </>
-            )}
+                      )}
+                    </div>
+                  )}
+                  <TargetPicker
+                    items={items}
+                    categories={categories}
+                    value={draft.benefitTargets}
+                    onChange={(v) => set({ benefitTargets: v })}
+                  />
+                </div>
+              )}
+              {!itemBased && draft.scope === "order" && (
+                <p className="text-sm text-muted-foreground">
+                  The discount applies to everything in the order.
+                </p>
+              )}
+            </>
+          )}
 
-            {step === 2 && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls} htmlFor="min-order">
-                    Minimum spend
-                  </label>
-                  <input
-                    id="min-order"
-                    type="number"
-                    min={0}
-                    placeholder="None"
-                    value={draft.minOrder}
-                    onChange={(e) => set({ minOrder: e.target.value })}
-                    className={input}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="max-disc">
-                    Maximum discount
-                  </label>
-                  <input
-                    id="max-disc"
-                    type="number"
-                    min={0}
-                    placeholder="No cap"
-                    value={draft.maxDiscount}
-                    onChange={(e) => set({ maxDiscount: e.target.value })}
-                    className={input}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="per-cust">
-                    Uses per customer
-                  </label>
-                  <input
-                    id="per-cust"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={draft.perCustomer}
-                    onChange={(e) => set({ perCustomer: Math.max(1, Number(e.target.value) || 1) })}
-                    className={input}
-                  />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="valid-days">
-                    Use within (days)
-                  </label>
-                  <input
-                    id="valid-days"
-                    type="number"
-                    min={1}
-                    placeholder="Until offer ends"
-                    value={draft.claimValidDays}
-                    onChange={(e) => set({ claimValidDays: e.target.value })}
-                    className={input}
-                  />
-                </div>
-                <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={draft.excludeSpecials}
-                    onChange={(e) => set({ excludeSpecials: e.target.checked })}
-                  />
-                  Don't apply to items already on Today's Special
-                </label>
-              </div>
-            )}
-          </fieldset>
-
-          {step === 3 && (
+          {step === 2 && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls} htmlFor="starts">
-                  Starts
+                <label className={labelCls} htmlFor="min-order">
+                  Minimum spend
                 </label>
                 <input
-                  id="starts"
-                  type="datetime-local"
-                  value={draft.startsAt}
-                  disabled={rulesLocked}
-                  onChange={(e) => set({ startsAt: e.target.value })}
+                  id="min-order"
+                  type="number"
+                  min={0}
+                  placeholder="None"
+                  value={draft.minOrder}
+                  onChange={(e) => set({ minOrder: e.target.value })}
                   className={input}
                 />
               </div>
               <div>
-                <label className={labelCls} htmlFor="ends">
-                  Ends
+                <label className={labelCls} htmlFor="max-disc">
+                  Maximum discount
                 </label>
                 <input
-                  id="ends"
-                  type="datetime-local"
-                  value={draft.endsAt}
-                  onChange={(e) => set({ endsAt: e.target.value })}
+                  id="max-disc"
+                  type="number"
+                  min={0}
+                  placeholder="No cap"
+                  value={draft.maxDiscount}
+                  onChange={(e) => set({ maxDiscount: e.target.value })}
                   className={input}
                 />
               </div>
               <div>
-                <label className={labelCls} htmlFor="max-claims">
-                  Total claims
+                <label className={labelCls} htmlFor="per-cust">
+                  Uses per customer
                 </label>
                 <input
-                  id="max-claims"
+                  id="per-cust"
                   type="number"
                   min={1}
-                  placeholder="Unlimited"
-                  value={draft.maxClaims}
-                  onChange={(e) => set({ maxClaims: e.target.value })}
+                  max={100}
+                  value={draft.perCustomer}
+                  onChange={(e) => set({ perCustomer: Math.max(1, Number(e.target.value) || 1) })}
                   className={input}
                 />
               </div>
               <div>
-                <label className={labelCls} htmlFor="max-red">
-                  Total uses
+                <label className={labelCls} htmlFor="valid-days">
+                  Use within (days)
                 </label>
                 <input
-                  id="max-red"
+                  id="valid-days"
                   type="number"
                   min={1}
-                  placeholder="Unlimited"
-                  value={draft.maxRedemptions}
-                  onChange={(e) => set({ maxRedemptions: e.target.value })}
+                  placeholder="Until offer ends"
+                  value={draft.claimValidDays}
+                  onChange={(e) => set({ claimValidDays: e.target.value })}
                   className={input}
                 />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="visibility">
-                  Who can find it
-                </label>
-                <select
-                  id="visibility"
-                  value={draft.visibility}
-                  className={input}
-                  onChange={(e) => set({ visibility: e.target.value as Draft["visibility"] })}
-                >
-                  <option value="public">Everyone (Offers page)</option>
-                  <option value="link_only">Only with my link / QR poster</option>
-                </select>
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="channels">
-                  Where it works
-                </label>
-                <select
-                  id="channels"
-                  value={draft.channels}
-                  className={input}
-                  disabled={rulesLocked}
-                  onChange={(e) => set({ channels: e.target.value as Draft["channels"] })}
-                >
-                  <option value="all">Online and in store</option>
-                  <option value="online">Online orders only</option>
-                  <option value="in_store">In store (POS) only</option>
-                </select>
               </div>
               <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
                 <input
                   type="checkbox"
-                  checked={draft.restoreOnCancel}
-                  onChange={(e) => set({ restoreOnCancel: e.target.checked })}
+                  checked={draft.excludeSpecials}
+                  onChange={(e) => set({ excludeSpecials: e.target.checked })}
                 />
-                Give the offer back if an order using it is cancelled or refunded
+                Don't apply to items already on Today's Special
               </label>
             </div>
           )}
+        </fieldset>
 
-          {step === 4 && (
-            <div className="space-y-3">
-              <div>
-                <label className={labelCls} htmlFor="title">
-                  Title
-                </label>
-                <input
-                  id="title"
-                  maxLength={120}
-                  value={draft.title}
-                  onChange={(e) => set({ title: e.target.value })}
-                  className={input}
-                />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="desc">
-                  Description
-                </label>
-                <textarea
-                  id="desc"
-                  rows={2}
-                  value={draft.description}
-                  onChange={(e) => set({ description: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className={labelCls} htmlFor="terms">
-                  Terms (optional)
-                </label>
-                <textarea
-                  id="terms"
-                  rows={2}
-                  value={draft.terms}
-                  onChange={(e) => set({ terms: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm"
-                />
-              </div>
+        {step === 3 && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls} htmlFor="starts">
+                Starts
+              </label>
+              <input
+                id="starts"
+                type="datetime-local"
+                value={draft.startsAt}
+                disabled={rulesLocked}
+                onChange={(e) => set({ startsAt: e.target.value })}
+                className={input}
+              />
             </div>
-          )}
-
-          {error && (
-            <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              {error}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 border-t border-border px-6 py-4">
-          <button
-            onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" /> {step === 0 ? "Cancel" : "Back"}
-          </button>
-          {step < STEPS.length - 1 ? (
-            <button
-              onClick={next}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-primary-foreground"
-            >
-              Next <ArrowRight className="h-4 w-4" />
-            </button>
-          ) : (
-            <div className="flex gap-2">
-              <button
-                onClick={() => save(false)}
-                disabled={saving}
-                className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground"
+            <div>
+              <label className={labelCls} htmlFor="ends">
+                Ends
+              </label>
+              <input
+                id="ends"
+                type="datetime-local"
+                value={draft.endsAt}
+                onChange={(e) => set({ endsAt: e.target.value })}
+                className={input}
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="max-claims">
+                Total claims
+              </label>
+              <input
+                id="max-claims"
+                type="number"
+                min={1}
+                placeholder="Unlimited"
+                value={draft.maxClaims}
+                onChange={(e) => set({ maxClaims: e.target.value })}
+                className={input}
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="max-red">
+                Total uses
+              </label>
+              <input
+                id="max-red"
+                type="number"
+                min={1}
+                placeholder="Unlimited"
+                value={draft.maxRedemptions}
+                onChange={(e) => set({ maxRedemptions: e.target.value })}
+                className={input}
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="visibility">
+                Who can find it
+              </label>
+              <select
+                id="visibility"
+                value={draft.visibility}
+                className={input}
+                onChange={(e) => set({ visibility: e.target.value as Draft["visibility"] })}
               >
-                {campaign && campaign.status !== "draft" ? "Save" : "Save draft"}
-              </button>
-              {(!campaign || campaign.status === "draft" || campaign.status === "paused") && (
-                <button
-                  onClick={() => save(true)}
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-primary-foreground"
-                >
-                  {saving && <Loader2 className="h-4 w-4 animate-spin" />} Publish
-                </button>
-              )}
+                <option value="public">Everyone (Offers page)</option>
+                <option value="link_only">Only with my link / QR poster</option>
+              </select>
             </div>
-          )}
-        </div>
+            <div>
+              <label className={labelCls} htmlFor="channels">
+                Where it works
+              </label>
+              <select
+                id="channels"
+                value={draft.channels}
+                className={input}
+                disabled={rulesLocked}
+                onChange={(e) => set({ channels: e.target.value as Draft["channels"] })}
+              >
+                <option value="all">Online and in store</option>
+                <option value="online">Online orders only</option>
+                <option value="in_store">In store (POS) only</option>
+              </select>
+            </div>
+            <label className="col-span-2 flex items-center gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={draft.restoreOnCancel}
+                onChange={(e) => set({ restoreOnCancel: e.target.checked })}
+              />
+              Give the offer back if an order using it is cancelled or refunded
+            </label>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-3">
+            <div>
+              <label className={labelCls} htmlFor="title">
+                Title
+              </label>
+              <input
+                id="title"
+                maxLength={120}
+                value={draft.title}
+                onChange={(e) => set({ title: e.target.value })}
+                className={input}
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="desc">
+                Description
+              </label>
+              <textarea
+                id="desc"
+                rows={2}
+                value={draft.description}
+                onChange={(e) => set({ description: e.target.value })}
+                className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="terms">
+                Terms (optional)
+              </label>
+              <textarea
+                id="terms"
+                rows={2}
+                value={draft.terms}
+                onChange={(e) => set({ terms: e.target.value })}
+                className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {error}
+          </p>
+        )}
       </div>
-    </div>
+
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 sm:px-6">
+        <button
+          onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
+          disabled={saving}
+          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" /> {step === 0 ? "Cancel" : "Back"}
+        </button>
+        {step < STEPS.length - 1 ? (
+          <button
+            onClick={next}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-primary-foreground"
+          >
+            Next <ArrowRight className="h-4 w-4" />
+          </button>
+        ) : (
+          <div className="flex gap-2">
+            <button
+              onClick={() => save(false)}
+              disabled={saving}
+              className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground"
+            >
+              {campaign && campaign.status !== "draft" ? "Save" : "Save draft"}
+            </button>
+            {(!campaign || campaign.status === "draft" || campaign.status === "paused") && (
+              <button
+                onClick={() => save(true)}
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-primary-foreground"
+              >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />} Publish
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </MerchantModal>
   );
-  return typeof document === "undefined" ? null : createPortal(body, document.body);
 }

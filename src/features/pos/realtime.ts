@@ -1,4 +1,4 @@
-import { DJANGO_BASE } from "@/lib/django-api-base";
+import { DJANGO_BASE } from "@/shared/lib/django-api-base";
 
 import { posWsToken } from "./api";
 

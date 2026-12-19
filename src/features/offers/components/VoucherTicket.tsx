@@ -1,8 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, TimerOff } from "lucide-react";
-import type { OfferClaim } from "@/lib/api/offers";
-import { cn } from "@/lib/utils";
-import { ZentroLogo } from "@/components/brand/ZentroLogo";
+import type { OfferClaim } from "@/features/offers/api/offers";
+import { cn } from "@/shared/lib/utils";
+import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { claimState, formatDate, offerBadge, offerDescription } from "../lib/format";
 import { microLabel } from "../lib/ui";
 import { MerchantMark, OfferBadge, StateLabel } from "./OfferVisuals";
@@ -13,7 +13,7 @@ function Notch({ className }: { className: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        "absolute z-10 h-6 w-6 rounded-full border border-[var(--ticket-edge)] bg-[var(--notch-bg,var(--card))]",
+        "absolute z-10 h-6 w-6 rounded-full border border-(--ticket-edge) bg-(--notch-bg,var(--card))",
         className,
       )}
     />
@@ -49,8 +49,8 @@ export function VoucherTicket({
       className={cn(
         "relative overflow-hidden rounded-[26px] border md:grid md:grid-cols-[minmax(0,1fr)_264px]",
         active
-          ? "ticket-paper border-[var(--ticket-edge)] text-ticket-ink shadow-[0_18px_44px_-22px_rgba(15,61,58,0.45)] [--ticket-edge:var(--ticket-line)]"
-          : "border-[var(--ticket-edge)] bg-[#f4f0e8] text-[#4d524f] [--ticket-edge:#ddd6c9] dark:bg-[#e9e4da]",
+          ? "ticket-paper border-(--ticket-edge) text-ticket-ink shadow-[0_18px_44px_-22px_rgba(15,61,58,0.45)] [--ticket-edge:var(--ticket-line)]"
+          : "border-(--ticket-edge) bg-[#f4f0e8] text-[#4d524f] [--ticket-edge:#ddd6c9] dark:bg-[#e9e4da]",
       )}
     >
       {/* Benefit */}
@@ -88,7 +88,7 @@ export function VoucherTicket({
           {offerDescription(offer)}
         </p>
 
-        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-[var(--ticket-edge)] pt-4">
+        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-(--ticket-edge) pt-4">
           <div>
             <dt className={cn(microLabel, "text-ticket-muted")}>{validLabel}</dt>
             <dd className="mt-1 text-[15px] font-semibold">{validValue}</dd>
@@ -105,12 +105,12 @@ export function VoucherTicket({
       {/* Redemption rail (perforated) */}
       <section
         className={cn(
-          "relative flex flex-col items-center border-t-2 border-dashed border-[var(--ticket-edge)] px-5 pb-6 pt-6 md:border-l-2 md:border-t-0 md:px-6 md:pt-7",
+          "relative flex flex-col items-center border-t-2 border-dashed border-(--ticket-edge) px-5 pb-6 pt-6 md:border-l-2 md:border-t-0 md:px-6 md:pt-7",
         )}
         aria-label="Redeem at the counter"
       >
-        <Notch className="-left-[13px] -top-[13px] md:-left-[13px] md:-top-[13px]" />
-        <Notch className="-right-[13px] -top-[13px] md:-bottom-[13px] md:-left-[13px] md:right-auto md:top-auto" />
+        <Notch className="left-[-13px] top-[-13px] md:left-[-13px] md:top-[-13px]" />
+        <Notch className="right-[-13px] top-[-13px] md:bottom-[-13px] md:left-[-13px] md:right-auto md:top-auto" />
 
         {active ? (
           <>
@@ -154,7 +154,7 @@ export function VoucherTicket({
           </div>
         )}
 
-        <div className="mt-4 w-full rounded-2xl border border-[var(--ticket-edge)] bg-white/70 px-3 py-2.5">
+        <div className="mt-4 w-full rounded-2xl border border-(--ticket-edge) bg-white/70 px-3 py-2.5">
           <p className="text-center text-[11px] text-ticket-muted">Voucher code</p>
           <div className="mt-0.5 flex items-center justify-center gap-2">
             <span

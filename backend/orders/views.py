@@ -15,7 +15,9 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from drf_spectacular.utils import extend_schema
 
+from config.api_docs import ErrorResponseSerializer, OrderPreviewResponseSerializer
 from merchants.models import MerchantProfile
 from config.order_utils import parse_quantity, QuantityValidationError
 from orders.pricing import (
@@ -488,6 +490,11 @@ def store_orders(request):
     return Response(OrderSerializer(qs, many=True, context={"request": request}).data)
 
 
+@extend_schema(
+    request=CreateOrderSerializer,
+    responses={201: OrderSerializer, 400: ErrorResponseSerializer},
+    summary="Create an authenticated order",
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
@@ -720,6 +727,11 @@ def create_order(request):
     return Response(OrderSerializer(order, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    request=CreateGuestOrderSerializer,
+    responses={201: OrderSerializer, 400: ErrorResponseSerializer},
+    summary="Create an order from a scanned table without signing in",
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([ScopedRateThrottle])
@@ -875,6 +887,12 @@ def guest_create_order(request):
 guest_create_order.throttle_scope = "guest"
 
 
+@extend_schema(
+    request=CreateOrderSerializer,
+    responses={200: OrderPreviewResponseSerializer, 400: ErrorResponseSerializer},
+    summary="Preview the server-computed price of a cart",
+    description="Does not create an order. Useful for showing an authoritative total before checkout.",
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([ScopedRateThrottle])

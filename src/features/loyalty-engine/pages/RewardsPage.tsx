@@ -1,6 +1,8 @@
-import { rewardApi, customerApi, type Reward } from "@/lib/api";
-import { useStore } from "@/lib/store";
-import { MobileShell, TopBar } from "@/components/MobileShell";
+import { rewardApi } from "@/features/rewards/api/rewards";
+import { customerApi } from "@/features/customer-management/api/customer";
+import { type Reward } from "@/shared/types/api.types";
+import { useStore } from "@/shared/lib/store";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 

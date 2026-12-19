@@ -5,7 +5,7 @@ import {
   posOffersApi,
   type OfferEvaluation,
   type PosOfferLookup,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import {
   cartFingerprint,
   cartToOfferLines,

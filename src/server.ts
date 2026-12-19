@@ -1,7 +1,6 @@
-import "./lib/error-capture";
-
-import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import "./shared/lib/error-capture";
+import { consumeLastCapturedError } from "./shared/lib/error-capture";
+import { renderErrorPage } from "./shared/lib/error-page";
 import { rewriteManifestLink } from "./features/pwa/pos-manifest";
 
 type ServerEntry = {
@@ -49,12 +48,15 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
     (typeof process !== "undefined" &&
       (process.env.DJANGO_API_BASE_URL || process.env.VITE_DJANGO_API_BASE_URL)) ||
     "";
-  const googleClientId =
+  const rawGoogleClientId =
     (typeof process !== "undefined" &&
       (process.env.VITE_GOOGLE_CLIENT_ID ||
         process.env.GOOGLE_CLIENT_ID ||
+        process.env.GOOGLE_OAUTH_CLIENT_ID ||
         process.env.GOOGLE_OAUTH_CLIENT_IDS)) ||
     "";
+  // Backend accepts a comma-separated list; the frontend needs a single client ID.
+  const googleClientId = rawGoogleClientId.split(",")[0]?.trim() || "";
 
   const headers = new Headers(response.headers);
   // Allow Google OAuth popup window to communicate back with the opener via postMessage

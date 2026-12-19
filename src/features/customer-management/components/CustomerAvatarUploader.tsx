@@ -1,14 +1,10 @@
+import { useCustomerAvatar } from "../hooks/useCustomerAvatar";
 /**
- * src/components/CustomerAvatarUploader.tsx
- *
  * Avatar uploader for the customer profile page.
  * Persists the new URL to Django PATCH /api/auth/me/.
  */
 
-import { useState } from "react";
-import { ImageUploader } from "@/components/image-uploader";
-import { apiUrl, djangoFetch } from "@/lib/django-api-base";
-import { djangoHeaders as authHeaders } from "@/lib/auth";
+import { ImageUploader } from "@/shared/components/image-uploader";
 import { Loader2 } from "lucide-react";
 
 interface CustomerAvatarUploaderProps {
@@ -24,38 +20,7 @@ export function CustomerAvatarUploader({
   onSaved,
   disabled,
 }: CustomerAvatarUploaderProps) {
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-
-  async function handleUpload(publicUrl: string) {
-    setSaving(true);
-    setSaveError("");
-    try {
-      await djangoFetch(apiUrl("/auth/me/"), {
-        method: "PATCH",
-        headers: authHeaders(true),
-        body: JSON.stringify({ avatar_url: publicUrl }),
-      });
-      onSaved?.(publicUrl);
-    } catch (err: any) {
-      setSaveError(err.message ?? "Failed to save avatar.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleClear() {
-    try {
-      await djangoFetch(apiUrl("/auth/me/"), {
-        method: "PATCH",
-        headers: authHeaders(true),
-        body: JSON.stringify({ avatar_url: "" }),
-      });
-      onSaved?.("");
-    } catch {
-      /* best-effort */
-    }
-  }
+  const { saving, saveError, handleUpload, handleClear } = useCustomerAvatar(onSaved);
 
   return (
     <div className="space-y-3">

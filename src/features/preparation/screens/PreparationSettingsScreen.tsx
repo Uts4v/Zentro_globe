@@ -1,12 +1,13 @@
 // src/features/preparation/screens/PreparationSettingsScreen.tsx
 import { useEffect, useState } from "react";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { useNavigate } from "@tanstack/react-router";
 import { usePosStore } from "@/features/pos/store";
 import { posListWorkers } from "@/features/pos/api";
 import type { ShiftWorker } from "@/features/pos/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { preparationKeys } from "../query-keys";
-import * as prepApi from "../api";
+import { preparationKeys } from "../hooks/query-keys";
+import * as prepApi from "../api/preparation";
 import {
   usePreparationSettings,
   useUpdatePreparationSettings,
@@ -17,8 +18,8 @@ import {
   useSetupCafePreset,
   useBulkAssign,
   useMerchantMenuItems,
-} from "../hooks";
-import type { PreparationArea } from "../types";
+} from "../hooks/usePreparation";
+import type { PreparationArea } from "../types/preparation.types";
 
 export default function PreparationSettingsScreen() {
   const merchant = usePosStore((s) => s.merchant);
@@ -522,82 +523,66 @@ export default function PreparationSettingsScreen() {
 
       {/* Manage staff access modal */}
       {manageArea && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="staff-access-title"
-            className="w-full max-w-md bg-card rounded-2xl border border-border p-6"
-          >
-            <div className="flex items-center justify-between mb-1">
-              <h3 id="staff-access-title" className="text-lg font-semibold">
-                Staff access · {manageArea.name}
-              </h3>
-              <button
-                onClick={() => setManageArea(null)}
-                aria-label="Close"
-                className="flex h-10 w-10 items-center justify-center text-muted-foreground hover:text-foreground text-xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-            <p className="text-sm text-muted-foreground mb-4">
-              Managers and Admins have access to every area automatically.
+        <MerchantModal
+          isOpen
+          title={`Staff access · ${manageArea.name}`}
+          description="Managers and Admins have access to every area automatically."
+          size="max-w-md"
+          closeOnBackdrop={false}
+          onClose={() => setManageArea(null)}
+        >
+          {workers.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No staff yet. Add staff from Staff Management in the POS.
             </p>
-
-            {workers.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No staff yet. Add staff from Staff Management in the POS.
-              </p>
-            ) : (
-              <div className="space-y-1 max-h-80 overflow-y-auto">
-                {workers.map((w) => {
-                  const isAllArea = ["manager", "admin"].includes(w.role);
-                  const checked = isAllArea || (workerAreaIds[w.id] ?? []).includes(manageArea.id);
-                  return (
-                    <div
-                      key={w.id}
-                      className={`flex items-center justify-between px-2 py-2 rounded-lg ${
-                        isAllArea ? "opacity-60" : ""
-                      }`}
-                    >
-                      <div>
-                        <div className="text-sm font-medium">{w.display_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {isAllArea ? `${w.role} (all areas)` : w.role}
-                        </div>
+          ) : (
+            <div className="space-y-1 max-h-80 overflow-y-auto">
+              {workers.map((w) => {
+                const isAllArea = ["manager", "admin"].includes(w.role);
+                const checked = isAllArea || (workerAreaIds[w.id] ?? []).includes(manageArea.id);
+                return (
+                  <div
+                    key={w.id}
+                    className={`flex items-center justify-between px-2 py-2 rounded-lg ${
+                      isAllArea ? "opacity-60" : ""
+                    }`}
+                  >
+                    <div>
+                      <div className="text-sm font-medium">{w.display_name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {isAllArea ? `${w.role} (all areas)` : w.role}
                       </div>
-                      <button
-                        type="button"
-                        disabled={isAllArea || !w.is_active}
-                        onClick={() => handleStaffToggle(w.id, manageArea.id)}
-                        className={`relative h-6 w-11 rounded-full transition-colors ${
-                          checked ? "bg-indigo-600" : "bg-muted"
-                        } ${isAllArea ? "cursor-not-allowed" : ""}`}
-                        aria-pressed={checked}
-                      >
-                        <span
-                          className={`absolute top-0.5 h-5 w-5 rounded-full bg-card shadow transition-transform ${
-                            checked ? "left-[22px]" : "left-0.5"
-                          }`}
-                        />
-                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    <button
+                      type="button"
+                      disabled={isAllArea || !w.is_active}
+                      onClick={() => handleStaffToggle(w.id, manageArea.id)}
+                      className={`relative h-6 w-11 rounded-full transition-colors ${
+                        checked ? "bg-indigo-600" : "bg-muted"
+                      } ${isAllArea ? "cursor-not-allowed" : ""}`}
+                      aria-pressed={checked}
+                    >
+                      <span
+                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-card shadow transition-transform ${
+                          checked ? "left-[22px]" : "left-0.5"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-            {savingWorkerId && <p className="mt-3 text-xs text-indigo-600">Saving changes…</p>}
+          {savingWorkerId && <p className="mt-3 text-xs text-indigo-600">Saving changes…</p>}
 
-            <button
-              onClick={() => setManageArea(null)}
-              className="mt-4 w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700"
-            >
-              Done
-            </button>
-          </div>
-        </div>
+          <button
+            onClick={() => setManageArea(null)}
+            className="mt-4 w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700"
+          >
+            Done
+          </button>
+        </MerchantModal>
       )}
     </div>
   );

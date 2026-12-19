@@ -1,13 +1,11 @@
 /**
- * The one-click Windows installer for the local print agent, generated in the
- * browser so the web app's real address is baked in when the file is created
- * — there is no template fetch and no placeholder left to re-fill.
+ * Platform-specific installer scripts for the local Zentro Print Helper.
+ * Generated in the browser so the app origin is baked in (no placeholder).
  *
- * Mirrors printer-agent/setup-print-agent.bat (the standalone copy kept in the
- * repo for manual drag-and-drop installs). Keep both in sync when the
- * installer behavior changes.
+ * macOS: no Apple signing available, so this is a guided one-time setup
+ * (user may need to allow it in macOS security settings).
  */
-const AGENT_INSTALLER_TEMPLATE = `@echo off
+const WINDOWS_INSTALLER_TEMPLATE = `@echo off
 rem ============================================================
 rem  Zentro Print Agent - one-click setup for this terminal.
 rem  Windows only. No admin rights, no Python, no console window.
@@ -104,14 +102,104 @@ pause
 exit /b 0
 `;
 
-/**
- * Fill the installer with the web app's own address. When no origin is
- * available the placeholder is kept so the batch file explains the problem
- * instead of silently misbehaving.
- */
-export function makeAgentInstallerBat(appOrigin: string): string {
+const MAC_INSTALLER_TEMPLATE = `#!/bin/bash
+# Zentro Print Helper - guided setup for Mac (one-time).
+# This file was generated from the Zentro app.
+set -euo pipefail
+
+APP_ORIGIN="__APP_ORIGIN__"
+APP_DIR="$HOME/Library/Application Support/ZentroPrintHelper"
+AGENT_URL="$APP_ORIGIN/printer-agent/print_agent.py"
+AGENT_PATH="$APP_DIR/print_agent.py"
+LOG_PATH="$APP_DIR/agent.log"
+PLIST="$HOME/Library/LaunchAgents/com.zentro.print-helper.plist"
+PORT="8950"
+
+echo ""
+echo "Setting up Zentro Print Helper for Mac..."
+mkdir -p "$APP_DIR"
+mkdir -p "$HOME/Library/LaunchAgents"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "[error] Python 3 is required. Install it from https://www.python.org/downloads/ then run this again."
+  exit 1
+fi
+
+echo "Downloading print helper..."
+curl -fSL "$AGENT_URL" -o "$AGENT_PATH"
+chmod +x "$AGENT_PATH"
+
+cat > "$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.zentro.print-helper</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>$AGENT_PATH</string>
+    <string>--host</string><string>127.0.0.1</string>
+    <string>--port</string><string>$PORT</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$LOG_PATH</string>
+  <key>StandardErrorPath</key><string>$LOG_PATH</string>
+  <key>WorkingDirectory</key><string>$APP_DIR</string>
+</dict>
+</plist>
+PLIST
+
+launchctl unload "$PLIST" >/dev/null 2>&1 || true
+launchctl load "$PLIST" >/dev/null 2>&1 || true
+launchctl kickstart -k "gui/$(id -u)/com.zentro.print-helper" >/dev/null 2>&1 || true
+
+echo "Checking helper..."
+for i in {1..20}; do
+  if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+    echo ""
+    echo "Done! Zentro Print Helper is running."
+    echo " - Starts automatically at login: yes"
+    echo " - Works for USB and Wi-Fi/LAN printers: yes"
+    echo " - USB printing works without internet: yes"
+    echo ""
+    echo "You can close this window and go back to Zentro."
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "[error] Helper did not start yet. Open Terminal and run:"
+echo "python3 \\"$AGENT_PATH\\" --port 8950"
+exit 1
+`;
+
+function fillOrigin(template: string, appOrigin: string): string {
   const origin = appOrigin.replace(/\/+$/, "");
-  return origin
-    ? AGENT_INSTALLER_TEMPLATE.replace("__APP_ORIGIN__", origin)
-    : AGENT_INSTALLER_TEMPLATE;
+  return origin ? template.replace("__APP_ORIGIN__", origin) : template;
+}
+
+export function makeAgentInstallerBat(appOrigin: string): string {
+  return fillOrigin(WINDOWS_INSTALLER_TEMPLATE, appOrigin);
+}
+
+export function makeMacAgentInstaller(appOrigin: string): string {
+  return fillOrigin(MAC_INSTALLER_TEMPLATE, appOrigin);
+}
+
+export type PrintHelperOs = "windows" | "mac" | "other";
+
+export function detectPrintHelperOs(): PrintHelperOs {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent.toLowerCase();
+  const platform = (navigator.platform || "").toLowerCase();
+  if (ua.includes("mac") || platform.includes("mac")) return "mac";
+  if (ua.includes("win") || platform.includes("win")) return "windows";
+  return "other";
+}
+
+export function recommendedBrowserForPrinting(os: PrintHelperOs): string {
+  if (os === "mac") return "Chrome or Edge";
+  return "Chrome or Edge";
 }

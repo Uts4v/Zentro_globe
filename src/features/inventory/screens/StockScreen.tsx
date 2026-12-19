@@ -1,10 +1,12 @@
 // src/features/inventory/screens/StockScreen.tsx
 // "How much do we have?" — search, simple status filters, real pagination.
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { MapPin, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
-import { inventoryApi, type InventoryItem, type InventoryStatus } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  type InventoryItem,
+  type InventoryStatus,
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   EmptyState,
   ErrorBlock,
@@ -22,7 +24,9 @@ import { ItemFormDialog } from "@/features/inventory/components/ItemFormDialog";
 import { DeleteItemDialog } from "@/features/inventory/components/DeleteItemDialog";
 import { StockDetailSheet } from "@/features/inventory/components/StockDetailSheet";
 import { copy } from "@/features/inventory/copy";
-import { P, useCategories, useInventory, useLocations } from "@/features/inventory/context";
+import { P, useInventory } from "@/features/inventory/context";
+import { useCategories, useLocations } from "@/features/inventory/hooks/useInventoryQueries";
+import { useInventoryStock } from "../hooks/useInventoryQueries";
 
 type StatusFilter = "" | "HEALTHY" | "LOW" | "CRITICAL" | "OUT" | "OVERSTOCK";
 const PAGE_SIZE = 25;
@@ -47,20 +51,7 @@ export function StockScreen() {
     if (params.item) setOpenItem(params.item);
   }, [params.item]);
 
-  const list = useQuery({
-    queryKey: ["inventory", "items", { q, status, location, category, page }],
-    queryFn: () =>
-      inventoryApi.items({
-        q: q || undefined,
-        status: status || undefined,
-        location: location ?? undefined,
-        category: category ?? undefined,
-        page,
-        page_size: PAGE_SIZE,
-        with_counts: 1,
-      }),
-    placeholderData: keepPreviousData,
-  });
+  const list = useInventoryStock(q, status, location, category, page, PAGE_SIZE);
 
   const counts = list.data?.status_counts;
   const items = list.data?.results ?? [];

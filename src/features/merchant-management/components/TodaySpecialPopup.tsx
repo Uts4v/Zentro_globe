@@ -1,8 +1,9 @@
+import { useTodaySpecialPopup } from "../hooks/useTodaySpecialPopup";
 // src/features/merchant-management/components/TodaySpecialPopup.tsx
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { X, ArrowRight, ChevronLeft, ChevronRight, Tag } from "lucide-react";
-import { specialApi, type TodaySpecial } from "@/lib/api";
-import { formatCurrency } from "@/lib/currency";
+import { type TodaySpecial } from "@/shared/types/api.types";
+import { formatCurrency } from "@/shared/lib/currency";
 
 interface Props {
   slug: string;
@@ -17,28 +18,9 @@ export function TodaySpecialPopup({
   onOrderItem,
   onViewReward,
 }: Props) {
-  const [specials, setSpecials] = useState<TodaySpecial[]>([]);
-  const [visible, setVisible] = useState(false);
+  const { specials, visible, hide: handleClose } = useTodaySpecialPopup(slug);
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const seenKey = `special_seen_${slug}`;
-    if (sessionStorage.getItem(seenKey)) return;
-
-    specialApi.forSlug(slug).then((list) => {
-      const active = list.filter((s) => s.is_active);
-      if (active.length > 0) {
-        setSpecials(active);
-        setVisible(true);
-      }
-    });
-  }, [slug]);
-
-  function handleClose() {
-    setVisible(false);
-    sessionStorage.setItem(`special_seen_${slug}`, "1");
-  }
 
   const scrollToIndex = useCallback((index: number) => {
     if (!scrollRef.current) return;
@@ -227,7 +209,7 @@ function SpecialCard({
       {special.image_url && (
         <div className="relative h-52 w-full">
           <img src={special.image_url} alt={special.title} className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/60 to-transparent" />
 
           {/* Discount badge on image */}
           {discountLabel && (
