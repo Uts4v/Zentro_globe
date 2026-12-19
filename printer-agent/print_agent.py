@@ -43,15 +43,20 @@ _log_path = None
 
 
 def _log_file():
-    """Agent log under %LOCALAPPDATA%\\ZentroPrintAgent\\. Safe when the agent
-    runs as a window-less (--noconsole) executable with no stdout/stderr."""
+    """Agent log location. Safe when running without stdout/stderr."""
     global _log_path
     if _log_path is None:
         try:
-            base = os.environ.get(
-                "LOCALAPPDATA", os.path.expanduser("~")
-            )
-            log_dir = os.path.join(base, "ZentroPrintAgent")
+            system = platform.system()
+            if system == "Windows":
+                base = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
+                log_dir = os.path.join(base, "ZentroPrintAgent")
+            elif system == "Darwin":
+                base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+                log_dir = os.path.join(base, "ZentroPrintHelper")
+            else:
+                base = os.environ.get("XDG_STATE_HOME", os.path.join(os.path.expanduser("~"), ".local", "state"))
+                log_dir = os.path.join(base, "zentro-print-helper")
             os.makedirs(log_dir, exist_ok=True)
             _log_path = os.path.join(log_dir, "agent.log")
         except Exception:
@@ -364,7 +369,7 @@ _MIN_SCAN_PREFIX = 20
 def _local_subnets():
     """IPv4 networks this machine is actually on — private ranges only."""
     system = platform.system()
-    rows = []
+    pairs = []
     try:
         if system == "Windows":
             out = _run_powershell(
@@ -377,6 +382,34 @@ def _local_subnets():
                 for r in rows
                 if r.get("IPAddress")
             ]
+        elif system == "Darwin":
+            proc = subprocess.run(
+                ["ifconfig"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            current_ip = None
+            for line in proc.stdout.splitlines():
+                line = line.strip()
+                if line.startswith("inet "):
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        current_ip = parts[1]
+                    mask = None
+                    if "netmask" in parts:
+                        idx = parts.index("netmask")
+                        if idx + 1 < len(parts):
+                            raw = parts[idx + 1]
+                            try:
+                                mask_val = int(raw, 16) if raw.startswith("0x") else int(raw)
+                                mask = bin(mask_val).count("1")
+                            except ValueError:
+                                mask = None
+                    if current_ip:
+                        pairs.append((current_ip, mask if mask is not None else 24))
+                        current_ip = None
         else:
             proc = subprocess.run(
                 ["ip", "-j", "addr", "show", "scope", "global"],
@@ -385,7 +418,6 @@ def _local_subnets():
                 timeout=5,
                 check=False,
             )
-            pairs = []
             for iface in json.loads(proc.stdout or "[]"):
                 for info in iface.get("addr_info", []):
                     if info.get("family") == "inet" and info.get("local"):
@@ -457,45 +489,67 @@ def scan_network():
 
 
 def install_printer(payload):
-    """Create a Windows print queue for a detected device that lacks one."""
+    """Create a print queue for a detected device that lacks one."""
     name = (payload.get("name") or "").strip()
     port = (payload.get("port") or "").strip()
     driver = (payload.get("driver_name") or "").strip()
 
     if not name or not port:
         raise ValueError("missing queue name or port")
-    for field in (name, port, driver):
+    for field_name, field in (("name", name), ("driver", driver)):
         if field and not _SAFE_FIELD.match(field):
-            raise ValueError(f"invalid characters in '{field}'")
+            raise ValueError(f"invalid characters in '{field_name}'")
+    # Port can be a USB port name (USB001) or a CUPS URI (usb://...).
+    if port and not (_SAFE_FIELD.match(port) or re.match(r"^[A-Za-z0-9._:/?&=%\-]+$", port)):
+        raise ValueError("invalid characters in 'port'")
 
-    if platform.system() != "Windows":
-        raise RuntimeError("queue installation is only supported on Windows")
+    if platform.system() == "Windows":
+        if not driver:
+            # Same model on the desk: reuse the driver of an existing queue.
+            existing = _windows_installed_printers()
+            if not existing:
+                raise RuntimeError(
+                    "no installed printer driver to reuse - add the printer manually "
+                    "in Windows Settings > Printers & scanners"
+                )
+            driver = existing[0]["driver"]
 
-    if not driver:
-        # Same model on the desk: reuse the driver of an existing queue.
-        existing = _windows_installed_printers()
-        if not existing:
+        script = (
+            "$ErrorActionPreference = 'Stop'; "
+            "try { "
+            f"Add-Printer -Name '{name}' -DriverName '{driver}' -PortName '{port}'; "
+            "Get-Printer -Name "
+            f"'{name}' | Select-Object Name,PortName,DriverName | ConvertTo-Json -Compress "
+            "} catch { Write-Output ('ERROR:' + $_.Exception.Message); exit 1 }"
+        )
+        out = _run_powershell(script).strip()
+        row = json.loads(out) if out else {}
+        return {
+            "name": row.get("Name") or name,
+            "port": row.get("PortName") or port,
+            "driver": row.get("DriverName") or driver,
+        }
+
+    if platform.system() == "Darwin":
+        # macOS: create a raw CUPS queue. Best-effort; user can also add manually.
+        uri = port if ("://" in port) else f"usb:///{port}"
+        # Try raw queue first. This may require admin rights depending on system config.
+        proc = subprocess.run(
+            ["lpadmin", "-p", name, "-E", "-v", uri, "-m", "raw"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or "lpadmin failed").strip()
             raise RuntimeError(
-                "no installed printer driver to reuse - add the printer manually "
-                "in Windows Settings > Printers & scanners"
+                f"Could not create Mac printer queue automatically ({err}). "
+                "Add the printer in System Settings > Printers & Scanners, then click Refresh."
             )
-        driver = existing[0]["driver"]
+        return {"name": name, "port": port, "driver": "raw"}
 
-    script = (
-        "$ErrorActionPreference = 'Stop'; "
-        "try { "
-        f"Add-Printer -Name '{name}' -DriverName '{driver}' -PortName '{port}'; "
-        "Get-Printer -Name "
-        f"'{name}' | Select-Object Name,PortName,DriverName | ConvertTo-Json -Compress "
-        "} catch { Write-Output ('ERROR:' + $_.Exception.Message); exit 1 }"
-    )
-    out = _run_powershell(script).strip()
-    row = json.loads(out) if out else {}
-    return {
-        "name": row.get("Name") or name,
-        "port": row.get("PortName") or port,
-        "driver": row.get("DriverName") or driver,
-    }
+    raise RuntimeError("Automatic queue install is supported on Windows/macOS only. Add the printer in your system settings.")
 
 
 def run_job(payload):
@@ -527,22 +581,58 @@ def run_job(payload):
     return results
 
 
+ALLOWED_ORIGINS = {
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+}
+
+
+def _cors_origin(origin):
+    if not origin:
+        return None
+    if origin in ALLOWED_ORIGINS:
+        return origin
+    # Allow local dev.
+    if origin.startswith("http://localhost:") or origin.startswith("http://127.0.0.1:"):
+        return origin
+    # Allow HTTPS app origins (agent is localhost-only; this avoids breaking custom domains).
+    if origin.startswith("https://"):
+        return origin
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ZentroPrintBridge/1.0"
+
+    def _cors_headers(self):
+        origin = _cors_origin(self.headers.get("Origin"))
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        # Needed for Chrome private-network access preflight (HTTPS page -> localhost).
+        self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def _send_json(self, status, payload):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self._cors_headers()
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_empty(self, status):
+        self.send_response(status)
+        self.send_header("Content-Length", "0")
+        self._cors_headers()
+        self.end_headers()
+
     def do_OPTIONS(self):
-        self._send_json(204, {})
+        self._send_empty(204)
 
     def do_GET(self):
         if self.path in ("/", "/health"):
@@ -551,8 +641,15 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "agent": "zentro-print-bridge",
-                    "version": "1.0",
+                    "version": "1.1",
                     "platform": platform.system().lower(),
+                    "arch": platform.machine().lower(),
+                    "capabilities": {
+                        "usb": True,
+                        "lan": True,
+                        "scan": True,
+                        "bluetooth": False,
+                    },
                 },
             )
         elif self.path == "/printers":
@@ -577,6 +674,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:  # noqa: BLE001
                 self._send_json(500, {"ok": False, "error": str(exc)})
             return
+        if self.path == "/scan-network":
+            try:
+                self._send_json(200, {"ok": True, **scan_network()})
+            except Exception as exc:  # noqa: BLE001
+                self._send_json(500, {"ok": False, "error": str(exc)})
+            return
         if self.path != "/print":
             self._send_json(404, {"ok": False, "error": "not found"})
             return
@@ -585,8 +688,9 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_JOB_BYTES * 2:
                 raise ValueError("bad content length")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            job_id = str(payload.get("job_id") or "")
             results = run_job(payload)
-            self._send_json(200, {"ok": True, "results": results})
+            self._send_json(200, {"ok": True, "job_id": job_id or None, "results": results})
         except Exception as exc:  # noqa: BLE001 — every failure becomes a JSON error
             self._send_json(500, {"ok": False, "error": str(exc)})
 
