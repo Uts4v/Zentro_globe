@@ -188,6 +188,21 @@ export function makeMacAgentInstaller(appOrigin: string): string {
   return fillOrigin(MAC_INSTALLER_TEMPLATE, appOrigin);
 }
 
+export function makeMacInstallCommand(appOrigin: string): string {
+  const origin = appOrigin.replace(/\/+$/, "");
+  const scriptUrl = `${origin}/printer-agent/print_agent.py`;
+  return [
+    "mkdir -p \"$HOME/Library/Application Support/ZentroPrintHelper\" \"$HOME/Library/LaunchAgents\"",
+    `curl -fsSL "${scriptUrl}" -o "$HOME/Library/Application Support/ZentroPrintHelper/print_agent.py"`,
+    "cat > \"$HOME/Library/LaunchAgents/com.zentro.print-helper.plist\" <<'PLIST'\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key><string>com.zentro.print-helper</string>\n  <key>ProgramArguments</key>\n  <array>\n    <string>/usr/bin/python3</string>\n    <string>__HOME__/Library/Application Support/ZentroPrintHelper/print_agent.py</string>\n    <string>--host</string><string>127.0.0.1</string>\n    <string>--port</string><string>8950</string>\n  </array>\n  <key>RunAtLoad</key><true/>\n  <key>KeepAlive</key><true/>\n  <key>StandardOutPath</key><string>__HOME__/Library/Application Support/ZentroPrintHelper/agent.log</string>\n  <key>StandardErrorPath</key><string>__HOME__/Library/Application Support/ZentroPrintHelper/agent.log</string>\n  <key>WorkingDirectory</key><string>__HOME__/Library/Application Support/ZentroPrintHelper</string>\n</dict>\n</plist>\nPLIST",
+    "sed -i '' \"s|__HOME__|$HOME|g\" \"$HOME/Library/LaunchAgents/com.zentro.print-helper.plist\"",
+    "launchctl unload \"$HOME/Library/LaunchAgents/com.zentro.print-helper.plist\" >/dev/null 2>&1 || true",
+    "launchctl load \"$HOME/Library/LaunchAgents/com.zentro.print-helper.plist\" >/dev/null 2>&1 || true",
+    "launchctl kickstart -k \"gui/$(id -u)/com.zentro.print-helper\" >/dev/null 2>&1 || true",
+    "sleep 1 && curl -fsS http://127.0.0.1:8950/health",
+  ].join(" && ");
+}
+
 export type PrintHelperOs = "windows" | "mac" | "other";
 
 export function detectPrintHelperOs(): PrintHelperOs {

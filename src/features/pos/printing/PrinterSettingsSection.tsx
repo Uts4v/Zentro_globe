@@ -51,6 +51,7 @@ import {
   detectPrintHelperOs,
   makeAgentInstallerBat,
   makeMacAgentInstaller,
+  makeMacInstallCommand,
   recommendedBrowserForPrinting,
 } from "./agent-installer";
 import type { TicketPaper } from "./ticket-style";
@@ -75,6 +76,7 @@ export function PrinterSettingsSection() {
   const [netSubnets, setNetSubnets] = useState<string[]>([]);
   const [netScanning, setNetScanning] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [setupMsg, setSetupMsg] = useState<string | null>(null);
   const helperOs = detectPrintHelperOs();
 
   const persist = useCallback((next: PrinterSettings) => {
@@ -133,6 +135,15 @@ export function PrinterSettingsSection() {
     }
   }, [checkBridge]);
 
+  // When setup panel is open, poll so user doesn't have to keep clicking Recheck.
+  useEffect(() => {
+    if (!setupOpen || bridge === "online") return;
+    const id = window.setInterval(() => {
+      void checkBridge({ scan: false });
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [setupOpen, bridge, checkBridge]);
+
   /** Download the platform-specific installer for Zentro Print Helper. */
   const downloadPrintHelper = useCallback(() => {
     try {
@@ -152,7 +163,7 @@ export function PrinterSettingsSection() {
       URL.revokeObjectURL(url);
       toast.success(
         isMac
-          ? "Downloaded Mac setup file. Open it and follow the steps."
+          ? "Setup file downloaded. If Mac blocks it, use the copy-paste command below."
           : "Downloaded Windows setup file. Double-click it to finish setup.",
       );
       setSetupOpen(true);
@@ -160,6 +171,17 @@ export function PrinterSettingsSection() {
       toast.error(`Could not prepare the download: ${(err as Error).message}`);
     }
   }, [helperOs]);
+
+  const copyMacInstallCommand = useCallback(async () => {
+    try {
+      const cmd = makeMacInstallCommand(window.location.origin);
+      await navigator.clipboard.writeText(cmd);
+      setSetupMsg("Command copied. Open Terminal, paste it, press Enter, then click Recheck.");
+      toast.success("Install command copied.");
+    } catch {
+      setSetupMsg("Could not copy automatically. Please copy the command shown below.");
+    }
+  }, []);
 
   function startAdd() {
     setForm(printerFormDefaults);
@@ -338,23 +360,52 @@ export function PrinterSettingsSection() {
               <Download className="h-3.5 w-3.5" />
               {helperOs === "mac" ? "Download for Mac" : "Download for Windows"}
             </button>
-            <button
-              type="button"
-              onClick={() => setSetupOpen((v) => !v)}
-              className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
-            >
-              {setupOpen ? "Hide steps" : "Show setup steps"}
-            </button>
+              <button
+                type="button"
+                onClick={() => setSetupOpen((v) => !v)}
+                className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+              >
+                {setupOpen ? "Hide steps" : "Show easy setup steps"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void checkBridge({ scan: true })}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Recheck
+              </button>
           </div>
           {setupOpen && (
             <div className="mt-3 rounded-lg bg-white/70 p-3 text-xs text-amber-900">
               {helperOs === "mac" ? (
-                <ol className="list-decimal space-y-1 pl-4">
-                  <li>Click <b>Download for Mac</b> and open the downloaded file.</li>
-                  <li>If macOS asks for permission, allow it once (this is a one-time setup).</li>
-                  <li>Wait for "Done", then come back here and click <b>Recheck</b>.</li>
-                  <li>Use <b>{recommendedBrowserForPrinting(helperOs)}</b> on this Mac for best results.</li>
-                </ol>
+                <div className="space-y-2">
+                  <p className="font-semibold">Easiest Mac setup (recommended)</p>
+                  <ol className="list-decimal space-y-1 pl-4">
+                    <li>Click <b>Copy Mac setup command</b>.</li>
+                    <li>Open <b>Terminal</b> on Mac (Command + Space, type Terminal).</li>
+                    <li>Paste the command and press <b>Enter</b>.</li>
+                    <li>Come back here and click <b>Recheck</b>.</li>
+                  </ol>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyMacInstallCommand()}
+                      className="inline-flex h-8 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Copy Mac setup command
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadPrintHelper}
+                      className="inline-flex h-8 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Download setup file instead
+                    </button>
+                  </div>
+                  <p className="text-amber-800">Use <b>{recommendedBrowserForPrinting(helperOs)}</b> on Mac. If browser asks for local network permission, allow it.</p>
+                  {setupMsg && <p className="font-medium text-amber-900">{setupMsg}</p>}
+                </div>
               ) : (
                 <ol className="list-decimal space-y-1 pl-4">
                   <li>Click <b>Download for Windows</b>.</li>
