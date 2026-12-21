@@ -164,6 +164,39 @@ function makeJobId(doc: PrintDocType, printerId: string, explicit?: string): str
   return `zentro:${doc}:printer:${printerId}:${Date.now()}:${rand}`;
 }
 
+export type BridgePrintErrorCode =
+  | "PRINTER_NOT_FOUND"
+  | "PRINTER_UNREACHABLE"
+  | "PERMISSION_DENIED"
+  | "UNKNOWN_RESULT"
+  | "DUPLICATE_JOB"
+  | "INVALID_REQUEST"
+  | "PRINT_FAILED";
+
+export class BridgePrintError extends Error {
+  code?: BridgePrintErrorCode;
+  constructor(message: string, code?: BridgePrintErrorCode) {
+    super(message);
+    this.name = "BridgePrintError";
+    this.code = code;
+  }
+}
+
+function friendlyBridgeError(code?: string, fallback?: string): string {
+  switch (code) {
+    case "PRINTER_NOT_FOUND":
+      return "Printer not found. Check that it is powered on and connected, then search again.";
+    case "PRINTER_UNREACHABLE":
+      return "Could not reach network printer. Check power, Wi-Fi/LAN cable, and IP address.";
+    case "PERMISSION_DENIED":
+      return "OS refused printer access. Check printer permissions in System Settings.";
+    case "UNKNOWN_RESULT":
+      return "That ticket may have already printed (printer timed out). Check the printer before reprinting.";
+    default:
+      return fallback || "Print failed";
+  }
+}
+
 /** Send one encoded job to one printer through the bridge. */
 export async function bridgePrintJob(
   printer: PrinterConfig,
@@ -188,9 +221,17 @@ export async function bridgePrintJob(
     },
     20_000,
   );
-  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  const body = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    duplicate?: boolean;
+    error_code?: BridgePrintErrorCode;
+    error?: string;
+  } | null;
   if (!res.ok || !body?.ok) {
-    throw new Error(body?.error || `bridge returned ${res.status}`);
+    throw new BridgePrintError(
+      friendlyBridgeError(body?.error_code, body?.error || `bridge returned ${res.status}`),
+      body?.error_code,
+    );
   }
 }
 
@@ -254,14 +295,15 @@ export async function dispatchPrint(
   }
 
   const sent: string[] = [];
-  const failed: Array<{ printer: string; error: string }> = [];
+  const failed: Array<{ printer: string; error: string; code?: BridgePrintErrorCode }> = [];
   for (const printer of targets) {
     try {
       const jobId = makeJobId(doc, printer.id, options?.jobIdBase ? `${options.jobIdBase}:printer:${printer.id}` : undefined);
       await backend.print(printer, encode(printer.paper), 1, jobId);
       sent.push(printer.name);
     } catch (err) {
-      failed.push({ printer: printer.name, error: (err as Error).message });
+      const code = err instanceof BridgePrintError ? err.code : undefined;
+      failed.push({ printer: printer.name, error: (err as Error).message, code });
     }
   }
 
@@ -269,6 +311,12 @@ export async function dispatchPrint(
     toast.error(
       `Could not print on: ${failed.map((f) => f.printer).join(", ")}. ${failed[0].error}`,
     );
+  }
+
+  // If the printer timed out mid-print (UNKNOWN_RESULT), do NOT auto-open the
+  // browser print dialog — the ticket may already be on paper.
+  if (sent.length === 0 && failed.some((f) => f.code === "UNKNOWN_RESULT")) {
+    return { mode: "bridge", sent, failed };
   }
 
   // Nothing made it to paper — let the caller's dialog path rescue the print.

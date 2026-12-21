@@ -360,21 +360,21 @@ export function PrinterSettingsSection() {
               <Download className="h-3.5 w-3.5" />
               {helperOs === "mac" ? "Download for Mac" : "Download for Windows"}
             </button>
-              <button
-                type="button"
-                onClick={() => setSetupOpen((v) => !v)}
-                className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
-              >
-                {setupOpen ? "Hide steps" : "Show easy setup steps"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void checkBridge({ scan: true })}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Recheck
-              </button>
+            <button
+              type="button"
+              onClick={() => void checkBridge({ scan: true })}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Recheck
+            </button>
+            <button
+              type="button"
+              onClick={() => setSetupOpen((v) => !v)}
+              className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+            >
+              {setupOpen ? "Hide steps" : "Show easy setup steps"}
+            </button>
           </div>
           {setupOpen && (
             <div className="mt-3 rounded-lg bg-white/70 p-3 text-xs text-amber-900">
@@ -409,12 +409,12 @@ export function PrinterSettingsSection() {
               ) : (
                 <ol className="list-decimal space-y-1 pl-4">
                   <li>Click <b>Download for Windows</b>.</li>
-                  <li>Double-click the downloaded setup file.</li>
-                  <li>Wait for "Done", then click <b>Recheck</b>.</li>
+                  <li>Double-click the downloaded <code>setup-print-agent.bat</code> file.</li>
+                  <li>Wait for "Done!", then click <b>Recheck</b>.</li>
                 </ol>
               )}
               <p className="mt-2 text-amber-800">
-                After setup: Zentro will auto-detect printers. You just choose the printer and press <b>Test</b>.
+                After setup: Zentro will auto-detect printers. Choose your printer and press <b>Test</b>.
               </p>
             </div>
           )}

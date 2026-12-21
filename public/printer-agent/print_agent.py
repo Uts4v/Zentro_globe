@@ -23,6 +23,7 @@ Standard library only — no pip installs required.
 
 import argparse
 import base64
+import hashlib
 import ipaddress
 import json
 import os
@@ -31,13 +32,16 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_JOB_BYTES = 8 * 1024 * 1024  # refuse jobs larger than 8 MB
 DEFAULT_NETWORK_PORT = 9100
 DEFAULT_TIMEOUT = 15.0
+_START_TIME = time.monotonic()
 
 _log_path = None
 
@@ -143,7 +147,13 @@ def print_network(address, data, timeout=DEFAULT_TIMEOUT):
     if ":" in host and host.rsplit(":", 1)[1].isdigit():
         host, port_s = host.rsplit(":", 1)
         port = int(port_s)
-    with socket.create_connection((host, port), timeout=timeout) as sock:
+    try:
+        sock = socket.create_connection((host, port), timeout=timeout)
+    except OSError as exc:
+        # Connection never opened — zero bytes were sent, so safe to treat as unreachable.
+        raise ConnectionRefusedError(f"Could not connect to printer at {host}:{port}: {exc}") from exc
+    with sock:
+        sock.settimeout(timeout)
         sock.sendall(data)
         # Give slow printers a moment to pull the last of the buffer.
         try:
@@ -496,9 +506,12 @@ def install_printer(payload):
 
     if not name or not port:
         raise ValueError("missing queue name or port")
-    for field in (name, port, driver):
+    for field_name, field in (("name", name), ("driver", driver)):
         if field and not _SAFE_FIELD.match(field):
-            raise ValueError(f"invalid characters in '{field}'")
+            raise ValueError(f"invalid characters in '{field_name}'")
+    # Port can be a USB port name (USB001) or a CUPS URI (usb://...).
+    if port and not (_SAFE_FIELD.match(port) or re.match(r"^[A-Za-z0-9._:/?&=%\-]+$", port)):
+        raise ValueError("invalid characters in 'port'")
 
     if platform.system() == "Windows":
         if not driver:
@@ -583,25 +596,191 @@ ALLOWED_ORIGINS = {
     "http://127.0.0.1:5173",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "https://zentroloyalty.up.railway.app",
 }
+_ALLOWED_HTTPS_SUFFIXES = (
+    ".up.railway.app",
+    ".vercel.app",
+    ".pages.dev",
+    ".devtunnels.ms",
+    ".zentro.app",
+    ".zentro.com",
+    ".zentro.com.np",
+)
+
+
+def _extra_allowed_origins():
+    raw = os.environ.get("ZENTRO_ALLOWED_ORIGINS", "")
+    return {o.strip().rstrip("/") for o in raw.split(",") if o.strip()}
 
 
 def _cors_origin(origin):
     if not origin:
         return None
-    if origin in ALLOWED_ORIGINS:
+    norm = origin.strip().rstrip("/")
+    if norm in ALLOWED_ORIGINS or norm in _extra_allowed_origins():
         return origin
-    # Allow local dev.
-    if origin.startswith("http://localhost:") or origin.startswith("http://127.0.0.1:"):
+    # Allow local dev on any port.
+    if norm.startswith("http://localhost:") or norm.startswith("http://127.0.0.1:"):
         return origin
-    # Allow HTTPS app origins (agent is localhost-only; this avoids breaking custom domains).
-    if origin.startswith("https://"):
+    if norm in ("http://localhost", "http://127.0.0.1"):
         return origin
+    # Allow HTTPS Zentro / hosting origins (blocks arbitrary third-party HTTPS sites).
+    try:
+        parsed = urllib.parse.urlparse(norm)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme == "https" and (
+            host == "localhost"
+            or host == "127.0.0.1"
+            or any(host.endswith(suffix) for suffix in _ALLOWED_HTTPS_SUFFIXES)
+        ):
+            return origin
+    except Exception:
+        return None
     return None
 
 
+# ── Metadata-only idempotency job ledger ─────────────────────────────────────
+# Stores job_id, status, error_code, error, timestamp, and payload SHA-256 hash.
+# Never stores raw ESC/POS bytes or order data.
+
+_LEDGER_MAX_ENTRIES = 500
+_LEDGER_MAX_AGE_SECONDS = 7 * 24 * 3600
+
+
+class JobLedger:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._jobs = {}
+        self._loaded = False
+
+    def _path(self):
+        lp = _log_file()
+        if not lp:
+            return ""
+        return os.path.join(os.path.dirname(lp), "job_ledger.json")
+
+    def _load_locked(self):
+        if self._loaded:
+            return
+        self._loaded = True
+        path = self._path()
+        if not path or not os.path.exists(path):
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                raw = json.load(fh)
+            if isinstance(raw, dict):
+                self._jobs = raw
+        except Exception:
+            self._jobs = {}
+
+    def _prune_locked(self, now):
+        cutoff = now - _LEDGER_MAX_AGE_SECONDS
+        stale = [k for k, v in self._jobs.items() if float(v.get("ts") or 0) < cutoff]
+        for k in stale:
+            self._jobs.pop(k, None)
+        if len(self._jobs) > _LEDGER_MAX_ENTRIES:
+            ordered = sorted(self._jobs.items(), key=lambda kv: float(kv[1].get("ts") or 0))
+            for k, _ in ordered[: len(self._jobs) - _LEDGER_MAX_ENTRIES]:
+                self._jobs.pop(k, None)
+
+    def _save_locked(self):
+        path = self._path()
+        if not path:
+            return
+        try:
+            tmp = f"{path}.tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(self._jobs, fh)
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+    def get(self, job_id):
+        if not job_id:
+            return None
+        with self._lock:
+            self._load_locked()
+            entry = self._jobs.get(job_id)
+            return dict(entry) if entry else None
+
+    def begin(self, job_id, payload_hash):
+        """Register an in-flight job. Returns (existing_entry_or_None)."""
+        if not job_id:
+            return None
+        now = time.time()
+        with self._lock:
+            self._load_locked()
+            existing = self._jobs.get(job_id)
+            if existing and existing.get("status") in ("printed", "printing"):
+                return dict(existing)
+            self._jobs[job_id] = {
+                "job_id": job_id,
+                "status": "printing",
+                "error_code": None,
+                "error": None,
+                "payload_hash": payload_hash,
+                "ts": now,
+            }
+            self._prune_locked(now)
+            self._save_locked()
+            return None
+
+    def finish(self, job_id, status, error_code=None, error=None):
+        if not job_id:
+            return
+        now = time.time()
+        with self._lock:
+            self._load_locked()
+            entry = self._jobs.get(job_id) or {"job_id": job_id}
+            entry.update(
+                {
+                    "status": status,
+                    "error_code": error_code,
+                    "error": error,
+                    "ts": now,
+                }
+            )
+            self._jobs[job_id] = entry
+            self._prune_locked(now)
+            self._save_locked()
+
+
+_LEDGER = JobLedger()
+
+
+def _classify_print_error(exc):
+    msg = str(exc).lower()
+    if isinstance(exc, ValueError):
+        return "INVALID_REQUEST", "failed"
+    if (
+        isinstance(exc, ConnectionRefusedError)
+        or "connection refused" in msg
+        or "host is down" in msg
+        or "no route to host" in msg
+        or "network is unreachable" in msg
+    ):
+        return "PRINTER_UNREACHABLE", "failed"
+    if isinstance(exc, (socket.timeout, TimeoutError)) or "timed out" in msg:
+        return "UNKNOWN_RESULT", "unknown"
+    if isinstance(exc, PermissionError) or "permission denied" in msg or "access is denied" in msg:
+        return "PERMISSION_DENIED", "failed"
+    if (
+        isinstance(exc, FileNotFoundError)
+        or "does not exist" in msg
+        or "printer name is invalid" in msg
+        or "unknown printer" in msg
+        or "not found" in msg
+    ):
+        return "PRINTER_NOT_FOUND", "failed"
+    return "PRINT_FAILED", "failed"
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ZentroPrintBridge/1.0"
+    server_version = "ZentroPrintBridge/1.2"
 
     def _cors_headers(self):
         origin = _cors_origin(self.headers.get("Origin"))
@@ -632,64 +811,111 @@ class Handler(BaseHTTPRequestHandler):
         self._send_empty(204)
 
     def do_GET(self):
-        if self.path in ("/", "/health"):
+        path = urllib.parse.urlparse(self.path).path
+        if path in ("/", "/health"):
             self._send_json(
                 200,
                 {
                     "ok": True,
                     "agent": "zentro-print-bridge",
-                    "version": "1.1",
+                    "version": "1.2",
                     "platform": platform.system().lower(),
                     "arch": platform.machine().lower(),
+                    "uptime_seconds": round(time.monotonic() - _START_TIME, 1),
                     "capabilities": {
                         "usb": True,
                         "lan": True,
                         "scan": True,
                         "bluetooth": False,
+                        "ledger": True,
                     },
                 },
             )
-        elif self.path == "/printers":
+        elif path == "/printers":
             self._send_json(200, {"printers": list_os_printers()})
-        elif self.path == "/devices":
+        elif path == "/devices":
             self._send_json(200, {"devices": list_printer_devices()})
-        elif self.path == "/scan-network":
+        elif path == "/scan-network":
             try:
                 self._send_json(200, {"ok": True, **scan_network()})
             except Exception as exc:  # noqa: BLE001
                 self._send_json(500, {"ok": False, "error": str(exc)})
+        elif path.startswith("/jobs/"):
+            job_id = urllib.parse.unquote(path[len("/jobs/"):]).strip()
+            entry = _LEDGER.get(job_id)
+            if not entry:
+                self._send_json(404, {"ok": False, "error_code": "JOB_NOT_FOUND", "error": "job not found"})
+            else:
+                self._send_json(200, {"ok": True, "job": entry})
         else:
             self._send_json(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
-        if self.path == "/install-printer":
+        path = urllib.parse.urlparse(self.path).path
+        if path == "/install-printer":
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
                 queue = install_printer(payload)
                 self._send_json(200, {"ok": True, "queue": queue})
             except Exception as exc:  # noqa: BLE001
-                self._send_json(500, {"ok": False, "error": str(exc)})
+                code, _ = _classify_print_error(exc)
+                self._send_json(500, {"ok": False, "error_code": code, "error": str(exc)})
             return
-        if self.path == "/scan-network":
+        if path == "/scan-network":
             try:
                 self._send_json(200, {"ok": True, **scan_network()})
             except Exception as exc:  # noqa: BLE001
                 self._send_json(500, {"ok": False, "error": str(exc)})
             return
-        if self.path != "/print":
+        if path != "/print":
             self._send_json(404, {"ok": False, "error": "not found"})
             return
+        job_id = ""
         try:
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0 or length > MAX_JOB_BYTES * 2:
                 raise ValueError("bad content length")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
-            job_id = str(payload.get("job_id") or "")
+            job_id = str(payload.get("job_id") or payload.get("jobId") or "").strip()
+            raw_b64 = str(payload.get("data") or "")
+            payload_hash = hashlib.sha256(raw_b64.encode("utf-8")).hexdigest()[:16]
+
+            if job_id:
+                existing = _LEDGER.begin(job_id, payload_hash)
+                if existing:
+                    self._send_json(
+                        200,
+                        {
+                            "ok": True,
+                            "duplicate": True,
+                            "error_code": "DUPLICATE_JOB",
+                            "job_id": job_id,
+                            "previous": existing,
+                            "results": ["duplicate job skipped"],
+                        },
+                    )
+                    return
+
             results = run_job(payload)
-            self._send_json(200, {"ok": True, "job_id": job_id or None, "results": results})
+            _LEDGER.finish(job_id, "printed")
+            self._send_json(
+                200,
+                {"ok": True, "duplicate": False, "job_id": job_id or None, "results": results},
+            )
         except Exception as exc:  # noqa: BLE001 — every failure becomes a JSON error
-            self._send_json(500, {"ok": False, "error": str(exc)})
+            code, final_status = _classify_print_error(exc)
+            _LEDGER.finish(job_id, final_status, error_code=code, error=str(exc))
+            self._send_json(
+                500,
+                {
+                    "ok": False,
+                    "job_id": job_id or None,
+                    "error_code": code,
+                    "status": final_status,
+                    "error": str(exc),
+                },
+            )
 
     def log_message(self, fmt, *args):
         # One line per request — enough to debug, not a per-print flood.
