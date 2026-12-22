@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 import {
   AlertCircle,
   Armchair,
@@ -40,6 +41,8 @@ export default function TablesPage() {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [search, setSearch] = useState("");
   const [changeOrder, setChangeOrder] = useState<ChangeTableOrder | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 24;
   const inFlight = useRef(false);
 
   const load = useCallback(async (silent = false) => {
@@ -114,9 +117,13 @@ export default function TablesPage() {
     [tables, q],
   );
 
+  useEffect(() => { setPage(1); }, [search]);
+  const pagedTables = paginate(shown, page, PAGE_SIZE);
+  useEffect(() => { setPage(pagedTables.page); }, [pagedTables.page]);
+
   const groups = useMemo(() => {
     const seen = new Map<string, { key: string; title: string; tables: PosTableStatus[] }>();
-    for (const table of shown) {
+    for (const table of pagedTables.items) {
       const key = areaKey(table);
       const group = seen.get(key);
       if (group) group.tables.push(table);
@@ -361,6 +368,8 @@ export default function TablesPage() {
           ))}
         </div>
       )}
+
+      <Pagination page={pagedTables.page} totalPages={pagedTables.totalPages} onPage={setPage} totalCount={pagedTables.totalCount} pageSize={PAGE_SIZE} noun="tables" />
 
       {changeOrder && (
         <ChangeTableDialog

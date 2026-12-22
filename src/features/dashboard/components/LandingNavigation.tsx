@@ -10,7 +10,7 @@ export function LandingHeader({ scrolled }: { scrolled: boolean }) {
         </Link>
         <nav className="zt-nav-links" aria-label="Main navigation">
           <a href="#features">Features</a>
-          <Link to="/stores">Explore cafés</Link>
+          <Link to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}>Explore cafés</Link>
           <Link to="/offers">Deals &amp; offers</Link>
           <Link to="/auth/merchant">For merchants</Link>
         </nav>
@@ -70,7 +70,7 @@ export function LandingFooter() {
           </span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-muted-foreground">
-          <Link to="/stores" className="transition-colors hover:text-[#16382b]">
+          <Link to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }} className="transition-colors hover:text-[#16382b]">
             Discover Cafés
           </Link>
           <Link to="/offers" className="transition-colors hover:text-[#16382b]">

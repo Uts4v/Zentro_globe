@@ -105,7 +105,7 @@ export function CafeSelectorSheet({
 
         <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
           <Link
-            to="/stores"
+            to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
             onClick={() => setShowStoreSwitcher(false)}
             className="text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
           >

@@ -19,7 +19,7 @@ import { useState, type ReactNode } from "react";
 import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 
 type NavItem = {
-  to: "/" | "/map" | "/menu" | "/cards" | "/rewards" | "/leaderboard" | "/profile";
+  to: "/" | "/map" | "/stores" | "/menu" | "/cards" | "/rewards" | "/leaderboard" | "/profile";
   label: string;
   icon: typeof Home;
   center?: boolean;
@@ -32,10 +32,10 @@ const isMyOffers = (path: string) => isUnder(path, "/offers/mine");
 const nav: NavItem[] = [
   { to: "/", label: "Home", icon: Home },
   {
-    to: "/map",
+    to: "/stores",
     label: "Discover",
     icon: Map,
-    also: (path) => isUnder(path, "/stores") || (isUnder(path, "/offers") && !isMyOffers(path)),
+    also: (path) => isUnder(path, "/map") || (isUnder(path, "/offers") && !isMyOffers(path)),
   },
   { to: "/menu", label: "Menu", icon: UtensilsCrossed, also: (path) => isUnder(path, "/cart") },
   // Saved membership cards and saved offers are both "Wallet".

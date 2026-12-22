@@ -11,6 +11,8 @@ import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { type MerchantProfile } from "@/shared/types/api.types";
 import { useAuth } from "@/shared/lib/auth";
+import { useQuery } from "@tanstack/react-query";
+import { offersApi } from "@/features/offers/api/offers";
 
 const routeApi = getRouteApi("/m/$slug");
 
@@ -23,6 +25,8 @@ export function MerchantEntryLayout() {
   const [merchant, setMerchant] = useState<MerchantProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const offersQuery = useQuery({ queryKey: ["offers","merchant-public",merchant?.id], queryFn: () => offersApi.list({ merchant: merchant!.id, limit: 4 }), enabled: !!merchant?.id, staleTime: 60_000 });
+  const merchantOffers = offersQuery.data?.results ?? [];
 
   // Check if a child route is matched (e.g. /m/$slug/table/$token)
   const hasChildRoute = routerState.location.pathname.includes(`/m/${slug}/`);
@@ -150,6 +154,21 @@ export function MerchantEntryLayout() {
           <p className="mt-2 text-sm text-muted-foreground">{merchant.description}</p>
         )}
       </div>
+
+      {merchantOffers.length > 0 && (
+        <div className="mt-8 space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Active offers</p>
+          <div className="space-y-3">
+            {merchantOffers.map((offer) => (
+              <Link key={offer.id} to="/offers/$id" params={{ id: String(offer.id) }} search={{ t: undefined }} className="glass block rounded-2xl p-4">
+                <p className="text-xs font-semibold text-ember">{offer.badge}</p>
+                <p className="mt-1 font-medium text-foreground">{offer.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{offer.summary}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mt-10 glass-strong rounded-3xl p-6">
         <p className="font-display text-2xl text-foreground">Join to start earning</p>

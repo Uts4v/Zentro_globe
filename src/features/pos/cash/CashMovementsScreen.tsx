@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { usePosStore } from "../store";
 import { formatCurrency } from "@/shared/lib/currency";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 import { posCreateCashMovement, posListCashMovements, PosCashMovement } from "../api";
 import {
   HandCoins,
@@ -39,6 +40,8 @@ export default function CashMovementsScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   useEffect(() => {
     loadMovements();
@@ -118,6 +121,9 @@ export default function CashMovementsScreen() {
     .filter((m) => m.movement_type === "payout")
     .reduce((sum, m) => sum + Number(m.amount), 0);
 
+  const paged = paginate(movements, page, PAGE_SIZE);
+  useEffect(() => { setPage(paged.page); }, [paged.page]);
+
   return (
     <div className="mx-auto max-w-4xl p-4 lg:p-6">
       {/* Header */}
@@ -189,7 +195,7 @@ export default function CashMovementsScreen() {
         </div>
       ) : (
         <div className="space-y-2">
-          {movements.map((m) => {
+          {paged.items.map((m) => {
             const cfg = TYPE_CONFIG[m.movement_type] || TYPE_CONFIG.payin;
             const Icon = cfg.icon;
             const isPositive = m.movement_type === "payin" || m.movement_type === "cashdrop";
@@ -218,6 +224,7 @@ export default function CashMovementsScreen() {
           })}
         </div>
       )}
+      <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} totalCount={paged.totalCount} pageSize={PAGE_SIZE} noun="movements" />
 
       {/* New Entry Modal */}
       {showForm && (

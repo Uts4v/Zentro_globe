@@ -419,7 +419,7 @@ function CustomerDashboard() {
             />
           </button>
           <Link
-            to="/stores"
+            to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
             className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
           >
             All cafés <ArrowRight className="h-3 w-3" />

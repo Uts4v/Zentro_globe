@@ -1,8 +1,9 @@
 import { useCustomerOrders } from "../hooks/useCustomerOrders";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, ArrowLeft } from "lucide-react";
 import { orderApi } from "@/features/transactions/api/orders";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 
 import { OrderRow } from "../components/CustomerOrderRow";
 import { CustomerOrderCancellationDialog } from "../components/CustomerOrderCancellationDialog";
@@ -17,6 +18,9 @@ function CustomerOrdersContent() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [activePage, setActivePage] = useState(1);
+  const [pastPage, setPastPage] = useState(1);
+  const PAGE_SIZE = 10;
 
   async function handleCancel(id: string) {
     setCancelling(id);
@@ -33,6 +37,11 @@ function CustomerOrdersContent() {
 
   const active = orders.filter((o) => !["completed", "cancelled"].includes(o.status));
   const past = orders.filter((o) => ["completed", "cancelled"].includes(o.status));
+  const activePaged = paginate(active, activePage, PAGE_SIZE);
+  const pastPaged = paginate(past, pastPage, PAGE_SIZE);
+
+  useEffect(() => { setActivePage(activePaged.page); }, [activePaged.page]);
+  useEffect(() => { setPastPage(pastPaged.page); }, [pastPaged.page]);
 
   if (loading) {
     return (
@@ -77,7 +86,7 @@ function CustomerOrdersContent() {
           {active.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-display text-2xl text-foreground">Active</h2>
-              {active.map((order) => (
+              {activePaged.items.map((order) => (
                 <OrderRow
                   key={order.id}
                   order={order}
@@ -87,6 +96,7 @@ function CustomerOrdersContent() {
                   cancelling={cancelling === order.id}
                 />
               ))}
+              <Pagination page={activePaged.page} totalPages={activePaged.totalPages} onPage={setActivePage} totalCount={activePaged.totalCount} pageSize={PAGE_SIZE} noun="orders" />
             </section>
           )}
 
@@ -94,7 +104,7 @@ function CustomerOrdersContent() {
           {past.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-display text-2xl text-foreground">Past</h2>
-              {past.map((order) => (
+              {pastPaged.items.map((order) => (
                 <OrderRow
                   key={order.id}
                   order={order}
@@ -103,6 +113,7 @@ function CustomerOrdersContent() {
                   cancelling={false}
                 />
               ))}
+              <Pagination page={pastPaged.page} totalPages={pastPaged.totalPages} onPage={setPastPage} totalCount={pastPaged.totalCount} pageSize={PAGE_SIZE} noun="orders" />
             </section>
           )}
         </>

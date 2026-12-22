@@ -1,19 +1,24 @@
 // src/features/store-locator/hooks/useNearbyCafes.ts
 //
 // One source of truth for Discover: the map pins and the nearby list both
-// render this array, already ranked nearest-first by the backend.
+// render this array, already ranked by the backend.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getNearbyCafes } from "../api/discovery";
+import { getDiscoveryCafes, type DiscoveryParams } from "../api/discovery";
 import { DISCOVERY_RADIUS_KM, type LatLng } from "../lib/geo";
 
-export function useNearbyCafes(location: LatLng | null, radiusKm: number = DISCOVERY_RADIUS_KM) {
+export function useDiscoveryCafes(params: DiscoveryParams, enabled = true) {
   return useQuery({
-    queryKey: ["merchants", "nearby", location?.lat, location?.lng, radiusKm],
-    queryFn: () => getNearbyCafes(location!.lat, location!.lng, radiusKm),
-    // No location → no request. Never fall back to an unfiltered list.
-    enabled: location !== null,
+    queryKey: ["merchants", "discovery", params],
+    queryFn: () => getDiscoveryCafes(params),
+    enabled,
     staleTime: 60_000,
-    // Keep the previous results on screen while a moved position refetches.
     placeholderData: keepPreviousData,
   });
+}
+
+export function useNearbyCafes(location: LatLng | null, radiusKm: number = DISCOVERY_RADIUS_KM) {
+  return useDiscoveryCafes(
+    location ? { lat: location.lat, lng: location.lng, radius_km: radiusKm } : {},
+    location !== null,
+  );
 }

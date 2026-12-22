@@ -11,6 +11,8 @@ export interface OfferMerchant {
   name: string;
   slug: string;
   logo_url: string;
+  banner_url?: string | null;
+  cover_url?: string | null;
   category: { slug: string; name: string; icon: string } | null;
   city: string;
   area: string;
@@ -32,6 +34,8 @@ export interface PublicOffer {
   what_you_get: string[];
   conditions: string[];
   benefit_kind: BenefitKind;
+  discount_percent: number | null;
+  is_featured: boolean;
   merchant: OfferMerchant;
   distance_km: number | null;
   starts_at: string | null;
@@ -172,6 +176,7 @@ export interface Campaign {
   claims_count: number;
   reserved_count: number;
   redemptions_count: number;
+  is_featured: boolean;
   summary: string;
   conditions_text: string[];
   benefit: CampaignBenefit | null;
@@ -264,10 +269,12 @@ function optionalAuth(): HeadersInit {
   return {};
 }
 
-function query(params: Record<string, string | number | undefined | null>): string {
+function query(params: Record<string, string | number | boolean | undefined | null>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+    if (v !== undefined && v !== null && v !== "") {
+      q.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
+    }
   }
   const s = q.toString();
   return s ? `?${s}` : "";
@@ -287,10 +294,15 @@ export const offersApi = {
     radius_km?: number;
     limit?: number;
     offset?: number;
+    featured?: 1 | "1" | boolean;
+    sort?: "recommended" | "distance" | "popular" | "discount" | "latest" | "trending";
   }) =>
-    djangoFetch<{ count: number; results: PublicOffer[] }>(apiUrl(offersApiRoutes.list(query(params))), {
-      headers: optionalAuth(),
-    }),
+    djangoFetch<{ count: number; results: PublicOffer[] }>(
+      apiUrl(offersApiRoutes.list(query(params))),
+      {
+        headers: optionalAuth(),
+      },
+    ),
 
   categories: () => djangoFetch<OfferCategory[]>(apiUrl(offersApiRoutes.categories)),
 
@@ -309,9 +321,12 @@ export const offersApi = {
     }),
 
   mine: (tab: "available" | "used" | "expired" = "available", merchantId?: number | string) =>
-    djangoFetch<OfferClaim[]>(apiUrl(offersApiRoutes.mine(query({ tab, merchant_id: merchantId }))), {
-      headers: authHeaders(),
-    }),
+    djangoFetch<OfferClaim[]>(
+      apiUrl(offersApiRoutes.mine(query({ tab, merchant_id: merchantId }))),
+      {
+        headers: authHeaders(),
+      },
+    ),
 
   myClaim: (claimId: number | string) =>
     djangoFetch<OfferClaim>(apiUrl(offersApiRoutes.myClaim(claimId)), { headers: authHeaders() }),

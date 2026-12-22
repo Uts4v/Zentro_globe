@@ -20,18 +20,64 @@ export interface TodaySpecial {
   updated_at: string;
 }
 
+export interface MerchantDiscoveryOffer {
+  id: number;
+  title: string;
+  badge: string;
+  summary: string;
+  benefit_kind: "percent_off" | "amount_off" | "free_item" | "buy_x_get_y" | null;
+  ends_at: string | null;
+  image_url: string | null;
+}
+
+export interface OpeningHour {
+  day: number;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+
+export interface TodayHours {
+  day: number;
+  day_name: string;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+
+export interface MerchantPhoto {
+  id: number;
+  image_url: string;
+  caption: string;
+  display_order: number;
+  created_at?: string;
+}
+
 export interface MerchantDiscoveryItem {
-  id: string;
+  id: number;
   business_name: string;
   slug: string;
   business_type: string | null;
   address: string | null;
   phone: string | null;
   logo_url: string | null;
+  banner_url?: string | null;
+  photos?: MerchantPhoto[];
+  cover_url?: string | null;
+  description?: string | null;
   is_open: boolean;
+  is_open_now?: boolean;
+  today_hours?: TodayHours | null;
+  opening_hours?: OpeningHour[];
+  is_featured?: boolean;
+  primary_category_detail?: { id: number; slug: string; name: string; icon: string } | null;
+  city?: string;
+  area?: string;
   latitude: string | null;
   longitude: string | null;
   distance_km: number | null;
+  active_offers_count?: number;
+  top_offers?: MerchantDiscoveryOffer[];
 }
 
 /**
@@ -387,9 +433,16 @@ export interface MerchantProfile {
   phone: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  photos?: MerchantPhoto[];
+  cover_url?: string | null;
   description: string | null;
   is_approved: boolean;
   is_open: boolean;
+  is_open_now?: boolean;
+  today_hours?: TodayHours | null;
+  opening_hours?: OpeningHour[];
+  is_featured?: boolean;
+  timezone?: string;
   onboarding_complete?: boolean;
   latitude?: string | null;
   longitude?: string | null;

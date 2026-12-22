@@ -7,6 +7,7 @@ import {
 } from "@/features/customer-management/api/merchant-customers";
 import { formatCurrency } from "@/shared/lib/currency";
 import { useAuth } from "@/shared/lib/auth";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 import { MerchantCustomerList } from "../components/MerchantCustomerList";
 
 export function MerchantCustomersPage() {
@@ -14,6 +15,8 @@ export function MerchantCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
   const { merchantProfile } = useAuth();
   const currencySymbol = merchantProfile?.currency_symbol || "Rs";
 
@@ -36,6 +39,10 @@ export function MerchantCustomersPage() {
         (c.membership_number || "").toLowerCase().includes(q),
     );
   }, [customers, query]);
+
+  useEffect(() => { setPage(1); }, [query]);
+  const paged = paginate(filtered, page, PAGE_SIZE);
+  useEffect(() => { setPage(paged.page); }, [paged.page]);
 
   const totals = useMemo(() => {
     const active = customers.filter((c) => c.status === "active").length;
@@ -111,7 +118,10 @@ export function MerchantCustomersPage() {
           </p>
         </div>
       ) : (
-        <MerchantCustomerList filtered={filtered} currencySymbol={currencySymbol} />
+        <>
+          <MerchantCustomerList filtered={paged.items} currencySymbol={currencySymbol} />
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} totalCount={paged.totalCount} pageSize={PAGE_SIZE} noun="customers" />
+        </>
       )}
     </div>
   );

@@ -88,7 +88,7 @@ export function JoinedMerchantsSection() {
           <p className="text-3xl">☕</p>
           <p className="mt-2 text-sm text-muted-foreground">You haven't joined any cafés yet.</p>
           <Link
-            to="/stores"
+            to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
             className="mt-4 inline-flex h-10 items-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground"
           >
             Discover cafés

@@ -1,5 +1,6 @@
 // transactions/pages/merchant.orders.tsx
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 import { RefreshCw, Loader2, Utensils, ShoppingBag, Truck, Filter } from "lucide-react";
 import { orderApi } from "@/features/transactions/api/orders";
 import { type Order, type FulfillmentType } from "@/shared/types/api.types";
@@ -40,6 +41,10 @@ export function MerchantOrdersPage() {
   const [cancelModal, setCancelModal] = useState<Order | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [fulfillmentFilter, setFulfillmentFilter] = useState<FulfillmentType | "all">("all");
+  const [donePage, setDonePage] = useState(1);
+  const DONE_PAGE_SIZE = 20;
+
+  useEffect(() => { setDonePage(1); }, [fulfillmentFilter]);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -176,10 +181,12 @@ export function MerchantOrdersPage() {
       ? todayOrders
       : todayOrders.filter((o) => o.fulfillment_type === fulfillmentFilter);
 
+  const groupedAllDone = filteredOrders.filter((o) => ["completed", "cancelled"].includes(o.status));
+  const donePaged = paginate(groupedAllDone, donePage, DONE_PAGE_SIZE);
   const grouped = {
     incoming: filteredOrders.filter((o) => o.status === "pending"),
     active: filteredOrders.filter((o) => ["confirmed", "preparing", "ready"].includes(o.status)),
-    done: filteredOrders.filter((o) => ["completed", "cancelled"].includes(o.status)),
+    done: donePaged.items,
   };
 
   if (loading) {
@@ -263,6 +270,8 @@ export function MerchantOrdersPage() {
         sym={sym}
         merchantLogoUrl={merchantLogoUrl}
       />
+
+      <Pagination page={donePaged.page} totalPages={donePaged.totalPages} onPage={setDonePage} totalCount={donePaged.totalCount} pageSize={DONE_PAGE_SIZE} noun="completed orders" />
 
       {cancelModal && (
         <CancelOrderModal

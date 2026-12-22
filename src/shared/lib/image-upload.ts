@@ -34,8 +34,8 @@ export async function uploadImage(
   const filename = storagePath.replace(/\//g, "_") + ".webp";
   formData.append("file", blob, filename);
 
-  const headers = authHeaders(false); // no Content-Type — let browser set multipart boundary
-  delete (headers as any)["Content-Type"];
+  const headers = authHeaders(false) as Record<string, string>; // no Content-Type — let browser set multipart boundary
+  delete headers["Content-Type"];
 
   const data = await djangoFetch<{ url: string }>(apiUrl("/media/upload/"), {
     method: "POST",
@@ -54,6 +54,14 @@ export async function uploadMerchantLogo(file: File, merchantId: string): Promis
 
 export async function uploadMerchantBanner(file: File, merchantId: string): Promise<UploadResult> {
   return uploadImage(file, "banner", "banner-images", `${merchantId}/banner`);
+}
+
+export async function uploadMerchantGalleryPhoto(
+  file: File,
+  merchantId: string,
+  index = Date.now(),
+): Promise<UploadResult> {
+  return uploadImage(file, "gallery", "merchant-images", `${merchantId}/gallery-${index}`);
 }
 
 /** @deprecated Use {@link uploadPaymentQr} - it posts to the payment-QR endpoint. */
@@ -137,8 +145,8 @@ export async function uploadPaymentQr(file: File): Promise<string> {
   formData.append("file", file, file.name || "payment-qr.png");
 
   // No Content-Type: the browser has to set the multipart boundary itself.
-  const headers = authHeaders(false);
-  delete (headers as any)["Content-Type"];
+  const headers = authHeaders(false) as Record<string, string>;
+  delete headers["Content-Type"];
 
   const data = await djangoFetch<{ url: string }>(apiUrl("/media/upload/payment-qr/"), {
     method: "POST",

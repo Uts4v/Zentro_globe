@@ -26,8 +26,8 @@ const userIcon = L.divIcon({
 
 // Numbered pins: pin N on the map is row N in the nearby list. Fixed colours
 // (not theme tokens) because the base map looks the same in both themes.
-const PIN_COLOR = "#172a2b";
-const PIN_HIGHLIGHT_COLOR = "#761c26";
+const PIN_COLOR = "#14532d";
+const PIN_HIGHLIGHT_COLOR = "#166534";
 const pinIconCache = new Map<string, L.DivIcon>();
 function pinIcon(rank: number, highlighted: boolean): L.DivIcon {
   const key = `${rank}:${highlighted}`;
@@ -194,12 +194,21 @@ export function CafeDiscoveryMapInner({
                   {store.address && (
                     <div className="text-xs text-muted-foreground">{store.address}</div>
                   )}
-                  <button
-                    onClick={() => onSelectSlug(store.slug)}
-                    className="mt-1.5 text-xs font-semibold text-ember underline"
-                  >
-                    View café →
-                  </button>
+                  {store.active_offers_count ? (
+                    <div className="mt-1 text-xs font-semibold text-ember">{store.active_offers_count} active offer{store.active_offers_count===1?"":"s"}</div>
+                  ) : null}
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {store.top_offers?.[0] && (
+                      <a href={`/offers/${store.top_offers[0].id}`} className="text-xs font-semibold text-ember underline">View offer</a>
+                    )}
+                    <button
+                      onClick={() => onSelectSlug(store.slug)}
+                      className="text-xs font-semibold text-foreground underline"
+                    >
+                      View store
+                    </button>
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-muted-foreground underline">Directions</a>
+                  </div>
                 </div>
               </Popup>
             </Marker>

@@ -315,6 +315,22 @@ class MerchantProfile(models.Model):
         help_text="Account or display name printed under the QR",
     )
 
+    # ── Discover / storefront ─────────────────────────────────────────────────
+    opening_hours = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Weekly opening hours, one entry per day: "
+            '[{"day": 0, "closed": false, "open": "09:00", "close": "18:00"}]. '
+            "Day 0 is Monday. Empty means hours are not configured."
+        ),
+    )
+    is_featured = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Curated merchant shown in the Featured merchants section of Discover.",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -396,6 +412,28 @@ class MerchantProfile(models.Model):
 
     def __str__(self):
         return self.business_name
+
+
+class MerchantPhoto(models.Model):
+    """A real store photo shown in the customer store gallery and Discover cards."""
+
+    merchant = models.ForeignKey(
+        MerchantProfile, on_delete=models.CASCADE, related_name="photos",
+    )
+    image_url = models.URLField(max_length=500)
+    caption = models.CharField(max_length=120, blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "merchant_photos"
+        ordering = ["display_order", "id"]
+        indexes = [
+            models.Index(fields=["merchant", "display_order"], name="merchant_photo_order_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.merchant.business_name} photo #{self.pk or 'new'}"
 
 
 class MenuCategory(models.Model):

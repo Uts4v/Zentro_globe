@@ -48,14 +48,13 @@ import {
   PackageMinus,
   WifiOff,
   Utensils,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   Percent,
   Trash2,
   Sparkles,
   Armchair,
 } from "lucide-react";
+import { Pagination } from "@/shared/components/Pagination";
 import { safeUuid } from "@/shared/lib/utils";
 import CustomItemSheet, { type CustomItemDraft } from "./CustomItemSheet";
 import { markLocalBatch } from "../voice/coordinator";
@@ -140,16 +139,6 @@ function isLocalOrder(order: PosOrder) {
   return order.source === "pos_offline" && order.id <= 0;
 }
 
-function pageList(page: number, totalPages: number): Array<number | "…"> {
-  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-  const out: Array<number | "…"> = [1];
-  const start = Math.max(2, page - 1);
-  const end = Math.min(totalPages - 1, page + 1);
-  if (start > 2) out.push("…");
-  for (let n = start; n <= end; n++) out.push(n);
-  if (end < totalPages - 1) out.push("…");
-  return [...out, totalPages];
-}
 
 // Payment can still be collected unless the order is already settled or void.
 function canCollectPayment(order: PosOrder) {
@@ -1377,12 +1366,16 @@ export default function OrderDetailScreen({
                           <span className="numeric block text-sm font-extrabold text-foreground">
                             {formatCurrency(Number(order.total_amount), currencySymbol)}
                           </span>
-                          <span className="numeric mt-0.5 block text-xs text-muted-foreground">
-                            {new Date(order.created_at).toLocaleTimeString("en-MY", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
+                        <span className="numeric mt-0.5 block text-xs text-muted-foreground">
+                          {new Date(order.created_at).toLocaleDateString("en-MY", {
+                            day: "2-digit",
+                            month: "short",
+                          })}{" "}
+                          {new Date(order.created_at).toLocaleTimeString("en-MY", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
                         </span>
                         <ChevronDown
                           className={`size-4 shrink-0 text-muted-foreground transition-transform ${
@@ -1550,54 +1543,15 @@ export default function OrderDetailScreen({
         />
       )}
 
-      {!isOffline && totalPages > 1 && (
-        <div className="mt-6 flex flex-col items-center gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              aria-label="Previous page"
-              className="flex h-9 items-center gap-1 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Prev
-            </button>
-            {pageList(page, totalPages).map((n, i) =>
-              n === "…" ? (
-                <span key={`e${i}`} className="px-1 text-sm text-muted-foreground">
-                  {"\u2026"}
-                </span>
-              ) : (
-                <button
-                  key={n}
-                  onClick={() => setPage(n)}
-                  aria-label={`Go to page ${n}`}
-                  aria-current={n === page ? "page" : undefined}
-                  className={`h-9 min-w-9 rounded-xl px-3 text-sm font-medium ${
-                    n === page
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border text-muted-foreground hover:bg-muted"
-                  }`}
-                >
-                  {n}
-                </button>
-              ),
-            )}
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              aria-label="Next page"
-              className="flex h-9 items-center gap-1 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Page {page} of {totalPages} &middot; {totalCount}{" "}
-            {totalCount === 1 ? "order" : "orders"}
-          </p>
-        </div>
+      {!isOffline && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPage={setPage}
+          totalCount={totalCount}
+          pageSize={ORDER_PAGE_SIZE}
+          noun={totalCount === 1 ? "order" : "orders"}
+        />
       )}
     </div>
   );

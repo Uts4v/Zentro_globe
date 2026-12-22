@@ -1,14 +1,20 @@
+import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Trash2, Loader2 } from "lucide-react";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 
 import { useNotifications, useNotificationActions } from "../hooks/useNotifications";
 import { NotificationList } from "../components/NotificationList";
 
 export function NotificationsPage() {
   const { data, isLoading, isError, refetch } = useNotifications();
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   const { markAllRead, markRead, clearAll } = useNotificationActions();
 
   const unreadCount = data?.filter((n) => !n.is_read).length ?? 0;
+  const paged = paginate(data ?? [], page, PAGE_SIZE);
+  useEffect(() => { setPage(paged.page); }, [paged.page]);
 
   return (
     <div className="mx-auto max-w-lg px-5 pb-28 pt-6">
@@ -70,7 +76,10 @@ export function NotificationsPage() {
           </p>
         </div>
       ) : (
-        <NotificationList data={data} onMarkRead={markRead.mutate} markingRead={markRead.isPending} />
+        <>
+          <NotificationList data={paged.items} onMarkRead={markRead.mutate} markingRead={markRead.isPending} />
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} totalCount={paged.totalCount} pageSize={PAGE_SIZE} noun="notifications" />
+        </>
       )}
     </div>
   );

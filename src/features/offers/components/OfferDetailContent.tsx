@@ -1,9 +1,17 @@
 import type { PublicOffer } from "../api/offers";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, CheckCircle2, Gift, Loader2, MapPin, Ticket } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Gift,
+  Loader2,
+  MapPin,
+  Ticket,
+} from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { type OfferClaim } from "@/features/offers/api/offers";
-import { MerchantMark, OfferBadge, StatusChip } from "./OfferVisuals";
+import { OfferBadge, OfferImage, StatusChip } from "./OfferVisuals";
 import { formatDate, isEndingSoon, offerBadge, offerDescription } from "../lib/format";
 import { btnPrimary, btnSecondary, microLabel } from "../lib/ui";
 import type { Dispatch, SetStateAction } from "react";
@@ -37,22 +45,45 @@ export function OfferDetailContent({
 }: OfferDetailContentProps) {
   return (
     <article className="min-w-0">
-      <div className="flex items-center gap-3">
-        <MerchantMark name={o.merchant.name} logoUrl={o.merchant.logo_url} size={44} />
+      <Link
+        to="/m/$slug"
+        params={{ slug: o.merchant.slug }}
+        className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:bg-mist/60"
+      >
+        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl">
+          <OfferImage
+            src={o.merchant.cover_url || o.merchant.banner_url || o.merchant.logo_url}
+            categorySlug={o.merchant.category?.slug}
+            className="h-full w-full"
+          />
+        </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold text-foreground">{o.merchant.name}</p>
+          <p className="truncate text-[15px] font-bold text-foreground group-hover:text-ember">
+            {o.merchant.name}
+          </p>
           <p className="truncate text-sm text-muted-foreground">
             {[o.merchant.category?.name, o.merchant.area || o.merchant.city]
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {o.merchant.address && (
+            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" /> {o.merchant.address}
+            </p>
+          )}
         </div>
-        {distance && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground">
-            <MapPin className="h-4 w-4" aria-hidden="true" /> {distance}
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {distance && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {distance}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ember">
+            Explore store{" "}
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </span>
-        )}
-      </div>
+        </div>
+      </Link>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <OfferBadge label={offerBadge(o)} />

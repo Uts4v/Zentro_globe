@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 import { Link } from "@tanstack/react-router";
 import { usePosStore } from "../store";
 import {
@@ -67,6 +68,8 @@ export default function StaffManagementScreen() {
   const [deletingWorker, setDeletingWorker] = useState<ShiftWorker | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   // Preparation areas + per-worker assignments
   const [areas, setAreas] = useState<PreparationArea[]>([]);
@@ -208,6 +211,8 @@ export default function StaffManagementScreen() {
     setError(null);
   }
 
+  const paged = paginate(workers, page, PAGE_SIZE);
+  useEffect(() => { setPage(paged.page); }, [paged.page]);
   const activeCount = workers.filter((w) => w.is_active).length;
   const currentWorker = usePosStore((s) => s.currentWorker);
 

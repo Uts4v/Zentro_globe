@@ -1,9 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { requireAuth } from "@/router/guards/auth-guard";
-import { MapPage } from "@/features/store-locator/pages/MapPage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/map")({
-  beforeLoad: requireAuth,
-  head: () => ({ meta: [{ title: "Discover · Zentro" }] }),
-  component: MapPage,
+  beforeLoad: () => {
+    throw redirect({
+      to: "/stores",
+      search: {
+        view: "map",
+        q: undefined,
+        category: undefined,
+        merchant: undefined,
+        sort: undefined,
+        offerSort: undefined,
+        radius: undefined,
+        open: undefined,
+        offers: undefined,
+      },
+    });
+  },
 });

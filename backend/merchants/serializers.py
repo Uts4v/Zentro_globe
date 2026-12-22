@@ -3,7 +3,16 @@ from decimal import ROUND_HALF_UP
 
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
-from .models import MerchantCategory, MerchantProfile, MenuItem, MenuCategory, MenuOptionGroup, MenuOption
+from .models import (
+    MerchantCategory,
+    MerchantPhoto,
+    MerchantProfile,
+    MenuItem,
+    MenuCategory,
+    MenuOptionGroup,
+    MenuOption,
+)
+from .hours import merchant_is_open_now, today_hours, validate_opening_hours
 import re
 
 
@@ -315,6 +324,47 @@ def _discount_amount(menu_item):
     return cut
 
 
+class MerchantPhotoSerializer(serializers.ModelSerializer):
+    """Merchant-managed gallery photo for the storefront and Discover."""
+
+    class Meta:
+        model = MerchantPhoto
+        fields = ["id", "image_url", "caption", "display_order", "created_at"]
+        read_only_fields = ["id", "display_order", "created_at"]
+
+    def validate_image_url(self, value):
+        value = (value or "").strip()
+        lowered = value.lower()
+        if not (lowered.startswith("http://") or lowered.startswith("https://")):
+            raise serializers.ValidationError("Photo must be an http(s) image URL.")
+        return value
+
+    def validate_caption(self, value):
+        return (value or "").strip()[:120]
+
+
+def _merchant_cover_url(merchant) -> str:
+    if merchant.banner_url:
+        return merchant.banner_url
+    try:
+        photos = list(merchant.photos.all())
+    except Exception:
+        photos = []
+    if photos:
+        return photos[0].image_url
+    return merchant.logo_url or ""
+
+
+def _merchant_photos(merchant, limit=None):
+    try:
+        photos = list(merchant.photos.all())
+    except Exception:
+        photos = []
+    if limit is not None:
+        photos = photos[:limit]
+    return MerchantPhotoSerializer(photos, many=True).data
+
+
 class MerchantProfileSerializer(serializers.ModelSerializer):
     menu_items = MenuItemSerializer(many=True, read_only=True)
     primary_category = serializers.PrimaryKeyRelatedField(
@@ -322,10 +372,29 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
     )
     primary_category_detail = serializers.SerializerMethodField()
     free_item_pin_set = serializers.BooleanField(read_only=True)
+    photos = MerchantPhotoSerializer(many=True, read_only=True)
+    cover_url = serializers.SerializerMethodField()
+    is_open_now = serializers.SerializerMethodField()
+    today_hours = serializers.SerializerMethodField()
 
     def get_primary_category_detail(self, obj):
         c = obj.primary_category
         return {"id": c.id, "slug": c.slug, "name": c.name, "icon": c.icon} if c else None
+
+    def get_cover_url(self, obj):
+        return _merchant_cover_url(obj)
+
+    def get_is_open_now(self, obj):
+        return merchant_is_open_now(obj)
+
+    def get_today_hours(self, obj):
+        return today_hours(obj.opening_hours, obj.timezone)
+
+    def validate_opening_hours(self, value):
+        try:
+            return validate_opening_hours(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
 
     def validate_city(self, value):
         return (value or "").strip()[:80]
@@ -340,8 +409,9 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
         fields = [
             "id", "business_name", "slug", "business_type",
             "primary_category", "primary_category_detail", "city", "area",
-            "address", "phone", "logo_url", "banner_url",
-            "description", "is_approved", "is_open",
+            "address", "phone", "logo_url", "banner_url", "photos", "cover_url",
+            "description", "is_approved", "is_open", "is_open_now", "today_hours",
+            "opening_hours", "is_featured",
             "onboarding_complete",
             "latitude", "longitude", "qr_code",
             "store_theme_color", "card_text_color", "card_background_image",
@@ -370,7 +440,8 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
         # discounts reduce the taxable value): a jurisdiction rule Zentro sets,
         # not a merchant preference.
         read_only_fields = [
-            "id", "is_approved", "qr_code", "pdf_menu_token", "tax_policy", "created_at", "updated_at",
+            "id", "is_approved", "is_featured", "qr_code", "pdf_menu_token", "tax_policy",
+            "created_at", "updated_at",
         ]
 
     def validate_tax_components(self, value):
@@ -494,30 +565,85 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
 class MerchantPublicSerializer(serializers.ModelSerializer):
     """Public merchant data for customer-facing views — no private fields."""
 
+    primary_category_detail = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
+    is_open_now = serializers.SerializerMethodField()
+    today_hours = serializers.SerializerMethodField()
+
     class Meta:
         model = MerchantProfile
         fields = [
             "id", "business_name", "slug", "business_type", "gst_number",
-            "address", "phone", "logo_url", "banner_url",
-            "description", "is_open",
-            "latitude", "longitude",
+            "primary_category_detail", "city", "area",
+            "address", "phone", "logo_url", "banner_url", "photos", "cover_url",
+            "description", "is_open", "is_open_now", "today_hours", "opening_hours",
+            "is_featured", "latitude", "longitude",
             "store_theme_color", "card_text_color", "card_background_image",
             "table_ordering_enabled", "allow_pickup", "allow_delivery", "allow_dine_in",
         ]
 
+    def get_primary_category_detail(self, obj):
+        c = obj.primary_category
+        return {"id": c.id, "slug": c.slug, "name": c.name, "icon": c.icon} if c else None
+
+    def get_photos(self, obj):
+        return _merchant_photos(obj)
+
+    def get_cover_url(self, obj):
+        return _merchant_cover_url(obj)
+
+    def get_is_open_now(self, obj):
+        return merchant_is_open_now(obj)
+
+    def get_today_hours(self, obj):
+        return today_hours(obj.opening_hours, obj.timezone)
+
 
 class MerchantDiscoverySerializer(serializers.ModelSerializer):
-    """Minimal public fields for map/nearby discovery — nothing private."""
+    """Public fields for map/nearby discovery — nothing private."""
     distance_km = serializers.SerializerMethodField()
+    active_offers_count = serializers.SerializerMethodField()
+    top_offers = serializers.SerializerMethodField()
+    primary_category_detail = serializers.SerializerMethodField()
+    photos = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
+    is_open_now = serializers.SerializerMethodField()
+    today_hours = serializers.SerializerMethodField()
 
     class Meta:
         model = MerchantProfile
         fields = [
             "id", "business_name", "slug", "business_type",
-            "address", "phone", "logo_url", "is_open",
-            "latitude", "longitude", "distance_km",
+            "primary_category_detail", "city", "area",
+            "address", "phone", "logo_url", "banner_url", "photos", "cover_url",
+            "description", "is_open", "is_open_now", "today_hours", "opening_hours",
+            "is_featured", "latitude", "longitude", "distance_km",
+            "active_offers_count", "top_offers",
         ]
 
     def get_distance_km(self, obj):
         distance = self.context.get("distances", {}).get(obj.id)
         return round(distance, 2) if distance is not None else None
+
+    def get_active_offers_count(self, obj):
+        return int(self.context.get("offer_counts", {}).get(obj.id, 0))
+
+    def get_top_offers(self, obj):
+        return self.context.get("top_offers", {}).get(obj.id, [])
+
+    def get_primary_category_detail(self, obj):
+        c = obj.primary_category
+        return {"id": c.id, "slug": c.slug, "name": c.name, "icon": c.icon} if c else None
+
+    def get_photos(self, obj):
+        return _merchant_photos(obj, limit=3)
+
+    def get_cover_url(self, obj):
+        return _merchant_cover_url(obj)
+
+    def get_is_open_now(self, obj):
+        return merchant_is_open_now(obj)
+
+    def get_today_hours(self, obj):
+        return today_hours(obj.opening_hours, obj.timezone)

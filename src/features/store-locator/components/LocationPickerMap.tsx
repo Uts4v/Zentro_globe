@@ -13,7 +13,7 @@ const pinIcon = L.divIcon({
   className: "",
   html: `<div style="
     width:30px;height:30px;border-radius:9999px 9999px 9999px 0;transform:rotate(-45deg);
-    background:#761c26;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.4);
+    background:#16a34a;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.25);
   "></div>`,
   iconSize: [30, 30],
   iconAnchor: [15, 30],

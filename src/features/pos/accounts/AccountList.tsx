@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { usePosStore } from "../store";
 import { formatCurrency } from "@/shared/lib/currency";
+import { Pagination, paginate } from "@/shared/components/Pagination";
 import {
   posListDebitAccounts,
   posListCreditAccounts,
@@ -44,6 +45,8 @@ export default function AccountList({
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   useEffect(() => {
     loadAccounts();
@@ -86,6 +89,11 @@ export default function AccountList({
     const q = search.toLowerCase();
     return a.contact_name.toLowerCase().includes(q) || a.contact_phone.includes(q);
   });
+
+  useEffect(() => { setPage(1); }, [search, tab]);
+  const activeList = (tab === "debit" ? filteredDebit : filteredCredit) as (DebitAccountType | CreditAccountType)[];
+  const paged = paginate(activeList, page, PAGE_SIZE);
+  useEffect(() => { setPage(paged.page); }, [paged.page]);
 
   const creditEnabled = posSettings?.credit_accounts_enabled ?? false;
 
@@ -171,7 +179,7 @@ export default function AccountList({
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredDebit.map((account) => (
+            {paged.items.map((account: any) => (
               <div
                 key={account.id}
                 className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4"
@@ -202,6 +210,7 @@ export default function AccountList({
                 </button>
               </div>
             ))}
+            <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} totalCount={paged.totalCount} pageSize={PAGE_SIZE} noun="accounts" />
           </div>
         )
       ) : !creditEnabled ? (
@@ -228,7 +237,7 @@ export default function AccountList({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredCredit.map((account) => {
+          {(paged.items as any[]).map((account: any) => {
             const utilizationPct =
               Number(account.credit_limit) > 0
                 ? (Number(account.current_balance) / Number(account.credit_limit)) * 100
@@ -315,6 +324,7 @@ export default function AccountList({
               </div>
             );
           })}
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} totalCount={paged.totalCount} pageSize={PAGE_SIZE} noun="accounts" />
         </div>
       )}
     </div>

@@ -14,6 +14,9 @@ urlpatterns = [
     path("me/",                  views.merchant_me,             name="merchant-me"),
     path("me/update/",           views.merchant_update,         name="merchant-update"),
     path("me/regenerate-qr/",    views.merchant_regenerate_qr,  name="merchant-regenerate-qr"),
+    path("me/photos/",           views.merchant_photos,         name="merchant-photos"),
+    path("me/photos/reorder/",   views.merchant_photos_reorder, name="merchant-photos-reorder"),
+    path("me/photos/<int:pk>/",  views.merchant_photo_detail,   name="merchant-photo-detail"),
     path("analytics/",           views.merchant_analytics,      name="merchant-analytics"),
 # ── Public merchant pages ─────────────────────────────────────────────────
     path("",                     views.merchant_list,           name="merchant-list"),

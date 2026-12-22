@@ -82,44 +82,44 @@
 :root {
   --radius: 0.75rem;
 
-  /* Zentro: spruce, warm paper, and brass. */
-  --brand-primary: #173e33;
-  --brand-primary-hover: #123328;
-  --brand-primary-active: #0c281f;
-  --brand-on-primary: #fff9ed;
+  /* Zentro Theme: dark green, fresh and premium. */
+  --brand-primary: #166534;
+  --brand-primary-hover: #14532d;
+  --brand-primary-active: #0f3f24;
+  --brand-on-primary: #ffffff;
 
-  --bordeaux: #761c26;
-  --bordeaux-hover: #651821;
-  --bordeaux-soft: #f7e9ea;
+  --bordeaux: #166534;
+  --bordeaux-hover: #14532d;
+  --bordeaux-soft: #edf7f1;
 
-  --olive: #596b32;
-  --olive-hover: #4a5a2a;
-  --olive-soft: #edf0e3;
+  --olive: #166534;
+  --olive-hover: #14532d;
+  --olive-soft: #edf7f1;
 
-  --periwinkle: #949ab1;
-  --periwinkle-soft: #e9ebf1;
+  --periwinkle: #4d7c5f;
+  --periwinkle-soft: #eef6f1;
 
-  --butter: #f3d98b;
-  --butter-strong: #d6a925;
-  --butter-soft: #fbf1d9;
+  --butter: #a7d7b8;
+  --butter-strong: #166534;
+  --butter-soft: #eef7f2;
 
-  /* Luxury accent: muted champagne gold. Signals "special"; use sparingly. */
-  --gold: #d7b04a;
-  --gold-soft: #f3d98b;
-  --oat: #f3e7d5; /* Oat Cream */
+  /* Luxury accent: muted green for special moments. */
+  --gold: #5fa87a;
+  --gold-soft: #e7f3ec;
+  --oat: #f2f8f5;
 
   /* Claimed voucher ticket */
-  --ticket-bg: #fffaf0;
-  --ticket-ink: #0f3d3a;
-  --ticket-muted: #74746f;
-  --ticket-line: rgba(215, 176, 74, 0.55);
+  --ticket-bg: #f7fdf9;
+  --ticket-ink: #14532d;
+  --ticket-muted: #5f7268;
+  --ticket-line: rgba(22, 163, 74, 0.28);
 
   /* Backgrounds / surfaces */
-  --background: #f5f3eb;
-  --foreground: #1d2b25;
+  --background: #f8faf9;
+  --foreground: #17231c;
   --ink: var(--foreground);
-  --mist: #edece2;
-  --surface: #fdfcf8;
+  --mist: #eef5f1;
+  --surface: #ffffff;
   --surface-elevated: #ffffff;
 
   --card: var(--surface);
@@ -132,70 +132,63 @@
   --primary-active: var(--brand-primary-active);
   --primary-foreground: var(--brand-on-primary);
 
-  /* Secondary — Oat Cream */
-  --secondary: #f3e7d5;
-  --secondary-hover: #e9dac5;
-  --secondary-foreground: #172a2b;
+  /* Secondary — soft green surface */
+  --secondary: #edf7f1;
+  --secondary-hover: #e3f0e8;
+  --secondary-foreground: #166534;
 
   --muted: var(--mist);
-  --muted-foreground: #575f56;
+  --muted-foreground: #5f6f67;
 
-  --accent: #e5ece2;
-  --accent-foreground: var(--foreground);
+  --accent: #e6f2ea;
+  --accent-foreground: #166534;
 
-  /* Legacy warm accent → Bordeaux (luxury accent). Kept for compatibility. */
-  --ember: #761c26;
-  --ember-soft: #f7e9ea;
+  /* Legacy warm accent repurposed as green highlight accent. */
+  --ember: #166534;
+  --ember-soft: #e6f2ea;
 
   /* Semantic states */
-  --success: #596b32;
-  --warning: #b98134;
-  --danger: #a63d40;
-  --info: #6d7896;
+  --success: #16a34a;
+  --warning: #ca8a04;
+  --danger: #dc2626;
+  --info: #0ea5a5;
 
-  --destructive: #a63d40;
-  --destructive-foreground: #fff9f0;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
 
-  --border: #e1dfd3;
-  --input: #cbcfc1;
-  --ring: #4d7866;
+  --border: #dce9df;
+  --input: #d2e3d8;
+  --ring: #166534;
 
-  --chart-1: var(--brand-primary);
-  --chart-2: #761c26;
-  --chart-3: #596b32;
-  --chart-4: #949ab1;
-  --chart-5: #d6a925;
+  --chart-1: #166534;
+  --chart-2: #14532d;
+  --chart-3: #5fa87a;
+  --chart-4: #2f855a;
+  --chart-5: #0f3f24;
 
-  /* Premium card shadow system (warm, restrained) */
-  --shadow-card: 0 1px 2px rgba(33, 36, 32, 0.06), 0 8px 24px -8px rgba(33, 36, 32, 0.1);
-  --shadow-card-hover: 0 2px 6px rgba(33, 36, 32, 0.06), 0 12px 32px -6px rgba(33, 36, 32, 0.14);
-  --shadow-elevated: 0 4px 12px rgba(33, 36, 32, 0.06), 0 20px 48px -12px rgba(33, 36, 32, 0.18);
+  /* Premium card shadow system (green-tinted, restrained) */
+  --shadow-card: 0 1px 2px rgba(23, 35, 28, 0.05), 0 8px 24px -10px rgba(22, 101, 52, 0.12);
+  --shadow-card-hover: 0 2px 8px rgba(23, 35, 28, 0.06), 0 14px 34px -10px rgba(22, 101, 52, 0.18);
+  --shadow-elevated: 0 6px 16px rgba(23, 35, 28, 0.06), 0 22px 48px -14px rgba(22, 101, 52, 0.2);
 
   /* Glass system (kept for backward compat) */
-  --glass-bg: color-mix(in oklab, var(--surface) 60%, transparent);
-  --glass-border: color-mix(in oklab, var(--surface) 70%, transparent);
-  --glass-strong-bg: var(--surface);
-  --glass-strong-border: var(--border);
-  --glass-shadow: 0 1px 2px rgba(29, 43, 37, 0.04), 0 4px 14px -8px rgba(29, 43, 37, 0.14);
+  --glass-bg: color-mix(in oklab, var(--surface) 72%, transparent);
+  --glass-border: color-mix(in oklab, #dce9df 70%, white 30%);
+  --glass-strong-bg: color-mix(in oklab, var(--surface) 92%, #f0fdf4 8%);
+  --glass-strong-border: #dce9df;
+  --glass-shadow: 0 1px 2px rgba(23, 35, 28, 0.04), 0 8px 24px -12px rgba(22, 101, 52, 0.16);
 
   --shadow-soft:
-    0 1px 2px color-mix(in oklab, oklch(0.24 0.02 200) 6%, transparent),
-    0 8px 24px -8px color-mix(in oklab, oklch(0.24 0.02 200) 12%, transparent);
-  --shadow-ember: 0 10px 40px -10px color-mix(in oklab, var(--primary) 45%, transparent);
+    0 1px 2px rgba(23, 35, 28, 0.05),
+    0 10px 28px -12px rgba(22, 101, 52, 0.14);
+  --shadow-ember: 0 10px 36px -12px rgba(22, 101, 52, 0.28);
 
   --gradient-warm:
-    radial-gradient(
-      120% 80% at 0% 0%,
-      color-mix(in oklab, var(--butter) 14%, transparent) 0%,
-      transparent 55%
-    ),
-    radial-gradient(
-      100% 70% at 100% 100%,
-      color-mix(in oklab, var(--periwinkle) 9%, transparent) 0%,
-      transparent 50%
-    );
-  --gradient-ember: linear-gradient(135deg, #761c26, #651821);
-  --gradient-teal: linear-gradient(135deg, #0f3d3a, #0b302e);
+    radial-gradient(120% 80% at 0% 0%, rgba(95, 168, 122, 0.14) 0%, transparent 55%),
+    radial-gradient(100% 70% at 100% 100%, rgba(22, 101, 52, 0.08) 0%, transparent 52%),
+    linear-gradient(180deg, #f8faf9 0%, #f4f8f6 100%);
+  --gradient-ember: linear-gradient(135deg, #1b7a43, #166534);
+  --gradient-teal: linear-gradient(135deg, #166534, #14532d);
 
   /* ── Zentro typography system ─────────────────────────────────────────
      Manrope = UI (≈95%). Instrument Serif = rare editorial accents.
@@ -228,80 +221,80 @@
 }
 
 .dark {
-  --background: #131e1a;
-  --foreground: #f4eee0;
+  --background: #101a16;
+  --foreground: #edf7f1;
   --ink: var(--foreground);
-  --mist: #24352d;
-  --surface: #1c2b24;
-  --surface-elevated: #283c32;
+  --mist: #1a2a23;
+  --surface: #16231d;
+  --surface-elevated: #1d2f27;
 
   --card: var(--surface);
   --card-foreground: var(--foreground);
   --popover: var(--surface);
   --popover-foreground: var(--foreground);
 
-  --primary: #a2c6ac;
-  --primary-hover: #b0cfb9;
-  --primary-active: #94b69c;
-  --primary-foreground: #172b20;
+  --primary: #34a56a;
+  --primary-hover: #4bb67e;
+  --primary-active: #2b8f5a;
+  --primary-foreground: #f4fbf7;
 
-  --secondary: #213839;
-  --secondary-hover: #263e3f;
-  --secondary-foreground: #f7efe2;
+  --secondary: #1a3328;
+  --secondary-hover: #214033;
+  --secondary-foreground: #dcfce7;
 
   --muted: var(--mist);
-  --muted-foreground: #bbbfb0;
+  --muted-foreground: #a7b8ae;
 
-  --accent: #2b4035;
-  --accent-foreground: var(--foreground);
+  --accent: #1f3a2d;
+  --accent-foreground: #dcfce7;
 
-  /* Legacy warm accent → dark Bordeaux */
-  --ember: #a94b57;
-  --ember-soft: rgba(169, 75, 87, 0.16);
+  /* Legacy warm accent → green accent in dark mode */
+  --ember: #34a56a;
+  --ember-soft: rgba(52, 165, 106, 0.14);
 
-  --bordeaux: #a94b57;
-  --bordeaux-hover: #b95b66;
-  --bordeaux-soft: rgba(169, 75, 87, 0.16);
+  --bordeaux: #2f8f5a;
+  --bordeaux-hover: #4bb67e;
+  --bordeaux-soft: rgba(52, 165, 106, 0.14);
 
-  --olive: #899a60;
-  --olive-hover: #97a96f;
-  --olive-soft: rgba(137, 154, 96, 0.16);
+  --olive: #86efac;
+  --olive-hover: #bbf7d0;
+  --olive-soft: rgba(134, 239, 172, 0.14);
 
-  --periwinkle: #aeb4cc;
-  --periwinkle-soft: rgba(174, 180, 204, 0.14);
+  --periwinkle: #86efac;
+  --periwinkle-soft: rgba(134, 239, 172, 0.12);
 
-  --butter: #e8ce85;
-  --butter-strong: #f2dfa4;
-  --butter-soft: rgba(232, 206, 133, 0.16);
+  --butter: #bbf7d0;
+  --butter-strong: #86efac;
+  --butter-soft: rgba(187, 247, 208, 0.12);
 
-  --gold: #d9b95e;
-  --gold-soft: rgba(217, 185, 94, 0.18);
-  --oat: #213839;
+  --gold: #86efac;
+  --gold-soft: rgba(134, 239, 172, 0.16);
+  --oat: #1a3328;
 
   /* The ticket stays paper-light in dark mode (the QR needs a light ground). */
-  --ticket-bg: #f7f0e1;
-  --ticket-ink: #0f3d3a;
-  --ticket-muted: #6b6a64;
-  --ticket-line: rgba(215, 176, 74, 0.7);
+  --ticket-bg: #f7fdf9;
+  --ticket-ink: #14532d;
+  --ticket-muted: #5f7268;
+  --ticket-line: rgba(22, 163, 74, 0.32);
 
   /* Semantic states */
-  --success: #899a60;
-  --warning: #c99a54;
-  --danger: #c25b5f;
-  --info: #aeb4cc;
+  --success: #4ade80;
+  --warning: #facc15;
+  --danger: #f87171;
+  --info: #5eead4;
 
-  --destructive: #c25b5f;
-  --destructive-foreground: #f7efe2;
+  --destructive: #f87171;
+  --destructive-foreground: #1a1212;
 
-  --border: #35473d;
-  --input: #53685b;
-  --ring: #a2c6ac;
+  --border: #2a3d34;
+  --input: #395247;
+  --ring: #34a56a;
 
-  --chart-1: var(--primary);
-  --chart-2: #a94b57;
-  --chart-3: #899a60;
-  --chart-4: #aeb4cc;
-  --chart-5: #e8ce85;
+  --chart-1: #34a56a;
+  --chart-2: #5fa87a;
+  --chart-3: #2f8f5a;
+  --chart-4: #7fc79f;
+  --chart-5: #cfe8d8;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px -8px rgba(0, 0, 0, 0.4);
   --shadow-card-hover: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px -6px rgba(0, 0, 0, 0.5);
@@ -310,8 +303,8 @@
   /* Glass system (dark mode) */
   --glass-bg: color-mix(in oklab, white 4%, transparent);
   --glass-border: color-mix(in oklab, white 8%, transparent);
-  --glass-strong-bg: var(--surface);
-  --glass-strong-border: var(--border);
+  --glass-strong-bg: color-mix(in oklab, var(--surface) 92%, #102017 8%);
+  --glass-strong-border: #2a3d34;
   --glass-shadow:
     0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
     0 10px 40px -12px color-mix(in oklab, black 50%, transparent),
@@ -320,75 +313,68 @@
   --shadow-soft:
     0 1px 2px color-mix(in oklab, black 20%, transparent),
     0 8px 24px -8px color-mix(in oklab, black 40%, transparent);
-  --shadow-ember: 0 10px 40px -10px color-mix(in oklab, var(--primary) 25%, transparent);
+  --shadow-ember: 0 10px 40px -10px rgba(52, 165, 106, 0.2);
 
   --gradient-warm:
-    radial-gradient(
-      120% 80% at 0% 0%,
-      color-mix(in oklab, var(--primary) 18%, transparent) 0%,
-      transparent 55%
-    ),
-    radial-gradient(
-      100% 70% at 100% 100%,
-      color-mix(in oklab, var(--bordeaux) 12%, transparent) 0%,
-      transparent 50%
-    );
-  --gradient-ember: linear-gradient(135deg, #a94b57, #832f3b);
-  --gradient-teal: linear-gradient(135deg, #6fa29a, #5d9189);
+    radial-gradient(120% 80% at 0% 0%, rgba(52, 165, 106, 0.14) 0%, transparent 55%),
+    radial-gradient(100% 70% at 100% 100%, rgba(22, 101, 52, 0.14) 0%, transparent 50%);
+  --gradient-ember: linear-gradient(135deg, #2f8f5a, #166534);
+  --gradient-teal: linear-gradient(135deg, #166534, #14532d);
 }
 
-/* Restore the café palette for customer routes without changing the merchant or POS theme. */
+/* Zentro Theme on customer routes too (keeps same identity across app). */
 html:is([data-customer-ui], :has([data-customer-shell])) {
   --radius: 1rem;
-  --brand-primary: #0f3d3a;
-  --brand-primary-hover: #0b302e;
-  --brand-primary-active: #082725;
-  --brand-on-primary: #fff9f0;
+  --brand-primary: #166534;
+  --brand-primary-hover: #14532d;
+  --brand-primary-active: #0f3f24;
+  --brand-on-primary: #ffffff;
 
-  --background: #fbf7ef;
-  --foreground: #172a2b;
-  --mist: #efe8dd;
-  --surface: #fffdf9;
-  --muted-foreground: #74746f;
-  --accent: #f3e7d5;
-  --border: #eae3d6;
-  --input: #f2ece2;
-  --ring: rgba(15, 61, 58, 0.35);
+  --background: #f8faf9;
+  --foreground: #17231c;
+  --mist: #eef5f1;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --muted-foreground: #5f6f67;
+  --accent: #e8f7ee;
+  --border: #dce9df;
+  --input: #d2e3d8;
+  --ring: rgba(22, 101, 52, 0.32);
 
-  --glass-strong-bg: color-mix(in oklab, var(--surface) 78%, transparent);
-  --glass-strong-border: color-mix(in oklab, var(--surface) 85%, transparent);
+  --glass-strong-bg: color-mix(in oklab, var(--surface) 92%, #edf7f1 8%);
+  --glass-strong-border: #dce9df;
   --glass-shadow:
     0 1px 0 0 color-mix(in oklab, white 80%, transparent) inset,
-    0 10px 40px -12px color-mix(in oklab, oklch(0.24 0.02 200) 16%, transparent),
-    0 2px 6px -2px color-mix(in oklab, oklch(0.24 0.02 200) 8%, transparent);
-  --splash-background: #faf9f5;
-  --splash-ink: #073f4b;
+    0 10px 36px -14px rgba(22, 101, 52, 0.16),
+    0 2px 8px -2px rgba(23, 35, 28, 0.06);
+  --splash-background: #f8faf9;
+  --splash-ink: #166534;
 }
 
 html.dark:is([data-customer-ui], :has([data-customer-shell])) {
-  --background: #122122;
-  --foreground: #f7efe2;
-  --mist: #192d2e;
-  --surface: #192d2e;
-  --surface-elevated: #213839;
-  --primary: #6fa29a;
-  --primary-hover: #82b0a9;
-  --primary-active: #5d9189;
-  --primary-foreground: #102322;
-  --muted: #213839;
-  --muted-foreground: #b5b3aa;
-  --accent: #213839;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: #213839;
-  --ring: rgba(111, 162, 154, 0.5);
-  --glass-strong-bg: #192d2e;
-  --glass-strong-border: oklch(1 0 0 / 8%);
+  --background: #101a16;
+  --foreground: #edf7f1;
+  --mist: #1a2a23;
+  --surface: #16231d;
+  --surface-elevated: #1d2f27;
+  --primary: #34a56a;
+  --primary-hover: #4bb67e;
+  --primary-active: #2b8f5a;
+  --primary-foreground: #f4fbf7;
+  --muted: #1a2a23;
+  --muted-foreground: #a7b8ae;
+  --accent: #1f3a2d;
+  --border: #2a3d34;
+  --input: #395247;
+  --ring: rgba(52, 165, 106, 0.45);
+  --glass-strong-bg: color-mix(in oklab, var(--surface) 92%, #102017 8%);
+  --glass-strong-border: #2a3d34;
   --glass-shadow:
     0 1px 0 0 color-mix(in oklab, white 6%, transparent) inset,
     0 10px 40px -12px color-mix(in oklab, black 50%, transparent),
     0 2px 6px -2px color-mix(in oklab, black 30%, transparent);
-  --splash-background: #122122;
-  --splash-ink: #f7efe2;
+  --splash-background: #101a16;
+  --splash-ink: #d7efe0;
 }
 
 @layer base {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Armchair, Loader2, ReceiptText, Search } from "lucide-react";
+import { ArrowRight, ArrowLeft, Armchair, Loader2, ReceiptText, Search } from "lucide-react";
 import { useDebouncedValue } from "@/shared/hooks/use-debounce";
 import { formatCurrency } from "@/shared/lib/currency";
+import { Pagination } from "@/shared/components/Pagination";
 import { posGetSavedOrder, posListOrdersPaged, type PosOrder, type PosOrdersPage } from "../api";
 import { orderNumber } from "../offline/documents";
 import { useOnlineStatus } from "../offline/hooks";
@@ -202,6 +203,8 @@ export default function UnpaidBillsPanel({ onBack }: { onBack: () => void }) {
                           {table ? order : null}
                           {table && bill.customer_name ? " · " : null}
                           {bill.customer_name || (!table ? "Walk-in" : null)}
+                          {" · "}
+                          {new Date(bill.created_at).toLocaleString("en-MY", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </span>
                       <span className="flex w-24 max-w-[48%] shrink-0 items-center gap-2 self-stretch border-l border-dashed border-border pl-2.5 min-[400px]:w-28">
@@ -235,27 +238,17 @@ export default function UnpaidBillsPanel({ onBack }: { onBack: () => void }) {
           </p>
         )}
       </div>
-      {isOnline && result && result.total_pages > 1 && (
-        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-4 text-sm">
-          <button
-            type="button"
-            onClick={() => loadPage(page - 1)}
-            disabled={page === 1}
-            className="min-h-[44px] font-bold text-primary disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <span className="text-muted-foreground">
-            {page} / {result.total_pages}
-          </span>
-          <button
-            type="button"
-            onClick={() => loadPage(page + 1)}
-            disabled={page >= result.total_pages}
-            className="min-h-[44px] font-bold text-primary disabled:opacity-40"
-          >
-            Next
-          </button>
+      {isOnline && result && (
+        <footer className="shrink-0 border-t border-border bg-card px-4 pb-3">
+          <Pagination
+            page={page}
+            totalPages={result.total_pages}
+            onPage={loadPage}
+            totalCount={result.count}
+            pageSize={pageSize}
+            noun={result.count === 1 ? "bill" : "bills"}
+            className="mt-3"
+          />
         </footer>
       )}
       {selected && (

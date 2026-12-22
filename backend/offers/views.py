@@ -13,7 +13,21 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, F, OuterRef, Prefetch, Q, Sum
+from django.db.models.functions import Cast, Coalesce
+from django.db.models import (
+    Case,
+    Exists,
+    F,
+    FloatField,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -122,18 +136,59 @@ def live_public_offers(now=None):
         .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now))
         .filter(Q(max_claims__isnull=True) | Q(claims_count__lt=F("max_claims")))
         .select_related("merchant", "merchant__primary_category", "benefit")
-        .prefetch_related(*CAMPAIGN_PREFETCH)
+        .prefetch_related("merchant__photos", *CAMPAIGN_PREFETCH)
     )
 
 
 # ── Customer: discovery ───────────────────────────────────────────────────────
+
+def _ordered_offers(qs, sort, now=None):
+    """Apply a Discover sort to the live offer queryset."""
+    now = now or timezone.now()
+    if sort == "popular":
+        return qs.annotate(
+            popularity=F("claims_count") + F("redemptions_count"),
+        ).order_by("-popularity", "-published_at", "-id")
+    if sort == "discount":
+        return qs.annotate(
+            discount_sort=Case(
+                When(benefit__kind=PromotionBenefit.KIND_PERCENT, then=Cast("benefit__value", FloatField())),
+                default=Value(0.0),
+                output_field=FloatField(),
+            ),
+            popularity=F("claims_count") + F("redemptions_count"),
+        ).order_by("-discount_sort", "-popularity", "-published_at", "-id")
+    if sort == "trending":
+        since = (now - timedelta(days=6)).date()
+        trend = (
+            PromotionDailyStats.objects.filter(campaign=OuterRef("pk"), date__gte=since)
+            .values("campaign")
+            .annotate(
+                score=Sum("views") + Sum("claims") * 3 + Sum("redemptions") * 5,
+            )
+            .values("score")
+        )
+        return qs.annotate(
+            trending_score=Coalesce(Subquery(trend, output_field=IntegerField()), Value(0)),
+            popularity=F("claims_count") + F("redemptions_count"),
+        ).order_by("-trending_score", "-popularity", "-published_at", "-id")
+    if sort == "recommended":
+        return qs.annotate(
+            popularity=F("claims_count") + F("redemptions_count"),
+        ).order_by("-is_featured", "-popularity", "-published_at", "-id")
+    # latest (and distance when coordinates are absent)
+    return qs.order_by("-published_at", "-id")
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def offer_list(request):
     """
     GET /api/offers/?q=&category=&city=&area=&merchant=&lat=&lng=&radius_km=&limit=&offset=
-    Public offers from approved merchants. With lat/lng: within radius, nearest first.
+    &featured=1&sort=recommended|distance|popular|discount|latest|trending
+
+    Public offers from approved merchants. With lat/lng: within radius, nearest
+    first unless another sort is requested.
     """
     params = request.query_params
     qs = live_public_offers()
@@ -159,6 +214,12 @@ def offer_list(request):
             qs = qs.filter(merchant_id=int(params["merchant"]))
         except ValueError:
             return Response({"error": "merchant must be an id."}, status=status.HTTP_400_BAD_REQUEST)
+    if str(params.get("featured") or "").lower() in ("1", "true", "yes"):
+        qs = qs.filter(is_featured=True)
+
+    sort = (params.get("sort") or "").strip().lower()
+    if sort not in ("", "recommended", "distance", "popular", "discount", "latest", "trending"):
+        sort = ""
 
     try:
         limit = min(max(int(params.get("limit", 30)), 1), PAGE_MAX)
@@ -183,17 +244,22 @@ def offer_list(request):
             lng_delta = radius / (KM_PER_DEGREE_LAT * cos_lat)
             if -180 <= lng - lng_delta and lng + lng_delta <= 180:
                 qs = qs.filter(merchant__longitude__gte=lng - lng_delta, merchant__longitude__lte=lng + lng_delta)
+        effective_sort = sort or "distance"
+        ordered = qs if effective_sort == "distance" else _ordered_offers(qs, effective_sort)
         ranked = []
-        for campaign in qs[:2000]:
+        for campaign in ordered[:2000]:
             d = _haversine_km(lat, lng, float(campaign.merchant.latitude), float(campaign.merchant.longitude))
             if d <= radius:
                 distances[campaign.id] = d
                 ranked.append(campaign)
-        ranked.sort(key=lambda c: (distances[c.id], c.id))
+        if effective_sort == "distance":
+            ranked.sort(key=lambda c: (distances[c.id], c.id))
         count = len(ranked)
         page = ranked[offset: offset + limit]
     else:
-        qs = qs.order_by("-published_at", "-id")
+        if sort == "distance":
+            sort = ""
+        qs = _ordered_offers(qs, sort)
         count = qs.count()
         page = list(qs[offset: offset + limit])
 
@@ -242,7 +308,7 @@ def _visible_campaign(pk, request):
     try:
         campaign = (
             PromotionCampaign.objects.select_related("merchant", "merchant__primary_category", "benefit")
-            .prefetch_related(*CAMPAIGN_PREFETCH).get(pk=pk)
+            .prefetch_related("merchant__photos", *CAMPAIGN_PREFETCH).get(pk=pk)
         )
     except PromotionCampaign.DoesNotExist:
         return None

@@ -203,7 +203,7 @@ export function MenuPage() {
                   </div>
                 )}
                 <Link
-                  to="/stores"
+                  to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
                   className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Change café <ArrowRight className="size-3" aria-hidden="true" />

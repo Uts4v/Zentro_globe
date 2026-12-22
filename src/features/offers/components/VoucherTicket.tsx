@@ -61,7 +61,7 @@ export function VoucherTicket({
               name={offer.merchant.name}
               logoUrl={offer.merchant.logo_url}
               size={40}
-              className={cn("bg-[#0f3d3a] text-[#fff9f0]", !active && "grayscale")}
+              className={cn("bg-primary text-primary-foreground", !active && "grayscale")}
             />
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold leading-tight">{offer.merchant.name}</p>

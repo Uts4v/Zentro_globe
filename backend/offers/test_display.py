@@ -79,3 +79,53 @@ class SearchTests(OffersFixture, TestCase):
         self.assertEqual(self.search("coke"), [drinks.id])
         self.assertEqual(sorted(self.search("café")), sorted([drinks.id, other.id]))
         self.assertEqual(self.search("nothing-like-this"), [])
+
+
+class DiscoverOfferTests(OffersFixture, TestCase):
+    def ids(self, **params):
+        resp = self.client_for().get("/api/offers/", params)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return [o["id"] for o in resp.data["results"]]
+
+    def test_featured_filter_and_discount_percent(self):
+        featured = self.make_campaign(value=D("25"), title="Featured")
+        other = self.make_campaign("amount_off", value=D("10"), title="Other")
+        featured.is_featured = True
+        featured.save(update_fields=["is_featured"])
+        self.assertEqual(self.ids(featured="1"), [featured.id])
+        data = self.client_for().get(f"/api/offers/{featured.id}/").data
+        self.assertEqual(data["discount_percent"], 25.0)
+        self.assertTrue(data["is_featured"])
+        self.assertIsNone(self.client_for().get(f"/api/offers/{other.id}/").data["discount_percent"])
+
+    def test_sort_popular_discount_and_recommended(self):
+        low = self.make_campaign(value=D("10"), title="Low")
+        high = self.make_campaign(value=D("40"), title="High")
+        self.make_campaign("amount_off", value=D("100"), title="Amount")
+        low.claims_count = 10
+        low.save(update_fields=["claims_count"])
+        high.is_featured = True
+        high.save(update_fields=["is_featured"])
+        self.assertEqual(self.ids(sort="popular")[0], low.id)
+        self.assertEqual(self.ids(sort="discount")[0], high.id)
+        self.assertEqual(self.ids(sort="recommended")[0], high.id)
+        self.assertEqual(len(self.ids(sort="latest")), 3)
+
+    def test_sort_trending_uses_last_week_stats(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import PromotionDailyStats
+        quiet = self.make_campaign(value=D("10"), title="Quiet")
+        hot = self.make_campaign(value=D("10"), title="Hot")
+        PromotionDailyStats.objects.create(
+            campaign=hot, date=timezone.localdate() - timedelta(days=1), views=5, claims=2, redemptions=1,
+        )
+        self.assertEqual(self.ids(sort="trending")[0], hot.id)
+        self.assertIn(quiet.id, self.ids(sort="trending"))
+
+    def test_offer_merchant_card_has_cover(self):
+        from merchants.models import MerchantPhoto
+        MerchantPhoto.objects.create(merchant=self.merchant, image_url="https://cdn.test/store.jpg", display_order=0)
+        offer = self.make_campaign(value=D("10"))
+        data = self.client_for().get(f"/api/offers/{offer.id}/").data
+        self.assertEqual(data["merchant"]["cover_url"], "https://cdn.test/store.jpg")

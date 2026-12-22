@@ -220,6 +220,14 @@ export default function IncomingOrdersPanel() {
           {incomingOrders.map((order) => {
             const isExpanded = expandedId === order.id;
             const createdAgo = order.created_at ? formatTimeAgo(order.created_at) : "";
+            const createdAtLabel = order.created_at
+              ? new Date(order.created_at).toLocaleString("en-MY", {
+                  day: "2-digit",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "";
             const hasCustomer = !!order.customer;
             const isLinking = linkingOrderId === order.id;
             const tableName = order.table_name_snapshot?.trim();
@@ -262,7 +270,7 @@ export default function IncomingOrdersPanel() {
                     <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {createdAgo}
+                        {createdAtLabel ? `${createdAtLabel} · ${createdAgo}` : createdAgo}
                       </span>
                       <span className="flex items-center gap-1 capitalize">
                         <Utensils className="h-3 w-3" />

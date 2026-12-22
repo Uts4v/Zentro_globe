@@ -52,18 +52,30 @@ from config.media_utils import UploadValidationError, validate_pdf_upload
 
 from .ai.gemini_scanner import MenuScanError, extract_menu, parse_menu, sniff_menu_upload
 
-from .models import MerchantProfile, MenuItem, MerchantTable, MenuCategory, MenuOptionGroup, MenuOption
+from .models import (
+    MerchantProfile,
+    MerchantPhoto,
+    MenuItem,
+    MerchantTable,
+    MenuCategory,
+    MenuOptionGroup,
+    MenuOption,
+)
+from .hours import merchant_is_open_now
 from .serializers import (
     MenuItemSerializer,
     MenuItemEditorSerializer,
     MerchantProfileSerializer,
     MerchantPublicSerializer,
     MerchantDiscoverySerializer,
+    MerchantPhotoSerializer,
     MenuCategorySerializer,
     MenuOptionSerializer,
     MenuOptionGroupSerializer,
     PublicMenuItemSerializer,
 )
+from offers.views import live_public_offers
+from offers.serializers import describe_badge, describe_benefit
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -73,6 +85,18 @@ def _get_merchant(user) -> MerchantProfile:
         return user.merchant_profile
     except MerchantProfile.DoesNotExist:
         raise PermissionError("No merchant profile found for this user.")
+
+
+MAX_MERCHANT_PHOTOS = 8
+
+
+def _invalidate_merchant_cache(merchant: MerchantProfile) -> None:
+    """Public merchant payloads are cached; keep edits visible immediately."""
+    cache.delete_many([
+        "zentro:merchants_list",
+        f"zentro:pk:{merchant.pk}",
+        f"zentro:slug:{merchant.slug}",
+    ])
 
 
 def _generate_qr(slug: str, request) -> str:
@@ -108,7 +132,10 @@ def merchant_list(request):
     data = cache.get_or_set(
         "zentro:merchants_list",
         lambda: MerchantPublicSerializer(
-            MerchantProfile.objects.filter(is_approved=True).order_by("business_name")[:200],
+            MerchantProfile.objects.filter(is_approved=True)
+            .select_related("primary_category")
+            .prefetch_related("photos")
+            .order_by("business_name")[:200],
             many=True,
         ).data,
         120,
@@ -134,29 +161,31 @@ def _parse_float(value):
 @permission_classes([AllowAny])
 def merchant_discovery_nearby(request):
     """
-    GET /api/merchants/nearby/?lat=<float>&lng=<float>[&radius_km=<float>]
-    Public discovery feed for the map + nearby list.
+    GET /api/merchants/nearby/?lat=&lng=[&radius_km=][&q=][&category=][&open=1][&has_offers=1][&sort=]
 
-    Returns approved merchants that have a map location within `radius_km`
-    (default 25, max 100) of the caller, nearest first, each with
-    `distance_km`. A location is required — without one there is nothing
-    "nearby" to rank, and falling back to an arbitrary list would show cafés
-    from somewhere unrelated to the user.
+    Public discovery feed for the map + nearby list. With coordinates, returns
+    approved merchants within `radius_km` (default 25, max 100), ranked by
+    distance by default. Without coordinates, an area/search/category query is
+    required so customers can still browse when location is unavailable.
     """
-    user_lat = _parse_float(request.query_params.get("lat"))
-    user_lng = _parse_float(request.query_params.get("lng"))
-    if user_lat is None or user_lng is None:
+    params = request.query_params
+    user_lat = _parse_float(params.get("lat"))
+    user_lng = _parse_float(params.get("lng"))
+    has_lat = "lat" in params
+    has_lng = "lng" in params
+    if has_lat != has_lng or (has_lat and (user_lat is None or user_lng is None)):
         return Response(
-            {"error": "lat and lng query parameters are required and must be numbers."},
+            {"error": "lat and lng query parameters must both be numbers."},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    if not (-90 <= user_lat <= 90 and -180 <= user_lng <= 180):
-        return Response(
-            {"error": "lat must be between -90 and 90, lng between -180 and 180."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    if user_lat is not None:
+        if not (-90 <= user_lat <= 90 and -180 <= user_lng <= 180):
+            return Response(
+                {"error": "lat must be between -90 and 90, lng between -180 and 180."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-    radius_param = request.query_params.get("radius_km")
+    radius_param = params.get("radius_km")
     radius_km = DISCOVERY_DEFAULT_RADIUS_KM
     if radius_param is not None:
         radius_km = _parse_float(radius_param)
@@ -167,38 +196,147 @@ def merchant_discovery_nearby(request):
             )
         radius_km = min(radius_km, DISCOVERY_MAX_RADIUS_KM)
 
-    merchants = MerchantProfile.objects.filter(
-        is_approved=True, latitude__isnull=False, longitude__isnull=False
+    q = (params.get("q") or "").strip()[:80]
+    city = (params.get("city") or "").strip()
+    area = (params.get("area") or "").strip()
+    category = (params.get("category") or "").strip()
+    open_only = str(params.get("open") or "").lower() in ("1", "true", "yes")
+    has_offers_only = str(params.get("has_offers") or "").lower() in ("1", "true", "yes")
+    sort = (params.get("sort") or "").strip().lower()
+    if sort not in ("", "distance", "featured", "offers", "name", "recommended"):
+        sort = ""
+
+    try:
+        limit = min(max(int(params.get("limit", DISCOVERY_MAX_RESULTS)), 1), DISCOVERY_MAX_RESULTS)
+    except (TypeError, ValueError):
+        return Response({"error": "limit must be a number."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if user_lat is None and not any((q, city, area, category, open_only, has_offers_only)):
+        return Response(
+            {"error": "lat and lng query parameters are required and must be numbers."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    merchants = (
+        MerchantProfile.objects.filter(is_approved=True)
+        .select_related("primary_category")
+        .prefetch_related("photos")
     )
+    if user_lat is not None:
+        merchants = merchants.filter(latitude__isnull=False, longitude__isnull=False)
+        lat_delta = radius_km / _KM_PER_DEGREE_LAT
+        merchants = merchants.filter(
+            latitude__gte=user_lat - lat_delta, latitude__lte=user_lat + lat_delta
+        )
+        cos_lat = math.cos(math.radians(user_lat))
+        if cos_lat > 0.01:
+            lng_delta = radius_km / (_KM_PER_DEGREE_LAT * cos_lat)
+            if -180 <= user_lng - lng_delta and user_lng + lng_delta <= 180:
+                merchants = merchants.filter(
+                    longitude__gte=user_lng - lng_delta, longitude__lte=user_lng + lng_delta
+                )
+    if city:
+        merchants = merchants.filter(city__iexact=city)
+    if area:
+        merchants = merchants.filter(area__iexact=area)
+    if category:
+        merchants = merchants.filter(
+            Q(primary_category__slug=category) | Q(primary_category__parent__slug=category)
+        )
+    if q:
+        merchants = merchants.filter(
+            Q(business_name__icontains=q)
+            | Q(address__icontains=q)
+            | Q(business_type__icontains=q)
+            | Q(primary_category__name__icontains=q)
+            | Q(city__icontains=q)
+            | Q(area__icontains=q)
+        )
 
-    # Cheap bounding-box prefilter in SQL; the exact haversine check below
-    # trims the corners. Skip the longitude bound near the poles or when the
-    # box would wrap the antimeridian.
-    lat_delta = radius_km / _KM_PER_DEGREE_LAT
-    merchants = merchants.filter(
-        latitude__gte=user_lat - lat_delta, latitude__lte=user_lat + lat_delta
-    )
-    cos_lat = math.cos(math.radians(user_lat))
-    if cos_lat > 0.01:
-        lng_delta = radius_km / (_KM_PER_DEGREE_LAT * cos_lat)
-        if -180 <= user_lng - lng_delta and user_lng + lng_delta <= 180:
-            merchants = merchants.filter(
-                longitude__gte=user_lng - lng_delta, longitude__lte=user_lng + lng_delta
-            )
+    ranked_pairs = []
+    if user_lat is not None:
+        for merchant in merchants:
+            d = _haversine_km(user_lat, user_lng, float(merchant.latitude), float(merchant.longitude))
+            if d <= radius_km:
+                ranked_pairs.append((d, merchant))
+    else:
+        ranked_pairs = [(None, merchant) for merchant in merchants]
 
-    distances = {}
-    for m in merchants:
-        d = _haversine_km(user_lat, user_lng, float(m.latitude), float(m.longitude))
-        if d <= radius_km:
-            distances[m.id] = (d, m)
+    if not ranked_pairs:
+        return Response([])
 
-    ranked = sorted(distances.values(), key=lambda pair: (pair[0], pair[1].business_name.lower()))
-    ranked = ranked[:DISCOVERY_MAX_RESULTS]
+    if open_only:
+        ranked_pairs = [(d, m) for d, m in ranked_pairs if merchant_is_open_now(m)]
 
+    merchant_ids = [m.id for _, m in ranked_pairs]
+    offer_counts = {}
+    top_offers = {}
+    if merchant_ids:
+        now = timezone.now()
+        offers = (
+            live_public_offers(now)
+            .filter(merchant_id__in=merchant_ids)
+            .select_related("merchant", "benefit")
+            .order_by("-published_at", "-id")
+        )
+        for offer in offers:
+            offer_counts[offer.merchant_id] = offer_counts.get(offer.merchant_id, 0) + 1
+            bucket = top_offers.setdefault(offer.merchant_id, [])
+            if len(bucket) < 2:
+                bucket.append({
+                    "id": offer.id,
+                    "title": offer.title,
+                    "badge": describe_badge(offer),
+                    "summary": describe_benefit(offer),
+                    "benefit_kind": getattr(getattr(offer, "benefit", None), "kind", None),
+                    "ends_at": offer.ends_at.isoformat() if offer.ends_at else None,
+                    "image_url": offer.image_url or None,
+                })
+
+    if has_offers_only:
+        ranked_pairs = [(d, m) for d, m in ranked_pairs if offer_counts.get(m.id, 0) > 0]
+
+    def distance_key(d):
+        return d if d is not None else 10**9
+
+    effective_sort = sort or ("distance" if user_lat is not None else "featured")
+    if effective_sort == "distance" and user_lat is not None:
+        key = lambda pair: (distance_key(pair[0]), pair[1].business_name.lower())
+    elif effective_sort == "name":
+        key = lambda pair: pair[1].business_name.lower()
+    elif effective_sort == "offers":
+        key = lambda pair: (
+            -offer_counts.get(pair[1].id, 0),
+            distance_key(pair[0]),
+            pair[1].business_name.lower(),
+        )
+    elif effective_sort == "featured":
+        key = lambda pair: (
+            not pair[1].is_featured,
+            -offer_counts.get(pair[1].id, 0),
+            distance_key(pair[0]),
+            pair[1].business_name.lower(),
+        )
+    else:
+        key = lambda pair: (
+            not pair[1].is_featured,
+            -offer_counts.get(pair[1].id, 0),
+            distance_key(pair[0]),
+            pair[1].business_name.lower(),
+        )
+
+    ranked_pairs.sort(key=key)
+    ranked_pairs = ranked_pairs[:limit]
+    ranked_merchants = [m for _, m in ranked_pairs]
+    distances = {m.id: d for d, m in ranked_pairs if d is not None}
     serializer = MerchantDiscoverySerializer(
-        [m for _, m in ranked],
+        ranked_merchants,
         many=True,
-        context={"distances": {m.id: d for d, m in ranked}},
+        context={
+            "distances": distances,
+            "offer_counts": offer_counts,
+            "top_offers": top_offers,
+        },
     )
     return Response(serializer.data)
 
@@ -208,7 +346,11 @@ def merchant_discovery_nearby(request):
 def merchant_detail(request, pk):
     """GET /api/merchants/<id>/ — single merchant detail (public)."""
     try:
-        merchant = MerchantProfile.objects.get(pk=pk)
+        merchant = (
+            MerchantProfile.objects.select_related("primary_category")
+            .prefetch_related("photos")
+            .get(pk=pk)
+        )
     except MerchantProfile.DoesNotExist:
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
     return Response(
@@ -225,7 +367,11 @@ def merchant_detail(request, pk):
 def merchant_by_slug(request, slug):
     """GET /api/merchants/slug/<slug>/ — public merchant page by slug."""
     try:
-        merchant = MerchantProfile.objects.get(slug=slug, is_approved=True)
+        merchant = (
+            MerchantProfile.objects.select_related("primary_category")
+            .prefetch_related("photos")
+            .get(slug=slug, is_approved=True)
+        )
     except MerchantProfile.DoesNotExist:
         pending = MerchantProfile.objects.filter(slug=slug, is_approved=False).first()
         if pending:
@@ -289,7 +435,90 @@ def merchant_update(request):
         instance.qr_code = _generate_qr(instance.slug, request)
         instance.save(update_fields=["qr_code"])
 
+    _invalidate_merchant_cache(instance)
     return Response(MerchantProfileSerializer(instance).data)
+
+
+# ── Merchant store photos ─────────────────────────────────────────────────────
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def merchant_photos(request):
+    """GET/POST /api/merchants/me/photos/ — list or add a store gallery photo."""
+    try:
+        merchant = _get_merchant(request.user)
+    except PermissionError as e:
+        return Response({"error": str(e)}, status=status.HTTP_403_FORBIDDEN)
+
+    if request.method == "GET":
+        return Response(MerchantPhotoSerializer(merchant.photos.all(), many=True).data)
+
+    if merchant.photos.count() >= MAX_MERCHANT_PHOTOS:
+        return Response(
+            {"error": f"You can upload up to {MAX_MERCHANT_PHOTOS} store photos."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    serializer = MerchantPhotoSerializer(data=request.data)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    last = merchant.photos.order_by("-display_order").values_list("display_order", flat=True).first()
+    photo = serializer.save(merchant=merchant, display_order=(last or 0) + 1)
+    _invalidate_merchant_cache(merchant)
+    return Response(MerchantPhotoSerializer(photo).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def merchant_photo_detail(request, pk):
+    """PATCH/DELETE /api/merchants/me/photos/<id>/ — update or remove a photo."""
+    try:
+        merchant = _get_merchant(request.user)
+    except PermissionError as e:
+        return Response({"error": str(e)}, status=status.HTTP_403_FORBIDDEN)
+
+    photo = merchant.photos.filter(pk=pk).first()
+    if photo is None:
+        return Response({"error": "Photo not found."}, status=status.HTTP_404_NOT_FOUND)
+    if request.method == "DELETE":
+        photo.delete()
+        _invalidate_merchant_cache(merchant)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    serializer = MerchantPhotoSerializer(photo, data=request.data, partial=True)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer.save()
+    _invalidate_merchant_cache(merchant)
+    return Response(MerchantPhotoSerializer(photo).data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def merchant_photos_reorder(request):
+    """POST /api/merchants/me/photos/reorder/ {ids: [...]} — set cover/order."""
+    try:
+        merchant = _get_merchant(request.user)
+    except PermissionError as e:
+        return Response({"error": str(e)}, status=status.HTTP_403_FORBIDDEN)
+
+    raw_ids = request.data.get("ids")
+    if not isinstance(raw_ids, list):
+        return Response({"error": "ids must be a list of photo ids."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        ids = [int(value) for value in raw_ids]
+    except (TypeError, ValueError):
+        return Response({"error": "ids must be a list of photo ids."}, status=status.HTTP_400_BAD_REQUEST)
+    existing = list(merchant.photos.values_list("id", flat=True))
+    if sorted(ids) != sorted(existing):
+        return Response(
+            {"error": "ids must include every photo exactly once."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    with db_transaction.atomic():
+        for index, photo_id in enumerate(ids):
+            MerchantPhoto.objects.filter(pk=photo_id, merchant=merchant).update(display_order=index)
+    _invalidate_merchant_cache(merchant)
+    return Response(MerchantPhotoSerializer(merchant.photos.all(), many=True).data)
 
 
 @api_view(["POST"])

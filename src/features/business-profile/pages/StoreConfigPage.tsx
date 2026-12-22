@@ -5,19 +5,19 @@ import { merchantApi } from "@/features/merchant-management/api/merchants";
 import {
   type MerchantProfile,
   type MembershipCardDesign,
+  type OpeningHour,
 } from "@/shared/types/api.types";
 import { merchantCardDesignApi } from "@/features/cards/api/cards";
 import { useAuth } from "@/shared/lib/auth";
 
 import { sameLatLng, toLatLng, type LatLng } from "@/features/store-locator/lib/geo";
 
-
-
 import { toast } from "sonner";
 import { QRSection } from "../components/StoreConfigQrSection";
 
 import { Field } from "../components/StoreConfigField";
 import { StoreConfigImages } from "../components/StoreConfigImages";
+import { MerchantGalleryManager } from "../components/MerchantGalleryManager";
 import { StoreThemeSettings } from "../components/StoreThemeSettings";
 import { StorefrontPreview } from "../components/StorefrontPreview";
 import { MembershipCardDesktopPreview } from "../components/MembershipCardDesktopPreview";
@@ -47,6 +47,7 @@ export function StoreConfigPage() {
     latitude: "" as string,
     longitude: "" as string,
     store_theme_color: "",
+    opening_hours: [] as OpeningHour[],
   });
 
   const [cardDesign, setCardDesign] = useState<Partial<MembershipCardDesign>>({
@@ -86,6 +87,7 @@ export function StoreConfigPage() {
         latitude: data.latitude ?? "",
         longitude: data.longitude ?? "",
         store_theme_color: data.store_theme_color || "",
+        opening_hours: data.opening_hours ?? [],
       });
     } catch (err) {
       setError("Could not load your store profile.");
@@ -126,6 +128,7 @@ export function StoreConfigPage() {
         banner_url: form.banner_url,
         is_open: form.is_open,
         store_theme_color: form.store_theme_color,
+        opening_hours: form.opening_hours,
       };
       if (form.latitude !== "" && form.longitude !== "") {
         payload.latitude = form.latitude;
@@ -145,6 +148,7 @@ export function StoreConfigPage() {
         latitude: updated.latitude ?? "",
         longitude: updated.longitude ?? "",
         store_theme_color: updated.store_theme_color || "",
+        opening_hours: updated.opening_hours ?? [],
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -155,7 +159,7 @@ export function StoreConfigPage() {
     }
   };
 
-  const updateField = (field: string, value: string | boolean) =>
+  const updateField = (field: string, value: string | boolean | OpeningHour[]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
   const PATTERN_MAP: Record<string, string> = {
@@ -320,6 +324,8 @@ export function StoreConfigPage() {
       <QRSection profile={profile} onRegenerate={fetchProfile} />
 
       <StoreConfigImages merchantId={merchantId} form={form} updateField={updateField} />
+
+      <MerchantGalleryManager merchantId={merchantId} />
 
       {/* Theme section */}
       <StoreThemeSettings form={form} updateField={updateField} />

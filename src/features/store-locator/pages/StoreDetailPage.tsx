@@ -87,7 +87,7 @@ export function StoreDetailPage() {
       <MobileShell>
         <TopBar
           right={
-            <Link to="/stores" className="glass grid h-9 w-9 place-items-center rounded-full">
+            <Link to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }} className="glass grid h-9 w-9 place-items-center rounded-full">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           }
@@ -104,7 +104,7 @@ export function StoreDetailPage() {
       <MobileShell>
         <TopBar
           right={
-            <Link to="/stores" className="glass grid h-9 w-9 place-items-center rounded-full">
+            <Link to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }} className="glass grid h-9 w-9 place-items-center rounded-full">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           }
@@ -138,7 +138,7 @@ export function StoreDetailPage() {
       <TopBar
         title={merchant.business_name}
         right={
-          <Link to="/stores" className="glass grid h-9 w-9 place-items-center rounded-full">
+          <Link to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }} className="glass grid h-9 w-9 place-items-center rounded-full">
             <ArrowLeft className="h-4 w-4" />
           </Link>
         }

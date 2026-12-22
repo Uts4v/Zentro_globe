@@ -176,7 +176,7 @@ export function LandingOffers() {
               <Gift className="h-4 w-4" /> Browse special offers
             </Link>
             <Link
-              to="/stores"
+              to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
               className="inline-flex h-12 items-center gap-2 rounded-full border border-[#d6e7dd] bg-[#f7fcf9] px-6 text-sm font-semibold text-[#16382b] transition-colors hover:bg-[#eaf6f0]"
             >
               <Compass className="h-4 w-4 text-ember" /> Explore cafés
