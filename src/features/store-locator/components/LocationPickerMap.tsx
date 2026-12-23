@@ -6,17 +6,21 @@ import { useEffect } from "react";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { cn } from "@/shared/lib/utils";
 import type { LatLng } from "../lib/geo";
 import { MAP_TILES } from "../lib/mapTiles";
 
 const pinIcon = L.divIcon({
   className: "",
   html: `<div style="
-    width:30px;height:30px;border-radius:9999px 9999px 9999px 0;transform:rotate(-45deg);
-    background:#16a34a;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.25);
-  "></div>`,
-  iconSize: [30, 30],
-  iconAnchor: [15, 30],
+    display:flex;align-items:center;justify-content:center;
+    width:36px;height:36px;border-radius:9999px 9999px 9999px 0;transform:rotate(-45deg);
+    background:#166534;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,.28);
+  "><span style="
+    width:9px;height:9px;border-radius:9999px;background:white;
+  "></span></div>`,
+  iconSize: [36, 36],
+  iconAnchor: [18, 36],
 });
 
 export interface LocationPickerMapProps {
@@ -44,9 +48,35 @@ function TapToPlace({ onPick }: { onPick: (point: LatLng) => void }) {
   return null;
 }
 
+function SyncMapSize() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+    let frame = 0;
+    const scheduleInvalidate = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => map.invalidateSize());
+    };
+
+    scheduleInvalidate();
+    const observer = new ResizeObserver(scheduleInvalidate);
+    observer.observe(container);
+    window.addEventListener("orientationchange", scheduleInvalidate);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("orientationchange", scheduleInvalidate);
+    };
+  }, [map]);
+
+  return null;
+}
+
 export function LocationPickerMap({ value, focusKey, onPick, className }: LocationPickerMapProps) {
   return (
-    <div className={className}>
+    <div className={cn("location-picker-map relative isolate z-0 w-full", className)}>
       <MapContainer
         center={[value.lat, value.lng]}
         zoom={17}
@@ -59,6 +89,7 @@ export function LocationPickerMap({ value, focusKey, onPick, className }: Locati
           maxZoom={MAP_TILES.maxZoom}
         />
         <FocusOnValue value={value} focusKey={focusKey} />
+        <SyncMapSize />
         <TapToPlace onPick={onPick} />
         <Marker
           position={[value.lat, value.lng]}
