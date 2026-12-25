@@ -315,6 +315,30 @@ class MerchantProfile(models.Model):
         help_text="Account or display name printed under the QR",
     )
 
+    # ── Discover / storefront ─────────────────────────────────────────────────
+    opening_hours = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Weekly opening hours, one entry per day: "
+            '[{"day": 0, "closed": false, "open": "09:00", "close": "18:00"}]. '
+            "Day 0 is Monday. Empty means hours are not configured."
+        ),
+    )
+    is_featured = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Curated merchant shown in the Featured merchants section of Discover.",
+    )
+    brand = models.ForeignKey(
+        "Brand",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="branches",
+        help_text="Optional brand this storefront belongs to as a branch.",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -349,11 +373,11 @@ class MerchantProfile(models.Model):
         from pos.models import PosPayment
 
         selectable = [k for k, _ in PosPayment.METHOD_CHOICES if k != PosPayment.METHOD_SPLIT]
-        if not self.payment_methods_configured:
-            return selectable
-
         stored = self.accepted_payment_methods
-        if not isinstance(stored, (list, tuple)):
+        # Older merchant settings saved the selection without setting the flag.
+        if not isinstance(stored, (list, tuple)) or (
+            not self.payment_methods_configured and not stored
+        ):
             return selectable
         chosen = [k for k in stored if k in selectable]
         # Preserve METHOD_CHOICES order so the UI never reorders itself based on
@@ -396,6 +420,113 @@ class MerchantProfile(models.Model):
 
     def __str__(self):
         return self.business_name
+
+
+class Brand(models.Model):
+    """A merchant-owned brand that groups multiple storefront branches."""
+
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=140, unique=True)
+    description = models.TextField(blank=True, default="")
+    logo_url = models.URLField(blank=True, default="")
+    banner_url = models.URLField(blank=True, default="")
+    theme_color = models.CharField(
+        max_length=7,
+        blank=True,
+        default="",
+        help_text="Optional hex accent color for the public brand page, e.g. #1e293b.",
+    )
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="owned_brand",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "brands"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class BrandInvitation(models.Model):
+    """Invitation from a brand owner to link an existing branch storefront."""
+
+    STATUS_PENDING = "pending"
+    STATUS_ACCEPTED = "accepted"
+    STATUS_DECLINED = "declined"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_ACCEPTED, "Accepted"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="invitations")
+    merchant = models.ForeignKey(
+        MerchantProfile,
+        on_delete=models.CASCADE,
+        related_name="brand_invitations",
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_brand_invitations",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+    )
+    responded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "brand_invitations"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["merchant"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_brand_invitation_per_merchant",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["brand", "status"], name="brand_invit_brand_stat_idx"),
+            models.Index(fields=["merchant", "status"], name="brand_invit_merch_stat_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.brand.name} → {self.merchant.business_name} ({self.status})"
+
+
+class MerchantPhoto(models.Model):
+    """A real store photo shown in the customer store gallery and Discover cards."""
+
+    merchant = models.ForeignKey(
+        MerchantProfile, on_delete=models.CASCADE, related_name="photos",
+    )
+    image_url = models.URLField(max_length=500)
+    caption = models.CharField(max_length=120, blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "merchant_photos"
+        ordering = ["display_order", "id"]
+        indexes = [
+            models.Index(fields=["merchant", "display_order"], name="merchant_photo_order_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.merchant.business_name} photo #{self.pk or 'new'}"
 
 
 class MenuCategory(models.Model):

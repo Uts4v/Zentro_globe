@@ -14,6 +14,9 @@ urlpatterns = [
     path("me/",                  views.merchant_me,             name="merchant-me"),
     path("me/update/",           views.merchant_update,         name="merchant-update"),
     path("me/regenerate-qr/",    views.merchant_regenerate_qr,  name="merchant-regenerate-qr"),
+    path("me/photos/",           views.merchant_photos,         name="merchant-photos"),
+    path("me/photos/reorder/",   views.merchant_photos_reorder, name="merchant-photos-reorder"),
+    path("me/photos/<int:pk>/",  views.merchant_photo_detail,   name="merchant-photo-detail"),
     path("analytics/",           views.merchant_analytics,      name="merchant-analytics"),
 # ── Public merchant pages ─────────────────────────────────────────────────
     path("",                     views.merchant_list,           name="merchant-list"),
@@ -63,10 +66,4 @@ urlpatterns = [
     path("pdf-menu/", views.merchant_pdf_menu, name="merchant-pdf-menu"),
     path("public/<slug:slug>/pdf-menu/<str:public_token>/file/", views.public_pdf_menu_file, name="public-pdf-menu-file"),
     path("public/<slug:slug>/pdf-menu/<str:public_token>/", views.public_pdf_menu, name="public-pdf-menu"),
-
-    # ── Public merchant pages ─────────────────────────────────────────────────
-    path("",                     views.merchant_list,           name="merchant-list"),
-    path("slug/<slug:slug>/",    views.merchant_by_slug,        name="merchant-by-slug"),
-    path("<int:pk>/",            views.merchant_detail,         name="merchant-detail"),
-    path("<int:pk>/menu/",       views.merchant_menu,           name="merchant-public-menu"),
 ]

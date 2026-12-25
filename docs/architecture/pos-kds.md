@@ -2,7 +2,7 @@
 
 > Evidence: `backend/pos/*`, `backend/orders/preparation*`, `src/features/pos/*`
 > (screens + api + store + offline), `src/features/preparation/*`,
-> `src/routes/pos*.tsx`, `src/routes/merchant.preparation.tsx`,
+> `src/router/routes/pos*.tsx`, `src/router/routes/merchant.preparation.tsx`,
 > `src/features/pos/printing/*` (KOT ticket), `src/features/pos/offline/*`.
 
 ## Two operator surfaces, one realtime model

@@ -1,8 +1,8 @@
 # Pricing — Zentro (domain: order money)
 
 > Status: **implemented (pricing v1)**. Code: `backend/orders/pricing/`, frontend preview
-> `src/lib/pricing/preview.ts`. Tests: `orders/test_pricing_engine.py`,
-> `orders/test_pricing_flows.py`, `src/lib/pricing/preview.test.ts` (`npm run test:pricing`).
+> `src/shared/lib/pricing/preview.ts`. Tests: `orders/test_pricing_engine.py`,
+> `orders/test_pricing_flows.py`, `src/shared/lib/pricing/preview.test.ts` (`npm run test:pricing`).
 
 ## 1. One authority for money
 
@@ -101,7 +101,7 @@ Item tax classes: `standard`, `exempt`, `zero_rated` (`MenuItem.tax_class`, snap
 
 ## 5. Frontend preview
 
-`src/lib/pricing/preview.ts` is a line-for-line port of the engine using BigInt minor
+`src/shared/lib/pricing/preview.ts` is a line-for-line port of the engine using BigInt minor
 units. The POS uses it through `usePosCartPricing()` (cart panel, payment sheet, mobile
 cart button). It runs the same golden vectors as the backend
 (`backend/orders/pricing/vectors.json`), so preview and server cannot drift silently.

@@ -1,8 +1,8 @@
 # AI Architecture — Zentro (domain: ai_core)
 
 > Evidence: `backend/ai_core/*` (api, providers, gateway, routing/model_registry, services,
-> use_cases, tools, prompts, tasks), `src/features/ai/*`, `src/lib/api/ai.ts`,
-> `src/features/merchant-management/pages/MerchantStorePage` (AI waiter), `src/routes/merchant/store.tsx`
+> use_cases, tools, prompts, tasks), `src/features/ai/api/conversations.ts`,
+> `src/features/ai/pages/AIPage.tsx`, `src/router/routes/merchant.ai.tsx`.
 
 ## The AI sandwich — customer ↔ AI waiter ↔ (menu/cart/order/loyalty services)
 

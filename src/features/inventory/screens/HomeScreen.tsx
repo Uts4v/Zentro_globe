@@ -1,7 +1,6 @@
 // src/features/inventory/screens/HomeScreen.tsx
 // "What needs attention?" and "What do you want to do?" — tasks first,
 // no wall of analytics cards.
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
@@ -17,9 +16,11 @@ import {
   Truck,
   Upload,
 } from "lucide-react";
-import { inventoryApi, type InventoryStatus } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { Button } from "@/components/ui/button";
+import {
+  type InventoryStatus,
+} from "@/features/inventory/api/inventory";
+import { useAuth } from "@/shared/lib/auth";
+import { Button } from "@/shared/components/ui/button";
 import {
   ActionCard,
   EmptyState,
@@ -32,6 +33,7 @@ import {
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";
+import { useInventoryOverview } from "../hooks/useInventoryQueries";
 
 const h = copy.home;
 
@@ -40,10 +42,7 @@ export function HomeScreen() {
   const { user } = useAuth();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const overview = useQuery({
-    queryKey: ["inventory", "overview"],
-    queryFn: inventoryApi.overview,
-  });
+  const overview = useInventoryOverview();
   const firstName = root.staff?.name ?? (user as { first_name?: string } | null)?.first_name ?? "";
 
   const tasks = [

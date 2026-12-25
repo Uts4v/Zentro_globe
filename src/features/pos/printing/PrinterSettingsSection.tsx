@@ -47,26 +47,17 @@ import {
   type BridgePrinterDevice,
 } from "./print-bridge";
 import { testTicketToEscPos } from "./escpos";
-import { makeAgentInstallerBat } from "./agent-installer";
+import {
+  detectPrintHelperOs,
+  makeAgentInstallerBat,
+  makeMacAgentInstaller,
+  makeMacInstallCommand,
+  recommendedBrowserForPrinting,
+} from "./agent-installer";
 import type { TicketPaper } from "./ticket-style";
+import { printerFormDefaults, type PrinterFormValues } from "./defaults/printer.defaults";
 
 const DOC_TYPES: PrintDocType[] = ["kot", "bill", "zreport"];
-
-interface FormState {
-  editingId: string | null;
-  name: string;
-  connection: PrinterConnection;
-  address: string;
-  paper: TicketPaper;
-}
-
-const EMPTY_FORM: FormState = {
-  editingId: null,
-  name: "",
-  connection: "network",
-  address: "",
-  paper: "80mm",
-};
 
 const FIELD =
   "w-full rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink";
@@ -76,7 +67,7 @@ export function PrinterSettingsSection() {
   const [bridge, setBridge] = useState<"checking" | "online" | "offline">("checking");
   const [osPrinters, setOsPrinters] = useState<string[]>([]);
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<PrinterFormValues>(printerFormDefaults);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [devices, setDevices] = useState<BridgePrinterDevice[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -84,6 +75,9 @@ export function PrinterSettingsSection() {
   const [netHosts, setNetHosts] = useState<BridgeNetworkHost[]>([]);
   const [netSubnets, setNetSubnets] = useState<string[]>([]);
   const [netScanning, setNetScanning] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupMsg, setSetupMsg] = useState<string | null>(null);
+  const helperOs = detectPrintHelperOs();
 
   const persist = useCallback((next: PrinterSettings) => {
     setSettings(next);
@@ -116,45 +110,81 @@ export function PrinterSettingsSection() {
     }
   }, []);
 
-  const checkBridge = useCallback(async () => {
+  const checkBridge = useCallback(async (options?: { scan?: boolean }) => {
     setBridge("checking");
     const online = await bridgeStatus();
     setBridge(online ? "online" : "offline");
     if (online) {
       const names = await bridgeListPrinters();
       setOsPrinters(names);
-      // Hardware scan runs in the background — it must not delay the status dot.
-      void scanDevices();
+      if (options?.scan !== false) {
+        void scanDevices();
+      }
     }
   }, [scanDevices]);
 
   // localStorage is unavailable during SSR, so settings load after mount.
   useEffect(() => {
-    setSettings(loadPrinterSettings());
-    void checkBridge();
+    const loaded = loadPrinterSettings();
+    setSettings(loaded);
+    // Auto-check only for already-configured terminals to avoid surprising browser permission prompts.
+    if (loaded.printers.length > 0) {
+      void checkBridge();
+    } else {
+      setBridge("offline");
+    }
   }, [checkBridge]);
 
-  /** Generate and download the terminal's one-click agent installer locally. */
-  const downloadAgentInstaller = useCallback(() => {
+  // When setup panel is open, poll so user doesn't have to keep clicking Recheck.
+  useEffect(() => {
+    if (!setupOpen || bridge === "online") return;
+    const id = window.setInterval(() => {
+      void checkBridge({ scan: false });
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [setupOpen, bridge, checkBridge]);
+
+  /** Download the platform-specific installer for Zentro Print Helper. */
+  const downloadPrintHelper = useCallback(() => {
     try {
-      const bat = makeAgentInstallerBat(window.location.origin);
-      const blob = new Blob([bat], { type: "application/octet-stream" });
+      const isMac = helperOs === "mac";
+      const content = isMac
+        ? makeMacAgentInstaller(window.location.origin)
+        : makeAgentInstallerBat(window.location.origin);
+      const filename = isMac ? "setup-zentro-print-helper-mac.command" : "setup-print-agent.bat";
+      const blob = new Blob([content], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "setup-print-agent.bat";
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success("Downloaded setup-print-agent.bat — double-click it on this PC.");
+      toast.success(
+        isMac
+          ? "Setup file downloaded. If Mac blocks it, use the copy-paste command below."
+          : "Downloaded Windows setup file. Double-click it to finish setup.",
+      );
+      setSetupOpen(true);
     } catch (err) {
       toast.error(`Could not prepare the download: ${(err as Error).message}`);
+    }
+  }, [helperOs]);
+
+  const copyMacInstallCommand = useCallback(async () => {
+    try {
+      const cmd = makeMacInstallCommand(window.location.origin);
+      await navigator.clipboard.writeText(cmd);
+      setSetupMsg("Command copied. Open Terminal, paste it, press Enter, then click Recheck.");
+      toast.success("Install command copied.");
+    } catch {
+      setSetupMsg("Could not copy automatically. Please copy the command shown below.");
     }
   }, []);
 
   function startAdd() {
-    setForm(EMPTY_FORM);
+    setForm(printerFormDefaults);
     setFormOpen(true);
   }
 
@@ -273,7 +303,10 @@ export function PrinterSettingsSection() {
   return (
     <section className="rounded-2xl border border-border bg-card p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-foreground">Printers & Routing</h2>
+        <div>
+          <h2 className="text-sm font-bold text-foreground">Printers & Printing Setup</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Connect your receipt/kitchen printer once. Zentro will print automatically after that.</p>
+        </div>
         <div className="flex items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 text-xs font-medium ${
@@ -294,17 +327,17 @@ export function PrinterSettingsSection() {
               }`}
             />
             {bridge === "checking"
-              ? "Checking bridge…"
+              ? "Checking setup…"
               : bridge === "online"
-                ? "Print bridge online"
-                : "Print bridge offline"}
+                ? "Print Helper connected"
+                : "Print Helper not connected"}
           </span>
           <button
             type="button"
-            onClick={() => void checkBridge()}
+            onClick={() => void checkBridge({ scan: true })}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition hover:bg-muted"
-            aria-label="Recheck print bridge"
-            title="Recheck print bridge"
+            aria-label="Recheck print helper"
+            title="Recheck print helper"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${bridge === "checking" ? "animate-spin" : ""}`} />
           </button>
@@ -313,22 +346,78 @@ export function PrinterSettingsSection() {
 
       {bridge === "offline" && (
         <div className="mb-4 rounded-xl border border-amber-300/60 bg-amber-50 px-4 py-3">
-          <p className="text-xs text-amber-800">
-            Silent multi-printer printing needs the local print agent on this terminal. Until it's
-            installed, prints use the browser dialog as before.
+          <p className="text-sm font-semibold text-amber-900">Set up printing on this computer</p>
+          <p className="mt-1 text-xs text-amber-800">
+            For automatic receipt/KOT printing (no print popup), install Zentro Print Helper once.
+            Without it, Zentro will use the normal browser print dialog.
           </p>
-          <button
-            type="button"
-            onClick={downloadAgentInstaller}
-            className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-bold text-white transition hover:opacity-90"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download print agent (Windows)
-          </button>
-          <p className="mt-2 text-xs text-amber-800">
-            Run the downloaded <code className="font-semibold">setup-print-agent.bat</code> on this
-            PC, wait for "Done!", then click Recheck above. No admin rights or Python needed.
-          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={downloadPrintHelper}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground transition hover:bg-[var(--primary-hover)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {helperOs === "mac" ? "Download for Mac" : "Download for Windows"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void checkBridge({ scan: true })}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Recheck
+            </button>
+            <button
+              type="button"
+              onClick={() => setSetupOpen((v) => !v)}
+              className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+            >
+              {setupOpen ? "Hide steps" : "Show easy setup steps"}
+            </button>
+          </div>
+          {setupOpen && (
+            <div className="mt-3 rounded-lg bg-white/70 p-3 text-xs text-amber-900">
+              {helperOs === "mac" ? (
+                <div className="space-y-2">
+                  <p className="font-semibold">Easiest Mac setup (recommended)</p>
+                  <ol className="list-decimal space-y-1 pl-4">
+                    <li>Click <b>Copy Mac setup command</b>.</li>
+                    <li>Open <b>Terminal</b> on Mac (Command + Space, type Terminal).</li>
+                    <li>Paste the command and press <b>Enter</b>.</li>
+                    <li>Come back here and click <b>Recheck</b>.</li>
+                  </ol>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyMacInstallCommand()}
+                      className="inline-flex h-8 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Copy Mac setup command
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadPrintHelper}
+                      className="inline-flex h-8 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                    >
+                      Download setup file instead
+                    </button>
+                  </div>
+                  <p className="text-amber-800">Use <b>{recommendedBrowserForPrinting(helperOs)}</b> on Mac. If browser asks for local network permission, allow it.</p>
+                  {setupMsg && <p className="font-medium text-amber-900">{setupMsg}</p>}
+                </div>
+              ) : (
+                <ol className="list-decimal space-y-1 pl-4">
+                  <li>Click <b>Download for Windows</b>.</li>
+                  <li>Double-click the downloaded <code>setup-print-agent.bat</code> file.</li>
+                  <li>Wait for "Done!", then click <b>Recheck</b>.</li>
+                </ol>
+              )}
+              <p className="mt-2 text-amber-800">
+                After setup: Zentro will auto-detect printers. Choose your printer and press <b>Test</b>.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -444,14 +533,14 @@ export function PrinterSettingsSection() {
             </div>
             <p className="text-xs text-muted-foreground">
               {form.connection === "network"
-                ? "Find the printer's IP from its panel or router. Raw port 9100 is used automatically."
-                : "Pick from printers installed on this PC, or type a device path like /dev/usb/lp0."}
+                ? "Wi-Fi/LAN printer: enter printer IP (example: 192.168.1.50). Zentro uses port 9100 automatically."
+                : "USB printer: choose the printer name installed on this computer. On Mac, add the printer in System Settings first, then click Recheck/Scan."}
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={submitForm}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-4 text-xs font-bold text-white hover:opacity-90"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
               >
                 <Check className="h-3.5 w-3.5" />
                 {form.editingId ? "Update printer" : "Add printer"}
@@ -559,7 +648,7 @@ export function PrinterSettingsSection() {
                       onClick={() => void installDevice(device)}
                       disabled={!device.port || installingPort !== null}
                       title="Create a print queue for this printer, then add it in the app"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink px-2.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {installingPort === device.port ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -677,7 +766,7 @@ export function PrinterSettingsSection() {
                       onClick={() => toggleRouting(doc, printer.id)}
                       className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
                         selected
-                          ? "border-ink bg-ink text-white"
+                          ? "border-primary bg-primary text-primary-foreground"
                           : "border-border bg-background text-muted-foreground hover:bg-muted"
                       }`}
                     >

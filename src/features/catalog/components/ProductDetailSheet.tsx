@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Plus, X, ChevronRight, AlertCircle } from "lucide-react";
-import type { MenuOptionGroup, MenuSelection, MenuItemSelectable } from "@/lib/api/types";
-import { lineUnitPrice, fromPrice, baseDiscount } from "@/lib/menu-utils";
-import { formatCurrency } from "@/lib/currency";
+import type { MenuOptionGroup, MenuSelection, MenuItemSelectable } from "@/shared/types/api.types";
+import { lineUnitPrice, fromPrice, baseDiscount } from "@/shared/lib/menu-utils";
+import { formatCurrency } from "@/shared/lib/currency";
 
 export interface ProductDraft {
   itemId: string;
@@ -15,6 +15,8 @@ export interface ProductDraft {
 
 interface Props {
   open: boolean;
+  /** Render inside an existing dialog instead of opening a sheet. */
+  embedded?: boolean;
   item: MenuItemSelectable | null;
   currencySymbol: string;
   onClose: () => void;
@@ -64,6 +66,7 @@ function mergeSelections(
 
 export default function ProductDetailSheet({
   open,
+  embedded = false,
   item,
   currencySymbol,
   onClose,
@@ -105,13 +108,13 @@ export default function ProductDetailSheet({
   }, [open, item, groups, resetKey, initialQty, initialInstructions, initialSelections]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, embedded, onClose]);
 
   if (!open || !item) return null;
 
@@ -185,28 +188,38 @@ export default function ProductDetailSheet({
   const hasOptions = groups.length > 0;
 
   const sheet = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
+    <div
+      className={
+        embedded
+          ? "contents"
+          : "fixed inset-0 z-70 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
+      }
+    >
       <div
-        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]"
-        style={{ border: "1px solid var(--border)" }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-detail-title"
+        className={
+          embedded
+            ? "contents"
+            : "flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-border bg-background shadow-2xl sm:rounded-[28px]"
+        }
+        role={embedded ? undefined : "dialog"}
+        aria-modal={embedded ? undefined : true}
+        aria-labelledby={embedded ? undefined : "product-detail-title"}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative">
-          {item.image_url ? (
-            <div className="relative h-52 w-full sm:h-56">
-              <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-            </div>
-          ) : (
-            <div className="relative grid h-40 w-full place-items-center bg-mist text-7xl">
-              {item.emoji || "☕"}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
-            </div>
-          )}
+        <div className={embedded ? "hidden" : "relative"}>
+          {!embedded &&
+            (item.image_url ? (
+              <div className="relative h-52 w-full sm:h-56">
+                <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-linear-to-t from-black/50 to-transparent" />
+              </div>
+            ) : (
+              <div className="relative grid h-40 w-full place-items-center bg-mist text-7xl">
+                {item.emoji || "☕"}
+                <div className="absolute inset-0 bg-linear-to-t from-black/10 to-transparent" />
+              </div>
+            ))}
           <button
             onClick={onClose}
             className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-transform active:scale-90"
@@ -222,64 +235,73 @@ export default function ProductDetailSheet({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 pb-4 pt-5">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-            {item.category || "Menu"}
-          </p>
-          <h2
-            id="product-detail-title"
-            className="font-display mt-1 text-3xl leading-tight text-foreground"
-          >
-            {item.name}
-          </h2>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="font-display text-xl text-foreground">
-              {hasVariant && !selectedVariant ? "From " : ""}
-              {formatCurrency(shownPrice, currencySymbol, 0)}
-            </span>
-            {discount && (
-              <span className="text-sm text-muted-foreground line-through">
-                {formatCurrency(discount.original, currencySymbol, 0)}
-              </span>
-            )}
-            {discount?.percentLabel && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                {discount.percentLabel}
-              </span>
-            )}
-            {(item.dietary_tags?.length ?? 0) > 0 && (
-              <span className="flex flex-wrap gap-1">
-                {item.dietary_tags!.slice(0, 3).map((t) => (
-                  <span
-                    key={t}
-                    className="rounded-full bg-mist px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                  >
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
-                  </span>
-                ))}
-              </span>
-            )}
-          </div>
-          {item.short_description || item.description ? (
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {item.short_description || item.description}
+        <div
+          className={
+            embedded
+              ? "min-h-0 flex-1 overflow-y-auto px-4 py-3"
+              : "flex-1 overflow-y-auto px-5 pb-4 pt-5"
+          }
+        >
+          <div className={embedded ? "hidden" : undefined}>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+              {item.category || "Menu"}
             </p>
-          ) : null}
-          {(item.allergens?.length ?? 0) > 0 || item.calories != null ? (
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {item.calories != null && (
-                <span className="font-medium text-foreground">{item.calories} kCal</span>
+            <h2
+              id="product-detail-title"
+              className="font-display mt-1 text-3xl leading-tight text-foreground"
+            >
+              {item.name}
+            </h2>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="font-display text-xl text-foreground">
+                {hasVariant && !selectedVariant ? "From " : ""}
+                {formatCurrency(shownPrice, currencySymbol, 0)}
+              </span>
+              {discount && (
+                <span className="text-sm text-muted-foreground line-through">
+                  {formatCurrency(discount.original, currencySymbol, 0)}
+                </span>
               )}
-              {(item.allergens?.length ?? 0) > 0 && (
-                <span>
-                  <span className="font-medium text-foreground">Contains:</span>{" "}
-                  {item.allergens!.map((a) => a.charAt(0).toUpperCase() + a.slice(1)).join(", ")}
+              {discount?.percentLabel && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                  {discount.percentLabel}
+                </span>
+              )}
+              {(item.dietary_tags?.length ?? 0) > 0 && (
+                <span className="flex flex-wrap gap-1">
+                  {item.dietary_tags!.slice(0, 3).map((t) => (
+                    <span
+                      key={t}
+                      className="rounded-full bg-mist px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                    >
+                      {t.charAt(0).toUpperCase() + t.slice(1)}
+                    </span>
+                  ))}
                 </span>
               )}
             </div>
-          ) : null}
+            {item.short_description || item.description ? (
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {item.short_description || item.description}
+              </p>
+            ) : null}
+            {(item.allergens?.length ?? 0) > 0 || item.calories != null ? (
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                {item.calories != null && (
+                  <span className="font-medium text-foreground">{item.calories} kCal</span>
+                )}
+                {(item.allergens?.length ?? 0) > 0 && (
+                  <span>
+                    <span className="font-medium text-foreground">Contains:</span>{" "}
+                    {item.allergens!.map((a) => a.charAt(0).toUpperCase() + a.slice(1)).join(", ")}
+                  </span>
+                )}
+              </div>
+            ) : null}
+          </div>
+          {embedded && soldOut && <p className="mb-3 text-sm text-muted-foreground">Sold out</p>}
 
-          <div className="mt-5 space-y-5">
+          <div className={embedded ? "space-y-4" : "mt-5 space-y-5"}>
             {groups.some((g) => g.kind === "variant") && (
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Variants
@@ -411,6 +433,7 @@ export default function ProductDetailSheet({
             <div>
               <p className="mb-2 text-sm font-semibold text-foreground">Special instructions</p>
               <textarea
+                aria-label="Special instructions"
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 maxLength={500}
@@ -432,7 +455,13 @@ export default function ProductDetailSheet({
         </div>
 
         {/* Sticky add-to-cart */}
-        <div className="border-t border-border bg-card/80 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
+        <div
+          className={
+            embedded
+              ? "shrink-0 border-t border-border p-3"
+              : "border-t border-border bg-card/80 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm"
+          }
+        >
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
               <button
@@ -454,11 +483,15 @@ export default function ProductDetailSheet({
             <button
               onClick={handleAdd}
               disabled={soldOut}
-              className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-foreground text-sm font-semibold text-background transition-transform active:scale-[0.98] disabled:opacity-40"
+              className={
+                embedded
+                  ? "min-h-[44px] flex-1 rounded-md bg-primary px-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                  : "flex h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-foreground text-sm font-semibold text-background transition-transform active:scale-[0.98] disabled:opacity-40"
+              }
             >
               {submitLabel}
-              <ChevronRight className="h-4 w-4" />
-              <span className="font-display text-base">
+              {embedded ? " · " : <ChevronRight className="h-4 w-4" />}
+              <span className={embedded ? "numeric" : "font-display text-base"}>
                 {formatCurrency(total, currencySymbol, 0)}
               </span>
             </button>
@@ -467,6 +500,8 @@ export default function ProductDetailSheet({
       </div>
     </div>
   );
+
+  if (embedded) return sheet;
 
   // Portal into <body>: the sheet is mounted inside MobileShell's
   // `relative z-10` wrapper, which forms a stacking context and traps this

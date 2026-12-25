@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Camera, CheckCircle2, KeyRound, Loader2, ScanLine, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/lib/auth";
-import { safeUuid } from "@/lib/utils";
-import { formatCurrency } from "@/lib/currency";
+import { MerchantModal } from "@/shared/components/MerchantModal";
+import { Button } from "@/shared/components/ui/button";
+import { useAuth } from "@/shared/lib/auth";
+import { safeUuid } from "@/shared/lib/utils";
+import { formatCurrency } from "@/shared/lib/currency";
 import {
   counterRedeemApi,
   offerReasonText,
   type CounterRedemption,
   type PosOfferLookup,
-} from "@/lib/api/offers";
+} from "@/features/offers/api/offers";
 import { QrCameraScanner } from "../components/QrCameraScanner";
+import { useStorePinStatus } from "../hooks/useOfferQueries";
 
 /**
  * Confirm a customer's offer at the counter from any merchant phone or
@@ -257,13 +260,13 @@ export function MerchantRedeemPage() {
 
 function StorePinCard() {
   const queryClient = useQueryClient();
-  const status = useQuery({
-    queryKey: ["offers", "store-pin"],
-    queryFn: counterRedeemApi.pinStatus,
-  });
+  const status = useStorePinStatus();
   const [editing, setEditing] = useState(false);
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
+  const [confirmTurnOff, setConfirmTurnOff] = useState(false);
+  const [turningOff, setTurningOff] = useState(false);
+  const turningOffRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -292,11 +295,20 @@ function StorePinCard() {
   }
 
   async function turnOff() {
-    if (!window.confirm("Turn off PIN confirmation? Customers will need staff to scan their code."))
-      return;
-    await counterRedeemApi.clearPin();
-    toast.success("PIN confirmation turned off.");
-    queryClient.invalidateQueries({ queryKey: ["offers", "store-pin"] });
+    if (turningOffRef.current) return;
+    turningOffRef.current = true;
+    setTurningOff(true);
+    try {
+      await counterRedeemApi.clearPin();
+      toast.success("PIN confirmation turned off.");
+      await queryClient.invalidateQueries({ queryKey: ["offers", "store-pin"] });
+      setConfirmTurnOff(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't turn off PIN confirmation.");
+    } finally {
+      turningOffRef.current = false;
+      setTurningOff(false);
+    }
   }
 
   const enabled = status.data?.enabled;
@@ -370,7 +382,7 @@ function StorePinCard() {
           </button>
           {enabled && (
             <button
-              onClick={turnOff}
+              onClick={() => setConfirmTurnOff(true)}
               className="h-10 rounded-xl bg-mist px-4 text-sm font-semibold text-foreground"
             >
               Turn off
@@ -378,6 +390,26 @@ function StorePinCard() {
           )}
         </div>
       )}
+      <MerchantModal
+        isOpen={confirmTurnOff}
+        onClose={() => {
+          if (!turningOffRef.current) setConfirmTurnOff(false);
+        }}
+        title="Turn off PIN confirmation?"
+        description="Customers will need staff to scan their code."
+        size="max-w-sm"
+        dismissible={!turningOff}
+        closeOnBackdrop={false}
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={() => setConfirmTurnOff(false)} disabled={turningOff}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={turnOff} disabled={turningOff}>
+            {turningOff ? "Turning off…" : "Turn off"}
+          </Button>
+        </div>
+      </MerchantModal>
     </section>
   );
 }

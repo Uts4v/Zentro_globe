@@ -90,6 +90,10 @@ class PromotionCampaign(models.Model):
     redemptions_count = models.PositiveIntegerField(default=0)
 
     is_hidden_by_admin = models.BooleanField(default=False)
+    is_featured = models.BooleanField(
+        default=False, db_index=True,
+        help_text="Curated offer shown in the Featured section of Discover.",
+    )
     published_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

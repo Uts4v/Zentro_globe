@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { MessageCircle, X, Send, Loader2, ChevronRight } from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import { useSendMessage } from "../hooks";
+import { useAuth } from "@/shared/lib/auth";
+import { useSendMessage } from "../hooks/useAIConversations";
 
 export function ChatWidget() {
   const { merchantProfile } = useAuth();

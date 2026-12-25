@@ -1,8 +1,8 @@
+import { useJoinedMerchants } from "./hooks/useJoinedMerchants";
 // src/features/dashboard/JoinedMerchantsSection.tsx
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, ChevronRight, Gift, ShoppingBag } from "lucide-react";
-import { customerApi, type JoinedMerchant } from "@/lib/api";
+import { type JoinedMerchant } from "@/shared/types/api.types";
 
 function MerchantCard({ merchant }: { merchant: JoinedMerchant }) {
   return (
@@ -66,27 +66,7 @@ function MerchantCard({ merchant }: { merchant: JoinedMerchant }) {
 }
 
 export function JoinedMerchantsSection() {
-  const [merchants, setMerchants] = useState<JoinedMerchant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    customerApi
-      .joinedMerchants()
-      .then((data) => {
-        if (!cancelled) setMerchants(data);
-      })
-      .catch((e: any) => {
-        if (!cancelled) setError(e.message || "Failed to load your cafés");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { merchants, loading, error } = useJoinedMerchants();
 
   return (
     <section className="space-y-3">
@@ -108,7 +88,7 @@ export function JoinedMerchantsSection() {
           <p className="text-3xl">☕</p>
           <p className="mt-2 text-sm text-muted-foreground">You haven't joined any cafés yet.</p>
           <Link
-            to="/stores"
+            to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
             className="mt-4 inline-flex h-10 items-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground"
           >
             Discover cafés

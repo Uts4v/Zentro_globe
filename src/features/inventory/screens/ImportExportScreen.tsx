@@ -1,10 +1,9 @@
 // src/features/inventory/screens/ImportExportScreen.tsx
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Download, FileSpreadsheet, FileText, FileUp, Loader2 } from "lucide-react";
-import { inventoryApi } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { inventoryApi } from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ActionCard,
   ScreenHeader,
@@ -15,6 +14,7 @@ import { ImportWizard } from "@/features/inventory/screens/ImportWizard";
 import { useDownload } from "@/features/inventory/screens/ReportsScreen";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";
+import { useInventoryImportSessions } from "../hooks/useInventoryQueries";
 
 const x = copy.importExport;
 
@@ -37,11 +37,7 @@ export function ImportExportScreen() {
   );
   const { busy, download } = useDownload();
   const canImport = can(P.IMPORT);
-  const recent = useQuery({
-    queryKey: ["inventory", "imports"],
-    queryFn: inventoryApi.importSessions,
-    enabled: canImport,
-  });
+  const recent = useInventoryImportSessions(canImport);
 
   if (wizard) {
     return (

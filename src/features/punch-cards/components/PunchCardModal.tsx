@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { MerchantPunchCard } from "@/lib/api";
-import { Modal, FL, inputCls } from "@/components/LoyaltyShared";
+import { MerchantPunchCard } from "@/shared/types/api.types";
+import { FL, inputCls } from "@/shared/components/LoyaltyShared";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 import { Upload, Image as ImageIcon, Smile, Palette } from "lucide-react";
 
 const EMOJI_PRESETS = [
@@ -49,8 +50,13 @@ export function PunchCardModal({
   const previewFilled = 0;
 
   return (
-    <Modal title={initial ? "Edit punch card" : "New punch card"} onClose={onClose}>
-      <div className="space-y-4 max-h-[80vh] overflow-y-auto px-1 pb-1">
+    <MerchantModal
+      isOpen
+      title={initial ? "Edit punch card" : "New punch card"}
+      size="max-w-md"
+      onClose={onClose}
+    >
+      <div className="space-y-4 px-1 pb-1">
         {/* Live Preview */}
         <div
           className="rounded-3xl bg-white p-5 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
@@ -90,7 +96,7 @@ export function PunchCardModal({
                 return (
                   <div
                     key={i}
-                    className="w-[30px] h-[30px] rounded-full flex items-center justify-center text-[13px] font-medium"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-medium"
                     style={{
                       background: filled ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.75)",
                       backdropFilter: filled ? undefined : "blur(8px)",
@@ -219,7 +225,7 @@ export function PunchCardModal({
                     }}
                     className={`h-9 w-9 rounded-xl flex items-center justify-center text-lg transition-all ${
                       stampIcon === emoji
-                        ? "bg-ink text-white scale-110"
+                        ? "bg-primary text-primary-foreground scale-110"
                         : "bg-mist hover:bg-gray-200"
                     }`}
                   >
@@ -329,6 +335,6 @@ export function PunchCardModal({
           </button>
         </div>
       </div>
-    </Modal>
+    </MerchantModal>
   );
 }

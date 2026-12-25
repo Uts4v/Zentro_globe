@@ -10,7 +10,7 @@
 //     onBannerChange={(url) => setForm((f) => ({ ...f, banner_url: url }))}
 //   />
 
-import { ImageUploader } from "@/components/image-uploader";
+import { ImageUploader } from "@/shared/components/image-uploader";
 
 interface MerchantImageFieldsProps {
   merchantId: string;

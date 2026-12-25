@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, Loader2, ScanLine, Sparkles, Upload, X } from "lucide-react";
+import { FileText, Loader2, ScanLine, Sparkles, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { menuApi, type MenuScanResult } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { menuApi, type MenuScanResult } from "@/features/catalog/api/menu";
+import { MerchantModal } from "@/shared/components/MerchantModal";
+import { Button } from "@/shared/components/ui/button";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const ACCEPT_ATTR = ".jpg,.jpeg,.png,.webp,.pdf," + ACCEPTED_TYPES.join(",");
@@ -88,17 +89,6 @@ export function MenuScannerDialog({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open || scanning) return;
-    const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, scanning, onClose]);
-
-  if (!open) return null;
-
   function pick(next: File | undefined) {
     if (!next) return;
     const problem = validate(next);
@@ -123,36 +113,15 @@ export function MenuScannerDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm sm:items-center"
-      onClick={(e) => e.target === e.currentTarget && !scanning && onClose()}
+    <MerchantModal
+      isOpen={open}
+      onClose={onClose}
+      title="AI Menu Scanner"
+      description="Upload a photo or PDF of your menu. Items are added with their prices, sizes, add-ons, dietary tags, allergens and calories when the menu shows them."
+      dismissible={!scanning}
+      bodyClassName="flex flex-col overflow-hidden p-0 sm:p-0"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="menu-scanner-dialog-title"
-        className="glass-strong w-full max-w-lg rounded-t-3xl p-6 sm:rounded-3xl"
-      >
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <h2 id="menu-scanner-dialog-title" className="font-display text-2xl text-foreground">
-              AI Menu Scanner
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Upload a photo or PDF of your menu. Items are added with their prices, sizes, add-ons,
-              dietary tags, allergens and calories when the menu shows them.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={scanning}
-            aria-label="Close dialog"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mist text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
+      <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
         {scanning ? (
           <div
             role="status"
@@ -253,30 +222,25 @@ export function MenuScannerDialog({
             {error}
           </p>
         )}
-
-        <div className="mt-5 flex justify-end gap-2">
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={scanning}
-            className="h-11 rounded-2xl"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleScan}
-            disabled={!file || scanning}
-            className="h-11 rounded-2xl px-5"
-          >
-            {scanning ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ScanLine className="h-4 w-4" />
-            )}
-            {scanning ? "Scanning…" : "Upload & Scan Menu"}
-          </Button>
-        </div>
       </div>
-    </div>
+      <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border px-4 py-3 sm:px-6">
+        <Button
+          variant="outline"
+          onClick={onClose}
+          disabled={scanning}
+          className="h-11 rounded-2xl"
+        >
+          Cancel
+        </Button>
+        <Button onClick={handleScan} disabled={!file || scanning} className="h-11 rounded-2xl px-5">
+          {scanning ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ScanLine className="h-4 w-4" />
+          )}
+          {scanning ? "Scanning…" : "Upload & Scan Menu"}
+        </Button>
+      </div>
+    </MerchantModal>
   );
 }

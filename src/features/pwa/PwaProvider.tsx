@@ -1,25 +1,16 @@
 // src/features/pwa/PwaProvider.tsx
 import {
-  createContext,
-  useContext,
   useState,
   useEffect,
   useCallback,
   useMemo,
   type ReactNode,
 } from "react";
-import type { BeforeInstallPromptEvent, InstallPlatform, PwaState } from "./types";
+import type { BeforeInstallPromptEvent, InstallPlatform } from "./types";
 
-interface PwaContextValue extends PwaState {
-  promptInstall: () => Promise<boolean>;
-  dismissInstall: () => void;
-  applyUpdate: () => Promise<void>;
-}
+import { PwaContext, type PwaContextValue } from "./hooks/usePwa";
 
-const PwaContext = createContext<PwaContextValue | null>(null);
-
-const DISMISSED_KEY = "zentro_install_dismissed_at";
-const DISMISSED_COUNT_KEY = "zentro_install_dismiss_count";
+import { DISMISSED_KEY, DISMISSED_COUNT_KEY, getDismissCount } from "./install-dismissal";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
@@ -40,27 +31,6 @@ function getStandalone(): boolean {
     window.matchMedia("(display-mode: standalone)").matches ||
     (window.navigator as any).standalone === true
   );
-}
-
-function wasRecentlyDismissed(): boolean {
-  if (!isBrowser()) return false;
-  try {
-    const ts = localStorage.getItem(DISMISSED_KEY);
-    if (!ts) return false;
-    const elapsed = Date.now() - Number(ts);
-    return elapsed < 7 * 24 * 60 * 60 * 1000;
-  } catch {
-    return false;
-  }
-}
-
-function getDismissCount(): number {
-  if (!isBrowser()) return 0;
-  try {
-    return Number(localStorage.getItem(DISMISSED_COUNT_KEY) || "0");
-  } catch {
-    return 0;
-  }
 }
 
 export function PwaProvider({ children }: { children: ReactNode }) {
@@ -220,20 +190,4 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   );
 
   return <PwaContext.Provider value={value}>{children}</PwaContext.Provider>;
-}
-
-export function usePwa(): PwaContextValue {
-  const ctx = useContext(PwaContext);
-  if (!ctx) throw new Error("usePwa must be used within PwaProvider");
-  return ctx;
-}
-
-export function useInstallEligible(): boolean {
-  const { isInstalled, isStandalone, isInstallable } = usePwa();
-
-  if (isInstalled || isStandalone || !isInstallable) return false;
-  if (wasRecentlyDismissed()) return false;
-  if (getDismissCount() >= 3) return false;
-
-  return true;
 }

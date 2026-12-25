@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTransferHistory } from "../hooks/useTransferHistory";
 import { Loader2, ArrowUpRight, ArrowDownLeft } from "lucide-react";
-import { transferApi, type PointTransaction } from "@/lib/api";
 
 interface TransferHistoryProps {
   merchantId?: string;
@@ -8,17 +7,7 @@ interface TransferHistoryProps {
 }
 
 export function TransferHistory({ merchantId, refreshKey }: TransferHistoryProps) {
-  const [transactions, setTransactions] = useState<PointTransaction[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    transferApi
-      .customerList(merchantId)
-      .then((data) => setTransactions(data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [merchantId, refreshKey]);
+  const { transactions, loading } = useTransferHistory(merchantId, refreshKey);
 
   if (loading) {
     return (

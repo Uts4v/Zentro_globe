@@ -1,25 +1,25 @@
-// src/features/store-locator/pages/StoresPage.tsx
-import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import {
-  MapPin,
-  Phone,
+  Building2,
+  Clock,
+  List,
   Loader2,
-  ArrowRight,
+  Map as MapIcon,
   Search,
   SlidersHorizontal,
-  Coffee,
-  Leaf,
-  Croissant,
-  Percent,
-  Clock,
-  Compass,
   Sparkles,
+  Tag,
+  X,
 } from "lucide-react";
-import type { MerchantDiscoveryItem } from "@/lib/api";
-import { CafeDiscoveryMap } from "@/features/store-locator/pages/CafeDiscoveryMap";
+
+import { BrandImageWithFallback } from "@/features/brands/components/BrandImage";
+import { resolveBrandPinColor } from "@/features/brands/lib/brandColor";
+import { CafeDiscoveryMap } from "@/features/store-locator/components/CafeDiscoveryMap";
+import { MapStoreSheet } from "@/features/store-locator/components/MapStoreSheet";
 import { useUserLocation } from "@/features/store-locator/hooks/useUserLocation";
-import { useNearbyCafes } from "@/features/store-locator/hooks/useNearbyCafes";
+import { useDiscoveryCafes } from "@/features/store-locator/hooks/useNearbyCafes";
 import {
   LocationChip,
   LocationPrompt,
@@ -28,428 +28,1092 @@ import {
 import {
   DISCOVERY_RADIUS_KM,
   DISCOVERY_WIDE_RADIUS_KM,
-  formatDistance,
+  haversineKm,
+  toLatLng,
+  type MapSearchArea,
 } from "@/features/store-locator/lib/geo";
+import {
+  CafeGridCard,
+  FeaturedCard,
+  type DiscoveryItem,
+} from "@/features/store-locator/components/CafeDirectoryCards";
+import { offersApi, type OfferClaim, type PublicOffer } from "@/features/offers/api/offers";
+import { OfferCard } from "@/features/offers/components/OfferCard";
+import { VoucherModal } from "@/features/offers/components/VoucherModal";
+import { useClaimOffer, useOfferCategories } from "@/features/offers/hooks/useOffers";
+import { categoryIcon } from "@/features/offers/lib/categories";
+import { customerApi } from "@/features/customer-management/api/customer";
+import { useAuth } from "@/shared/lib/auth";
+import { useDebouncedValue } from "@/shared/hooks/use-debounce";
+import { Route } from "@/router/routes/stores";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
+import { cn } from "@/shared/lib/utils";
 
-// Fields your backend doesn't return yet — kept optional so real data can
-// be wired in later (see notes below the component) without breaking this UI.
-type DiscoveryItem = MerchantDiscoveryItem & {
-  rating?: number;
-  review_count?: number;
-  glow_points?: number;
-  banner_url?: string;
+type StoreSort = "distance" | "featured" | "offers" | "name" | "recommended";
+type OfferSort = "recommended" | "popular" | "discount" | "latest" | "trending";
+
+type StoreSearch = {
+  view: "list" | "map";
+  q?: string;
+  category?: string;
+  brand?: string;
+  merchant?: string;
+  sort?: StoreSort;
+  offerSort?: OfferSort;
+  radius?: number;
+  open?: boolean;
+  offers?: boolean;
+  branches?: boolean;
 };
 
-const FILTERS = [
-  { key: "nearby", label: "Nearby", icon: Compass },
-  { key: "coffee", label: "Coffee", icon: Coffee },
-  { key: "tea", label: "Tea", icon: Leaf },
-  { key: "bakery", label: "Bakery", icon: Croissant },
-  { key: "rewards", label: "Rewards", icon: Percent },
-  { key: "open", label: "Open Now", icon: Clock },
-] as const;
+const STORE_SORT_OPTIONS: Array<{ value: StoreSort | ""; label: string }> = [
+  { value: "", label: "Nearest" },
+  { value: "recommended", label: "Recommended" },
+  { value: "offers", label: "Most offers" },
+  { value: "name", label: "A–Z" },
+];
 
-type FilterKey = (typeof FILTERS)[number]["key"];
+const OFFER_SORT_OPTIONS: Array<{ value: OfferSort; label: string }> = [
+  { value: "recommended", label: "Recommended" },
+  { value: "popular", label: "Popular" },
+  { value: "discount", label: "Biggest discount" },
+  { value: "latest", label: "Newest" },
+];
+
+const RADII = [5, 10, 25, 50];
 
 function getGreeting() {
   const hour = new Date().getHours();
-  if (hour < 12) return { text: "Good Morning", emoji: "☀️" };
-  if (hour < 17) return { text: "Good Afternoon", emoji: "☀️" };
-  return { text: "Good Evening", emoji: "🌙" };
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
 }
 
-function distanceLabel(km: number | null) {
-  const d = formatDistance(km);
-  return d && `${d} away`;
-}
-
-/** Same number as the café's pin on the map. */
-function RankBadge({ rank, className = "" }: { rank: number; className?: string }) {
-  return (
-    <span
-      className={`grid h-6 w-6 place-items-center rounded-full bg-ink text-[11px] font-semibold text-primary-foreground ${className}`}
-      aria-label={`Map pin ${rank}`}
-    >
-      {rank}
-    </span>
-  );
-}
-
-function CafeImage({ store, className }: { store: DiscoveryItem; className: string }) {
-  const src = store.banner_url || store.logo_url;
-  if (src) {
-    return (
-      <div
-        className={className}
-        style={{
-          backgroundImage: `url(${src})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      />
-    );
-  }
-  return <div className={`${className} grid place-items-center bg-mist text-4xl`}>☕</div>;
-}
-
-function RatingBadge({ store }: { store: DiscoveryItem }) {
-  if (!store.rating) return null;
-  return (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-foreground">
-      <span className="text-ember">★</span> {store.rating.toFixed(1)}
-      {store.review_count != null && (
-        <span className="text-muted-foreground">({store.review_count})</span>
-      )}
-    </span>
-  );
-}
-
-function GlowPoints({ store }: { store: DiscoveryItem }) {
-  if (!store.glow_points) return null;
-  return (
-    <span className="inline-flex items-center gap-1 text-sm font-medium text-ember">
-      <Sparkles className="h-3.5 w-3.5" /> Earn {store.glow_points} Glow Points
-    </span>
-  );
-}
-
-function PhoneLink({ store, className }: { store: DiscoveryItem; className: string }) {
-  if (!store.phone) return null;
-  return (
-    <a
-      href={`tel:${store.phone}`}
-      onClick={(e) => e.stopPropagation()}
-      className={`${className} flex items-center gap-1.5 text-muted-foreground hover:text-foreground`}
-    >
-      <Phone className="h-3.5 w-3.5 shrink-0" />
-      <span>{store.phone}</span>
-    </a>
-  );
-}
-
-function FeaturedCard({ store, onOpen }: { store: DiscoveryItem; onOpen: () => void }) {
-  return (
-    <div className="glass-strong overflow-hidden rounded-3xl md:flex">
-      <div className="relative h-56 shrink-0 md:h-auto md:w-[42%]">
-        <CafeImage store={store} className="h-full w-full" />
-        <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 dark:bg-amber-500 py-1 pl-1 pr-3 text-xs font-semibold text-foreground">
-          <RankBadge rank={1} className="h-5 w-5 text-[10px]" /> Nearest to you
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col justify-between gap-5 p-6">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="font-display text-3xl leading-tight text-foreground">
-              {store.business_name}
-            </h2>
-            <RatingBadge store={store} />
-          </div>
-          {(store.address || store.distance_km !== null) && (
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {store.address}
-                {store.address && store.distance_km !== null && " · "}
-                {distanceLabel(store.distance_km)}
-              </span>
-            </p>
-          )}
-          <PhoneLink store={store} className="text-sm" />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
-          <div className="flex flex-col items-start gap-2">
-            <GlowPoints store={store} />
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-                store.is_open
-                  ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700"
-                  : "bg-mist text-muted-foreground"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${store.is_open ? "bg-emerald-500" : "bg-muted-foreground"}`}
-              />
-              {store.is_open ? "Open Now" : "Closed"}
-            </span>
-          </div>
-
-          <button
-            onClick={onOpen}
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-primary-foreground transition-transform active:scale-95"
-          >
-            Visit Café <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CafeGridCard({
-  store,
-  rank,
-  highlighted,
-  onOpen,
-  onHighlight,
+function OfferSection({
+  eyebrow,
+  title,
+  subtitle,
+  offers,
+  loading,
+  pendingId,
+  onGet,
+  action,
 }: {
-  store: DiscoveryItem;
-  rank: number;
-  highlighted: boolean;
-  onOpen: () => void;
-  onHighlight: (on: boolean) => void;
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  offers: PublicOffer[];
+  loading: boolean;
+  pendingId: number | null;
+  onGet: (offer: PublicOffer) => void;
+  action?: ReactNode;
 }) {
   return (
-    <div
-      onMouseEnter={() => onHighlight(true)}
-      onMouseLeave={() => onHighlight(false)}
-      className={`glass flex items-stretch gap-3 rounded-3xl p-3 transition-shadow ${highlighted ? "ring-2 ring-ember/40" : ""}`}
-    >
-      <div className="relative shrink-0">
-        <CafeImage store={store} className="h-full min-h-[104px] w-28 rounded-2xl" />
-        <RankBadge rank={rank} className="absolute left-2 top-2" />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
-        <div className="space-y-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate font-display text-lg leading-tight text-foreground">
-              {store.business_name}
-            </p>
-            <RatingBadge store={store} />
-          </div>
-          {(store.address || store.distance_km !== null) && (
-            <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-              <MapPin className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                {store.address}
-                {store.address && store.distance_km !== null && " · "}
-                {distanceLabel(store.distance_km)}
-              </span>
-            </p>
-          )}
-          <PhoneLink store={store} className="text-xs" />
+    <section className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ember">{eyebrow}</p>
+          <h2 className="font-display text-2xl leading-tight text-foreground sm:text-3xl">
+            {title}
+          </h2>
+          {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
-
-        <div className="flex items-end justify-between gap-2 pt-2">
-          <div className="flex flex-col items-start gap-1.5">
-            <GlowPoints store={store} />
-            <span
-              className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                store.is_open
-                  ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700"
-                  : "bg-mist text-muted-foreground"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${store.is_open ? "bg-emerald-500" : "bg-muted-foreground"}`}
-              />
-              {store.is_open ? "Open Now" : "Closed"}
-            </span>
-          </div>
-
-          <button
-            onClick={onOpen}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-primary-foreground transition-transform active:scale-90"
-            aria-label={`Open ${store.business_name}`}
-          >
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
+        {action}
       </div>
-    </div>
+      {loading ? (
+        <div className="glass flex items-center gap-3 rounded-3xl p-6 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading offers…
+        </div>
+      ) : offers.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {offers.map((offer) => (
+            <OfferCard
+              key={offer.id}
+              offer={offer}
+              onGet={() => onGet(offer)}
+              busy={pendingId === offer.id}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="glass rounded-3xl p-6">
+          <p className="font-medium text-foreground">No offers here right now</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Check back soon or explore all live offers.
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
 export function StoresPage() {
-  const { location, status, refreshing, refresh } = useUserLocation();
-  const [radiusKm, setRadiusKm] = useState(DISCOVERY_RADIUS_KM);
-  const { data: stores = [], isPending, isError, refetch } = useNearbyCafes(location, radiusKm);
-  const [search, setSearch] = useState("");
-  const [activeFilter, setActiveFilter] = useState<FilterKey>("nearby");
-  const [highlightedId, setHighlightedId] = useState<DiscoveryItem["id"] | null>(null);
+  const searchParams = Route.useSearch() as StoreSearch;
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isCustomer = user?.role === "customer";
+  const { location, status, refreshing, manual, refresh, setManualLocation } = useUserLocation();
+  const [searchInput, setSearchInput] = useState(searchParams.q ?? "");
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
+  const [highlightedId, setHighlightedId] = useState<DiscoveryItem["id"] | null>(null);
+  const [selectedId, setSelectedId] = useState<DiscoveryItem["id"] | null>(null);
+  const [mapArea, setMapArea] = useState<MapSearchArea | null>(null);
+  const [fitToken, setFitToken] = useState(0);
+  const [locateNonce, setLocateNonce] = useState(0);
+  const lastFitKeyRef = useRef<string | null>(null);
+  const [openClaim, setOpenClaim] = useState<OfferClaim | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const categories = useOfferCategories();
+  const { claim, pendingId } = useClaimOffer("/stores");
+
+  const radiusKm = searchParams.radius ?? DISCOVERY_RADIUS_KM;
+  const view = searchParams.view;
+  const located = status === "ready" && location !== null;
   const greeting = useMemo(getGreeting, []);
 
-  function openStore(slug: string) {
-    navigate({ to: "/m/$slug", params: { slug } });
+  function buildSearch(patch: Partial<StoreSearch>): StoreSearch {
+    return {
+      view: searchParams.view,
+      q: searchParams.q,
+      category: searchParams.category,
+      brand: searchParams.brand,
+      merchant: searchParams.merchant,
+      sort: searchParams.sort,
+      offerSort: searchParams.offerSort,
+      radius: searchParams.radius,
+      open: searchParams.open,
+      offers: searchParams.offers,
+      branches: searchParams.branches,
+      ...patch,
+    };
   }
 
-  // Filtering keeps the backend's nearest-first order. The map, the featured
-  // card and the list all render this one array, so pin N is always card N.
-  const filtered = useMemo(() => {
-    let list: DiscoveryItem[] = stores;
+  function updateSearch(patch: Partial<StoreSearch>, replace = false) {
+    setMapArea(null);
+    setSelectedId(null);
+    setHighlightedId(null);
+    void navigate({ to: "/stores", search: buildSearch(patch), replace });
+  }
 
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter(
-        (s) =>
-          s.business_name.toLowerCase().includes(q) ||
-          (s.address ?? "").toLowerCase().includes(q) ||
-          (s.business_type ?? "").toLowerCase().includes(q),
-      );
+  useEffect(() => {
+    setSearchInput(searchParams.q ?? "");
+  }, [searchParams.q]);
+
+  useEffect(() => {
+    if ((searchParams.q ?? "") === debouncedSearch) return;
+    updateSearch({ q: debouncedSearch || undefined }, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
+
+  const canDiscover =
+    located ||
+    Boolean(
+      debouncedSearch || searchParams.category || searchParams.brand || searchParams.branches,
+    );
+  const queryArea =
+    mapArea ?? (located && location ? { lat: location.lat, lng: location.lng, radiusKm } : null);
+  const storeParams = {
+    ...(queryArea ? { lat: queryArea.lat, lng: queryArea.lng, radius_km: queryArea.radiusKm } : {}),
+    ...(debouncedSearch ? { q: debouncedSearch } : {}),
+    ...(searchParams.category ? { category: searchParams.category } : {}),
+    ...(searchParams.brand ? { brand: searchParams.brand } : {}),
+    ...(searchParams.sort ? { sort: searchParams.sort } : {}),
+    ...(searchParams.open ? { open: true } : {}),
+    ...(searchParams.offers ? { has_offers: true } : {}),
+    ...(searchParams.branches ? { has_brand: true } : {}),
+    limit: 60,
+  };
+
+  const storesQuery = useDiscoveryCafes(storeParams, canDiscover);
+  const stores = useMemo(() => storesQuery.data ?? [], [storesQuery.data]);
+  const customerLat = located && location ? location.lat : null;
+  const customerLng = located && location ? location.lng : null;
+  const customerAnchor = useMemo(
+    () =>
+      customerLat != null && customerLng != null ? { lat: customerLat, lng: customerLng } : null,
+    [customerLat, customerLng],
+  );
+  const visibleStores = useMemo(() => {
+    const base = searchParams.merchant
+      ? stores.filter((store) => String(store.id) === searchParams.merchant)
+      : stores;
+    if (!customerAnchor) {
+      return mapArea ? base.map((store) => ({ ...store, distance_km: null })) : base;
     }
-
-    if (activeFilter === "open") {
-      list = list.filter((s) => s.is_open);
-    } else if (activeFilter === "coffee" || activeFilter === "tea" || activeFilter === "bakery") {
-      list = list.filter((s) => (s.business_type ?? "").toLowerCase().includes(activeFilter));
+    const adjusted = base.map((store) => {
+      const point = toLatLng(store.latitude, store.longitude);
+      return {
+        ...store,
+        distance_km: point ? haversineKm(customerAnchor, point) : null,
+      };
+    });
+    if (!searchParams.sort || searchParams.sort === "distance") {
+      adjusted.sort((a, b) => {
+        if (a.distance_km == null && b.distance_km == null) return 0;
+        if (a.distance_km == null) return 1;
+        if (b.distance_km == null) return -1;
+        return a.distance_km - b.distance_km;
+      });
     }
-    // "rewards" is cosmetic until the backend exposes reward counts on the
-    // discovery endpoint; "nearby" is the default (everything in radius).
+    return adjusted;
+  }, [stores, searchParams.merchant, searchParams.sort, customerAnchor, mapArea]);
+  const selectedStore =
+    selectedId != null ? (visibleStores.find((store) => store.id === selectedId) ?? null) : null;
+  const locationKey = customerAnchor
+    ? `${customerAnchor.lat.toFixed(4)},${customerAnchor.lng.toFixed(4)}`
+    : "none";
+  const fitKey = [
+    debouncedSearch,
+    searchParams.category,
+    searchParams.brand,
+    searchParams.merchant,
+    searchParams.open ? "open" : "",
+    searchParams.offers ? "offers" : "",
+    searchParams.branches ? "branches" : "",
+    radiusKm,
+    locationKey,
+    locateNonce,
+  ].join("|");
 
-    return list;
-  }, [stores, search, activeFilter]);
+  useEffect(() => {
+    if (!canDiscover || mapArea) return;
+    if (
+      storesQuery.isPending ||
+      storesQuery.isFetching ||
+      storesQuery.isPlaceholderData ||
+      storesQuery.isError
+    ) {
+      return;
+    }
+    if (lastFitKeyRef.current === fitKey) return;
+    lastFitKeyRef.current = fitKey;
+    setFitToken((value) => value + 1);
+  }, [
+    canDiscover,
+    mapArea,
+    storesQuery.isPending,
+    storesQuery.isFetching,
+    storesQuery.isPlaceholderData,
+    storesQuery.isError,
+    fitKey,
+  ]);
 
-  const [featured, ...rest] = filtered;
-  const located = status === "ready" && location !== null;
+  const brandCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const store of visibleStores) {
+      const slug = store.brand?.slug;
+      if (slug) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+    }
+    return counts;
+  }, [visibleStores]);
+  const brandLegend = useMemo(() => {
+    const brands = new Map<string, { brand: NonNullable<DiscoveryItem["brand"]>; count: number }>();
+    for (const store of visibleStores) {
+      if (!store.brand) continue;
+      const existing = brands.get(store.brand.slug);
+      if (existing) existing.count += 1;
+      else brands.set(store.brand.slug, { brand: store.brand, count: 1 });
+    }
+    return [...brands.values()]
+      .filter((entry) => entry.count > 1 || entry.brand.slug === searchParams.brand)
+      .sort((a, b) => b.count - a.count || a.brand.name.localeCompare(b.brand.name));
+  }, [visibleStores, searchParams.brand]);
+  const activeBrand =
+    visibleStores.find((store) => store.brand?.slug === searchParams.brand)?.brand ?? null;
+  const activeBrandName =
+    activeBrand?.name ?? (searchParams.brand ? searchParams.brand.replace(/-/g, " ") : "");
+  const visibleLegendBrands = brandLegend.slice(0, 4);
+  const extraLegendCount = brandLegend.length - visibleLegendBrands.length;
+
+  const offerLocation =
+    located && location ? { lat: location.lat, lng: location.lng, radius_km: radiusKm } : {};
+  const offerFilter = {
+    ...offerLocation,
+    ...(debouncedSearch ? { q: debouncedSearch } : {}),
+    ...(searchParams.category ? { category: searchParams.category } : {}),
+  };
+
+  const offersQuery = useQuery({
+    queryKey: ["offers", "discover", "near-you", offerFilter, searchParams.offerSort],
+    queryFn: () =>
+      offersApi.list({
+        ...offerFilter,
+        sort: searchParams.offerSort ?? "recommended",
+        limit: 6,
+      }),
+    staleTime: 60_000,
+  });
+  const nearbyOffers = offersQuery.data?.results ?? [];
+
+  const trendingQuery = useQuery({
+    queryKey: [
+      "offers",
+      "discover",
+      "trending",
+      offerLocation,
+      debouncedSearch,
+      searchParams.category,
+    ],
+    queryFn: () =>
+      offersApi.list({
+        ...offerFilter,
+        sort: "trending",
+        limit: 6,
+      }),
+    staleTime: 60_000,
+  });
+  const trendingOffers = trendingQuery.data?.results ?? [];
+
+  const latestQuery = useQuery({
+    queryKey: [
+      "offers",
+      "discover",
+      "latest",
+      offerLocation,
+      debouncedSearch,
+      searchParams.category,
+    ],
+    queryFn: () =>
+      offersApi.list({
+        ...offerFilter,
+        sort: "latest",
+        limit: 6,
+      }),
+    staleTime: 60_000,
+  });
+  const latestOffers = latestQuery.data?.results ?? [];
+
+  const joinedQuery = useQuery({
+    queryKey: ["customer", "joined-merchants"],
+    queryFn: customerApi.joinedMerchants,
+    enabled: isCustomer,
+    staleTime: 60_000,
+  });
+  const joinedStores = joinedQuery.data ?? [];
+
+  const featuredStore = visibleStores.find((s) => s.is_featured) ?? visibleStores[0];
+  const restStores = featuredStore
+    ? visibleStores.filter((s) => s.id !== featuredStore.id)
+    : visibleStores;
+
+  function openStore(slug: string) {
+    void navigate({ to: "/m/$slug", params: { slug } });
+  }
+
+  function selectBrand(slug: string) {
+    setHighlightedId(null);
+    setSelectedId(null);
+    updateSearch({ brand: slug });
+  }
+
+  function selectStore(id: DiscoveryItem["id"]) {
+    setSelectedId(id);
+    setHighlightedId(id);
+  }
+
+  function handleMapSelect(id: DiscoveryItem["id"] | null) {
+    if (id == null) {
+      setSelectedId(null);
+      setHighlightedId(null);
+      return;
+    }
+    selectStore(id);
+  }
+
+  function closeStoreSheet() {
+    setSelectedId(null);
+    setHighlightedId(null);
+  }
+
+  function handleSearchArea(center: { lat: number; lng: number }, areaRadiusKm: number) {
+    setSelectedId(null);
+    setHighlightedId(null);
+    setMapArea({ lat: center.lat, lng: center.lng, radiusKm: areaRadiusKm });
+  }
+
+  function resetSearchArea() {
+    setMapArea(null);
+    setSelectedId(null);
+    setHighlightedId(null);
+    lastFitKeyRef.current = null;
+  }
+
+  function handleLocate() {
+    setMapArea(null);
+    setSelectedId(null);
+    setHighlightedId(null);
+    setLocateNonce((value) => value + 1);
+    refresh();
+  }
+
+  async function onGetOffer(offer: PublicOffer) {
+    const result = await claim(offer);
+    if (result) setOpenClaim(result.claim);
+  }
+
+  function clearFilters() {
+    setSearchInput("");
+    updateSearch({
+      q: undefined,
+      category: undefined,
+      brand: undefined,
+      merchant: undefined,
+      sort: undefined,
+      offerSort: undefined,
+      open: undefined,
+      offers: undefined,
+      branches: undefined,
+    });
+  }
+
+  const hasActiveFilters = Boolean(
+    debouncedSearch ||
+    searchParams.category ||
+    searchParams.brand ||
+    searchParams.merchant ||
+    searchParams.sort ||
+    searchParams.open ||
+    searchParams.offers ||
+    searchParams.branches,
+  );
+  const branchesFilterActive = Boolean(searchParams.branches || searchParams.brand);
+  const allCategories = [{ slug: "", name: "All", icon: "all" }, ...(categories.data ?? [])];
 
   return (
-    <div className="space-y-6 px-5 pb-10 pt-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            {greeting.text} <span>{greeting.emoji}</span>
-          </p>
-          <h1 className="font-display mt-1 text-4xl leading-tight text-foreground sm:text-5xl">
-            Discover
-            <br />
-            <span className="text-ember">Nearby Cafés</span>
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">Earn rewards while you sip.</p>
-        </div>
-
-        <button
-          onClick={refresh}
-          disabled={refreshing}
-          className="mt-1 disabled:opacity-60"
-          aria-label="Update my location"
-        >
-          <LocationChip status={refreshing ? "locating" : status} location={location} />
-        </button>
-      </div>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search nearby cafés..."
-          className="h-12 w-full rounded-full bg-mist pl-11 pr-11 text-sm text-foreground placeholder:text-muted-foreground/70 outline-none focus:ring-2 focus:ring-ink/15"
-        />
-        <button
-          className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-background text-muted-foreground hover:text-foreground"
-          aria-label="Filters"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Filter pills */}
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {FILTERS.map(({ key, label, icon: Icon }) => {
-          const active = activeFilter === key;
-          return (
+    <MobileShell wide>
+      <TopBar />
+      <div className="space-y-7 px-5 pb-8 sm:px-6 lg:px-8">
+        {/* Header */}
+        <header className="flex flex-col gap-4 pt-2 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              {greeting} <Sparkles className="h-3.5 w-3.5 text-ember" aria-hidden="true" />
+            </p>
+            <h1 className="mt-1 font-display text-4xl leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+              Discover <span className="text-ember">nearby</span>
+            </h1>
+            <p className="mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
+              Real offers from places around you — browse stores, claim deals and save them to your
+              wallet.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={key}
-              onClick={() => setActiveFilter(key)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                active
-                  ? "bg-ink text-primary-foreground"
-                  : "glass text-muted-foreground hover:text-foreground"
-              }`}
+              type="button"
+              onClick={refresh}
+              disabled={refreshing}
+              className="disabled:opacity-60"
+              aria-label="Update my location"
             >
-              <Icon className="h-3.5 w-3.5" /> {label}
-            </button>
-          );
-        })}
-      </div>
-
-      {!located ? (
-        <LocationPrompt
-          status={status === "ready" ? "locating" : status}
-          refreshing={refreshing}
-          onRetry={refresh}
-        />
-      ) : isPending ? (
-        <div className="flex min-h-[30vh] items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      ) : isError ? (
-        <div className="rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-sm text-rose-700 dark:text-rose-400">
-          Couldn't load nearby cafés.{" "}
-          <button onClick={() => refetch()} className="font-semibold underline">
-            Try again
-          </button>
-        </div>
-      ) : stores.length === 0 ? (
-        <NoCafesNearby radiusKm={radiusKm} onWiden={() => setRadiusKm(DISCOVERY_WIDE_RADIUS_KM)} />
-      ) : (
-        <>
-          {/* Map — square on the left, headline on the right */}
-          <section className="glass-strong overflow-hidden rounded-3xl md:flex md:items-stretch">
-            <div className="p-4 md:w-1/2 md:p-5">
-              <CafeDiscoveryMap
-                merchants={filtered}
-                userLocation={location}
-                onSelectSlug={openStore}
-                highlightedId={highlightedId}
-                onHighlight={setHighlightedId}
-                className="aspect-square w-full overflow-hidden rounded-2xl"
+              <LocationChip
+                status={refreshing ? "locating" : status}
+                location={location}
+                manual={manual}
               />
+            </button>
+            <div className="inline-flex rounded-full border border-border bg-card p-1">
+              <button
+                type="button"
+                onClick={() => updateSearch({ view: "list" })}
+                aria-pressed={view === "list"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+                  view === "list"
+                    ? "bg-ink text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <List className="h-3.5 w-3.5" /> List
+              </button>
+              <button
+                type="button"
+                onClick={() => updateSearch({ view: "map" })}
+                aria-pressed={view === "map"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+                  view === "map"
+                    ? "bg-ink text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <MapIcon className="h-3.5 w-3.5" /> Map
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Search + quick filters */}
+        <section className="space-y-3" aria-label="Search and filters">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search stores, brands, offers, categories or areas…"
+                aria-label="Search Discover"
+                enterKeyHint="search"
+                className="h-12 w-full rounded-2xl border border-border bg-card pl-11 pr-11 text-sm text-foreground outline-none placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-ring"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput("")}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-mist hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => updateSearch({ open: searchParams.open ? undefined : true })}
+                aria-pressed={Boolean(searchParams.open)}
+                className={cn(
+                  "inline-flex h-12 items-center gap-1.5 rounded-2xl border px-4 text-sm font-medium transition-colors",
+                  searchParams.open
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Clock className="h-4 w-4" /> Open now
+              </button>
+              <button
+                type="button"
+                onClick={() => updateSearch({ offers: searchParams.offers ? undefined : true })}
+                aria-pressed={Boolean(searchParams.offers)}
+                className={cn(
+                  "inline-flex h-12 items-center gap-1.5 rounded-2xl border px-4 text-sm font-medium transition-colors",
+                  searchParams.offers
+                    ? "border-ember bg-ember/10 text-ember"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Tag className="h-4 w-4" /> Has offers
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSearch(
+                    branchesFilterActive
+                      ? { branches: undefined, brand: undefined }
+                      : { branches: true },
+                  )
+                }
+                aria-pressed={branchesFilterActive}
+                className={cn(
+                  "inline-flex h-12 items-center gap-1.5 rounded-2xl border px-4 text-sm font-medium transition-colors",
+                  branchesFilterActive
+                    ? "border-ink bg-ink text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Building2 className="h-4 w-4" /> Branches
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((v) => !v)}
+                aria-expanded={filtersOpen}
+                aria-label="More filters"
+                className={cn(
+                  "grid h-12 w-12 place-items-center rounded-2xl border transition-colors sm:hidden",
+                  filtersOpen
+                    ? "border-ink bg-ink text-primary-foreground"
+                    : "border-border bg-card text-foreground",
+                )}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Categories */}
+          <div
+            className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0"
+            role="group"
+            aria-label="Categories"
+          >
+            {allCategories.map((c) => {
+              const Icon = categoryIcon(c.slug || "all");
+              const on = (searchParams.category ?? "") === c.slug;
+              return (
+                <button
+                  key={c.slug || "all"}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => updateSearch({ category: c.slug || undefined })}
+                  className={cn(
+                    "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
+                    on
+                      ? "border-ink bg-ink text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {c.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sort / radius row */}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex h-10 items-center gap-2 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground">
+              <span>Sort stores</span>
+              <select
+                value={searchParams.sort ?? ""}
+                onChange={(e) =>
+                  updateSearch({ sort: (e.target.value || undefined) as StoreSort | undefined })
+                }
+                className="bg-transparent text-xs font-semibold text-foreground outline-none"
+              >
+                {STORE_SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div
+              className={cn(
+                "items-center gap-1 rounded-full border border-border bg-card p-1",
+                filtersOpen ? "flex" : "hidden sm:flex",
+              )}
+              aria-label="Search radius"
+            >
+              {RADII.map((km) => (
+                <button
+                  key={km}
+                  type="button"
+                  onClick={() => updateSearch({ radius: km })}
+                  aria-pressed={radiusKm === km}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                    radiusKm === km
+                      ? "bg-ink text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {km} km
+                </button>
+              ))}
             </div>
 
-            <div className="flex flex-col justify-center gap-3 p-6 md:w-1/2 md:p-10">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-mist px-3 py-1 text-xs font-medium text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5" /> {filtered.length} café
-                {filtered.length === 1 ? "" : "s"} within {radiusKm} km
-              </span>
-              <h2 className="font-display text-4xl leading-[1.1] tracking-tight text-foreground sm:text-5xl">
-                Find Cafés
-                <br />
-                <span className="text-ember">on the Map</span>
-              </h2>
-              <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-                Pins are numbered nearest first, matching the list below. Tap one to see what's
-                brewing.
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" /> Clear filters
+              </button>
+            )}
+          </div>
+
+          {searchParams.brand && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full text-sm font-bold text-white"
+                  style={{
+                    backgroundColor: activeBrand
+                      ? resolveBrandPinColor(activeBrand.theme_color, activeBrand.slug)
+                      : "#1e293b",
+                  }}
+                >
+                  <BrandImageWithFallback
+                    src={activeBrand?.logo_url}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    fallback={<Building2 className="h-4 w-4" aria-hidden="true" />}
+                  />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    Branches of {activeBrandName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {storesQuery.isFetching
+                      ? "Updating branches…"
+                      : `${visibleStores.length} branch${visibleStores.length === 1 ? "" : "es"} found`}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {activeBrand && (
+                  <Link
+                    to="/b/$brandSlug"
+                    params={{ brandSlug: activeBrand.slug }}
+                    className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-mist"
+                  >
+                    View brand page
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => updateSearch({ brand: undefined })}
+                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Map view */}
+        {view === "map" && (
+          <section className="glass-strong overflow-hidden rounded-3xl p-4 sm:p-5">
+            {visibleStores.length > 0 || located ? (
+              <>
+                <div className="relative">
+                  <CafeDiscoveryMap
+                    merchants={visibleStores}
+                    userLocation={location}
+                    onSelectSlug={openStore}
+                    onSelectBrand={selectBrand}
+                    highlightedId={highlightedId}
+                    onHighlight={setHighlightedId}
+                    selectedId={selectedId}
+                    onSelect={handleMapSelect}
+                    searchArea={mapArea}
+                    onSearchArea={handleSearchArea}
+                    onResetArea={resetSearchArea}
+                    onLocate={handleLocate}
+                    manualLocation={manual}
+                    onSetManualLocation={setManualLocation}
+                    onUseGps={refresh}
+                    fitToken={fitToken}
+                    resultsPending={
+                      storesQuery.isPending ||
+                      storesQuery.isFetching ||
+                      storesQuery.isPlaceholderData
+                    }
+                    busy={storesQuery.isFetching}
+                    className="h-[55vh] min-h-[360px] w-full overflow-hidden rounded-2xl"
+                  />
+                  <MapStoreSheet
+                    store={selectedStore}
+                    onClose={closeStoreSheet}
+                    onViewStore={openStore}
+                    onSelectBrand={selectBrand}
+                    brandCount={
+                      selectedStore?.brand ? brandCounts.get(selectedStore.brand.slug) : undefined
+                    }
+                  />
+                </div>
+                {brandLegend.length > 0 && (
+                  <div
+                    className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground"
+                    aria-label="Map pin legend"
+                  >
+                    <span className="font-medium">Same pin colour = same brand</span>
+                    {visibleLegendBrands.map(({ brand, count }) => (
+                      <span
+                        key={brand.slug}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 font-medium text-foreground"
+                      >
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{
+                            backgroundColor: resolveBrandPinColor(brand.theme_color, brand.slug),
+                          }}
+                          aria-hidden="true"
+                        />
+                        {brand.name}
+                        {count > 1 && (
+                          <span className="text-muted-foreground">· {count} branches</span>
+                        )}
+                      </span>
+                    ))}
+                    {extraLegendCount > 0 && <span>+{extraLegendCount} more</span>}
+                  </div>
+                )}
+              </>
+            ) : (
+              <LocationPrompt
+                status={status === "ready" ? "locating" : status}
+                refreshing={refreshing}
+                onRetry={refresh}
+              />
+            )}
+          </section>
+        )}
+
+        {/* Stores */}
+        {!canDiscover ? (
+          <section className="space-y-3">
+            <LocationPrompt
+              status={status === "ready" ? "locating" : status}
+              refreshing={refreshing}
+              onRetry={refresh}
+            />
+            <p className="text-center text-xs text-muted-foreground">
+              You can still search by store, brand, category or area above without sharing your
+              location.
+            </p>
+          </section>
+        ) : storesQuery.isPending ? (
+          <div className="flex min-h-[24vh] items-center justify-center">
+            <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+          </div>
+        ) : storesQuery.isError ? (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-400">
+            Couldn't load nearby stores.{" "}
+            <button
+              type="button"
+              onClick={() => void storesQuery.refetch()}
+              className="font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : visibleStores.length === 0 ? (
+          hasActiveFilters ? (
+            <div className="glass rounded-3xl px-6 py-12 text-center">
+              <p className="text-3xl" aria-hidden="true">
+                🔍
               </p>
+              <p className="mt-3 font-medium text-foreground">No stores match these filters</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Try a different search, brand, category, or a wider radius.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-primary-foreground"
+                >
+                  Clear filters
+                </button>
+                {located && radiusKm < DISCOVERY_WIDE_RADIUS_KM && (
+                  <button
+                    type="button"
+                    onClick={() => updateSearch({ radius: DISCOVERY_WIDE_RADIUS_KM })}
+                    className="rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-mist"
+                  >
+                    Search within {DISCOVERY_WIDE_RADIUS_KM} km
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : located ? (
+            <NoCafesNearby
+              radiusKm={radiusKm}
+              onWiden={() => updateSearch({ radius: DISCOVERY_WIDE_RADIUS_KM })}
+            />
+          ) : null
+        ) : view === "list" ? (
+          <>
+            {featuredStore && (
+              <section aria-label="Featured store">
+                <FeaturedCard
+                  store={featuredStore}
+                  onOpen={() => openStore(featuredStore.slug)}
+                  brandCount={
+                    featuredStore.brand ? brandCounts.get(featuredStore.brand.slug) : undefined
+                  }
+                  onSelectBrand={selectBrand}
+                />
+              </section>
+            )}
+            {restStores.length > 0 && (
+              <section className="space-y-3">
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ember">
+                      {searchParams.brand ? "Brand branches" : "Nearby stores"}
+                    </p>
+                    <h2 className="font-display text-2xl text-foreground sm:text-3xl">
+                      {searchParams.brand ? `Branches of ${activeBrandName}` : "Places around you"}
+                    </h2>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {visibleStores.length}{" "}
+                    {searchParams.brand
+                      ? `branch${visibleStores.length === 1 ? "" : "es"}`
+                      : `store${visibleStores.length === 1 ? "" : "s"}`}
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {restStores.map((store, index) => (
+                    <CafeGridCard
+                      key={store.id}
+                      store={store}
+                      rank={index + 2}
+                      highlighted={highlightedId === store.id}
+                      onHighlight={(on) => setHighlightedId(on ? store.id : null)}
+                      onOpen={() => openStore(store.slug)}
+                      brandCount={store.brand ? brandCounts.get(store.brand.slug) : undefined}
+                      onSelectBrand={selectBrand}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        ) : (
+          <section className="space-y-3">
+            <h2 className="font-display text-2xl text-foreground">
+              {searchParams.brand ? `Branches of ${activeBrandName}` : "Stores on the map"}
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {visibleStores.map((store, index) => (
+                <CafeGridCard
+                  key={store.id}
+                  store={store}
+                  rank={index + 1}
+                  highlighted={highlightedId === store.id || selectedId === store.id}
+                  onHighlight={(on) => setHighlightedId(on ? store.id : null)}
+                  onOpen={() => selectStore(store.id)}
+                  actionLabel="View details"
+                  brandCount={store.brand ? brandCounts.get(store.brand.slug) : undefined}
+                  onSelectBrand={selectBrand}
+                />
+              ))}
             </div>
           </section>
+        )}
 
-          {filtered.length === 0 ? (
-            <div className="glass rounded-3xl py-16 text-center">
-              <p className="text-4xl">🔍</p>
-              <p className="mt-3 text-sm text-muted-foreground">No nearby cafés match right now</p>
+        {/* Offers near you */}
+        <OfferSection
+          eyebrow="Offers near you"
+          title="Real deals, ready to claim"
+          subtitle="Save to your wallet or redeem at the counter."
+          offers={nearbyOffers.slice(0, 3)}
+          loading={offersQuery.isPending}
+          pendingId={pendingId}
+          onGet={(offer) => void onGetOffer(offer)}
+          action={
+            <div className="flex shrink-0 items-center gap-2">
+              <select
+                aria-label="Sort offers"
+                value={searchParams.offerSort ?? "recommended"}
+                onChange={(e) => updateSearch({ offerSort: e.target.value as OfferSort })}
+                className="h-9 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground outline-none"
+              >
+                {OFFER_SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <Link
+                to="/offers"
+                search={{}}
+                className="text-sm font-medium text-ember underline-offset-4 hover:underline"
+              >
+                All offers
+              </Link>
             </div>
-          ) : (
-            <>
-              <FeaturedCard store={featured} onOpen={() => openStore(featured.slug)} />
+          }
+        />
 
-              {rest.length > 0 && (
-                <section className="space-y-3">
-                  <h2 className="font-display text-2xl text-foreground">Nearby Cafés</h2>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {rest.map((store, index) => (
-                      <CafeGridCard
-                        key={store.id}
-                        store={store}
-                        rank={index + 2}
-                        highlighted={highlightedId === store.id}
-                        onHighlight={(on) => setHighlightedId(on ? store.id : null)}
-                        onOpen={() => openStore(store.slug)}
+        {/* Joined stores */}
+        {isCustomer && joinedStores.length > 0 && (
+          <section className="space-y-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ember">
+                From your stores
+              </p>
+              <h2 className="font-display text-2xl text-foreground sm:text-3xl">
+                Your loyalty spots
+              </h2>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {joinedStores.slice(0, 6).map((store) => (
+                <Link
+                  key={store.merchant_id}
+                  to="/m/$slug"
+                  params={{ slug: store.merchant_slug }}
+                  className="glass group flex items-center gap-3 rounded-2xl p-3 transition-all hover:-translate-y-0.5 hover:shadow-soft"
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-base font-bold text-primary-foreground">
+                    {store.logo_url ? (
+                      <img
+                        src={store.logo_url}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        loading="lazy"
                       />
-                    ))}
+                    ) : (
+                      store.business_name.charAt(0)
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground group-hover:text-ember">
+                      {store.business_name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {store.points_balance} points · {store.tier_level}
+                    </p>
                   </div>
-                </section>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </div>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium",
+                      store.is_open
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                        : "bg-mist text-muted-foreground",
+                    )}
+                  >
+                    {store.is_open ? "Open" : "Closed"}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Trending */}
+        {trendingOffers.length > 0 && (
+          <OfferSection
+            eyebrow="Trending now"
+            title="What people are grabbing"
+            offers={trendingOffers.slice(0, 3)}
+            loading={trendingQuery.isPending}
+            pendingId={pendingId}
+            onGet={(offer) => void onGetOffer(offer)}
+            action={
+              <Link
+                to="/offers"
+                search={{}}
+                className="text-sm font-medium text-ember underline-offset-4 hover:underline"
+              >
+                Browse all
+              </Link>
+            }
+          />
+        )}
+
+        {/* Latest */}
+        {latestOffers.length > 0 && (
+          <OfferSection
+            eyebrow="New this week"
+            title="Fresh offers"
+            offers={latestOffers.slice(0, 3)}
+            loading={latestQuery.isPending}
+            pendingId={pendingId}
+            onGet={(offer) => void onGetOffer(offer)}
+            action={
+              <Link
+                to="/offers"
+                search={{}}
+                className="text-sm font-medium text-ember underline-offset-4 hover:underline"
+              >
+                See more
+              </Link>
+            }
+          />
+        )}
+      </div>
+      {openClaim && <VoucherModal claim={openClaim} onClose={() => setOpenClaim(null)} />}
+    </MobileShell>
   );
 }

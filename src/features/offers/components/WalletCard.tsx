@@ -1,8 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { CalendarDays, ChevronRight } from "lucide-react";
-import type { OfferClaim } from "@/lib/api/offers";
-import { formatCurrency } from "@/lib/currency";
-import { cn } from "@/lib/utils";
+import type { OfferClaim } from "@/features/offers/api/offers";
+import { formatCurrency } from "@/shared/lib/currency";
+import { cn } from "@/shared/lib/utils";
 import { claimState, formatDate, offerBadge, offerDescription } from "../lib/format";
 import { MerchantMark, OfferBadge, StateLabel } from "./OfferVisuals";
 
@@ -61,7 +61,7 @@ export function WalletCard({ claim, onOpen }: { claim: OfferClaim; onOpen: () =>
             name={offer.merchant.name}
             logoUrl={offer.merchant.logo_url}
             size={30}
-            className={active ? "bg-[#0f3d3a] text-[#fff9f0]" : "opacity-70 grayscale"}
+            className={active ? "bg-primary text-primary-foreground" : "opacity-70 grayscale"}
           />
           <div className="min-w-0">
             <p className="truncate text-[13px] font-bold leading-tight">{offer.merchant.name}</p>

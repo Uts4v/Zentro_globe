@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/lib/utils";
 import type { ClaimTone } from "../lib/format";
 import { TONE_DOT } from "../lib/format";
 import { categoryIcon } from "../lib/categories";
@@ -134,27 +134,33 @@ export function MerchantMark({
  */
 export function OfferImage({
   src,
+  fallbackSrcs = [],
   categorySlug,
   className,
   sizes,
   eager = false,
 }: {
   src?: string | null;
+  fallbackSrcs?: Array<string | null | undefined>;
   categorySlug?: string | null;
   className?: string;
   sizes?: string;
   eager?: boolean;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  if (src && failed !== src) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const activeSrc = [src, ...fallbackSrcs].find(
+    (candidate): candidate is string =>
+      typeof candidate === "string" && candidate.length > 0 && !failed.includes(candidate),
+  );
+  if (activeSrc) {
     return (
       <img
-        src={src}
+        src={activeSrc}
         alt=""
         sizes={sizes}
         loading={eager ? "eager" : "lazy"}
         decoding="async"
-        onError={() => setFailed(src)}
+        onError={() => setFailed((prev) => [...prev, activeSrc])}
         className={cn("bg-oat object-cover", className)}
       />
     );
@@ -165,7 +171,7 @@ export function OfferImage({
       className={cn("relative grid place-items-center overflow-hidden bg-oat", className)}
       aria-hidden="true"
     >
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,61,58,0.07)_1px,transparent_0)] [background-size:14px_14px]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,61,58,0.07)_1px,transparent_0)] bg-size-[14px_14px]" />
       <div className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-gold-soft/40 blur-2xl" />
       <span className="relative grid h-14 w-14 place-items-center rounded-full bg-card/80 text-primary ring-1 ring-border">
         <Icon className="h-6 w-6" strokeWidth={1.6} />
