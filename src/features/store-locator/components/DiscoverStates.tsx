@@ -72,9 +72,11 @@ export function LocationPrompt({
 export function LocationChip({
   status,
   location,
+  manual = false,
 }: {
   status: LocationStatus;
   location: UserLocation | null;
+  manual?: boolean;
 }) {
   const on = status === "ready" && location;
   return (
@@ -85,7 +87,9 @@ export function LocationChip({
         <MapPin className="h-3.5 w-3.5" />
       )}
       {on
-        ? `Near you · ${formatAccuracy(location.accuracy)}`
+        ? manual
+          ? "Pinned location"
+          : `Near you · ${formatAccuracy(location.accuracy)}`
         : status === "locating"
           ? "Locating…"
           : "Location off"}

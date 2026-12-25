@@ -559,6 +559,9 @@ html.dark:is([data-customer-ui], :has([data-customer-shell])) {
 }
 
 /* Discover MapLibre map chrome */
+.discovery-map.is-picking .maplibregl-canvas {
+  cursor: crosshair;
+}
 .discovery-map .maplibregl-map {
   font-family: var(--font-body);
   background: var(--mist);

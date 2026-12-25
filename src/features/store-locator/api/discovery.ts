@@ -10,10 +10,12 @@ export interface DiscoveryParams {
   radius_km?: number;
   q?: string;
   category?: string;
+  brand?: string;
   city?: string;
   area?: string;
   open?: boolean;
   has_offers?: boolean;
+  has_brand?: boolean;
   sort?: DiscoverySort;
   limit?: number;
 }

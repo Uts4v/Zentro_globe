@@ -5,6 +5,8 @@ from unfold.decorators import action
 from django.utils.html import format_html
 
 from .models import (
+    Brand,
+    BrandInvitation,
     MerchantCategory,
     MerchantProfile,
     MenuItem,
@@ -41,10 +43,10 @@ class MerchantProfileAdmin(FastAdminMixin, UnfoldModelAdmin):
     prepopulated_fields = {"slug": ("business_name",)}
     readonly_fields = ["qr_code", "created_at", "updated_at"]
     actions = ["approve_merchants", "unapprove_merchants", "enable_subscription", "disable_subscription", "enable_pos", "disable_pos", "open_stores", "close_stores"]
-    list_select_related = ["user", "primary_category"]
+    list_select_related = ["user", "primary_category", "brand"]
 
     fieldsets = (
-        ("Business", {"fields": ("user", "business_name", "slug", "business_type", "primary_category", "description", "phone", "address", "city", "area")}),
+        ("Business", {"fields": ("user", "business_name", "slug", "brand", "business_type", "primary_category", "description", "phone", "address", "city", "area")}),
         ("Branding", {"fields": ("logo_url", "banner_url", "store_theme_color", "card_text_color", "card_background_image", "qr_code")}),
         ("Status / Subscription", {"fields": ("is_approved", "onboarding_complete", "is_open")}),
         ("POS Features", {"fields": (
@@ -104,6 +106,34 @@ class MerchantProfileAdmin(FastAdminMixin, UnfoldModelAdmin):
     def disable_subscription(self, request, queryset):
         n = queryset.update(is_approved=False, is_open=False, pos_enabled=False)
         self.message_user(request, f"{n} merchant(s) disabled (unapproved, closed, POS off).", messages.WARNING)
+
+
+@admin.register(Brand)
+class BrandAdmin(FastAdminMixin, UnfoldModelAdmin):
+    list_display = ["name", "slug", "owner_email", "created_at"]
+    search_fields = ["name", "slug", "owner__email"]
+    prepopulated_fields = {"slug": ("name",)}
+    readonly_fields = ["created_at", "updated_at"]
+    list_select_related = ["owner"]
+
+    fieldsets = (
+        ("Brand", {"fields": ("owner", "name", "slug", "description")}),
+        ("Branding", {"fields": ("logo_url", "banner_url", "theme_color")}),
+        ("Meta", {"fields": ("created_at", "updated_at")}),
+    )
+
+    @admin.display(description="Owner", ordering="owner__email")
+    def owner_email(self, obj):
+        return obj.owner.email if obj.owner_id else "-"
+
+
+@admin.register(BrandInvitation)
+class BrandInvitationAdmin(FastAdminMixin, UnfoldModelAdmin):
+    list_display = ["brand", "merchant", "status", "invited_by", "created_at", "responded_at"]
+    list_filter = ["status", "created_at"]
+    search_fields = ["brand__name", "merchant__business_name", "invited_by__email"]
+    readonly_fields = ["created_at", "updated_at", "responded_at"]
+    list_select_related = ["brand", "merchant", "invited_by"]
 
 
 @admin.register(MenuItem)

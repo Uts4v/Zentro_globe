@@ -8,12 +8,14 @@ export type StoresSearch = {
   view: "list" | "map";
   q?: string;
   category?: string;
+  brand?: string;
   merchant?: string;
   sort?: (typeof STORE_SORTS)[number];
   offerSort?: (typeof OFFER_SORTS)[number];
   radius?: number;
   open?: boolean;
   offers?: boolean;
+  branches?: boolean;
 };
 
 export const Route = createFileRoute("/stores")({
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/stores")({
     view: search.view === "map" ? "map" : "list",
     q: typeof search.q === "string" ? search.q : undefined,
     category: typeof search.category === "string" ? search.category : undefined,
+    brand:
+      typeof search.brand === "string" && search.brand.trim() ? search.brand.trim() : undefined,
     merchant: typeof search.merchant === "string" ? search.merchant : undefined,
     sort:
       typeof search.sort === "string" && (STORE_SORTS as readonly string[]).includes(search.sort)
@@ -39,6 +43,7 @@ export const Route = createFileRoute("/stores")({
           : undefined,
     open: search.open === true || search.open === "1" ? true : undefined,
     offers: search.offers === true || search.offers === "1" ? true : undefined,
+    branches: search.branches === true || search.branches === "1" ? true : undefined,
   }),
   head: () => ({ meta: [{ title: "Discover · Zentro" }] }),
   component: StoresPage,

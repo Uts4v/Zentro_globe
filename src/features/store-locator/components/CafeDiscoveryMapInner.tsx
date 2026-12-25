@@ -56,6 +56,9 @@ export interface CafeDiscoveryMapProps {
   onSearchArea?: (center: LatLng, radiusKm: number) => void;
   onResetArea?: () => void;
   onLocate?: () => void;
+  manualLocation?: boolean;
+  onSetManualLocation?: (point: LatLng) => void;
+  onUseGps?: () => void;
   fitToken?: number;
   resultsPending?: boolean;
   busy?: boolean;
@@ -269,6 +272,9 @@ export function CafeDiscoveryMapInner({
   onSearchArea,
   onResetArea,
   onLocate,
+  manualLocation = false,
+  onSetManualLocation,
+  onUseGps,
   fitToken,
   resultsPending = false,
   busy = false,
@@ -284,6 +290,7 @@ export function CafeDiscoveryMapInner({
   onFatalErrorRef.current = onFatalError;
 
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [pickMode, setPickMode] = useState(false);
   const [tileIssue, setTileIssue] = useState(false);
   const [tileBannerDismissed, setTileBannerDismissed] = useState(false);
   const [viewportArea, setViewportArea] = useState<{
@@ -529,7 +536,7 @@ export function CafeDiscoveryMapInner({
   }
 
   return (
-    <div className={cn(containerClass, "discovery-map relative")}>
+    <div className={cn(containerClass, "discovery-map relative", pickMode && "is-picking")}>
       <Map
         ref={mapRef}
         mapStyle={resolved === "dark" ? MAP_STYLES.dark : MAP_STYLES.light}
@@ -542,7 +549,14 @@ export function CafeDiscoveryMapInner({
         onError={handleMapError}
         onMoveEnd={updateViewportArea}
         onResize={updateViewportArea}
-        onClick={() => onSelect?.(null)}
+        onClick={(event) => {
+          if (pickMode && onSetManualLocation) {
+            onSetManualLocation({ lat: event.lngLat.lat, lng: event.lngLat.lng });
+            setPickMode(false);
+            return;
+          }
+          onSelect?.(null);
+        }}
         scrollZoom={false}
         dragRotate={false}
         pitchWithRotate={false}
@@ -694,6 +708,52 @@ export function CafeDiscoveryMapInner({
           <Crosshair className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+
+      {onSetManualLocation && (
+        <div
+          className={cn(
+            "absolute left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1 text-[11px] font-medium text-foreground shadow-soft backdrop-blur",
+            tileIssue && !tileBannerDismissed ? "bottom-16" : "bottom-3",
+          )}
+        >
+          {pickMode ? (
+            <>
+              <MapPin className="h-3 w-3 shrink-0 text-ember" aria-hidden="true" />
+              <span>Tap your actual location on the map</span>
+              <button
+                type="button"
+                onClick={() => setPickMode(false)}
+                className="shrink-0 rounded-full px-1.5 py-0.5 font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setPickMode(true)}
+                className="inline-flex items-center gap-1.5 rounded-full font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <MapPin className="h-3 w-3 shrink-0 text-ember" aria-hidden="true" />
+                {manualLocation ? "Move pinned location" : "Wrong location? Set it on the map"}
+              </button>
+              {manualLocation && onUseGps && (
+                <>
+                  <span className="h-3 w-px bg-border" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={onUseGps}
+                    className="shrink-0 rounded-full px-1.5 py-0.5 font-semibold text-ember hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Use GPS
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {tileIssue && !tileBannerDismissed && (
         <div

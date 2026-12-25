@@ -330,6 +330,14 @@ class MerchantProfile(models.Model):
         db_index=True,
         help_text="Curated merchant shown in the Featured merchants section of Discover.",
     )
+    brand = models.ForeignKey(
+        "Brand",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="branches",
+        help_text="Optional brand this storefront belongs to as a branch.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -412,6 +420,91 @@ class MerchantProfile(models.Model):
 
     def __str__(self):
         return self.business_name
+
+
+class Brand(models.Model):
+    """A merchant-owned brand that groups multiple storefront branches."""
+
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=140, unique=True)
+    description = models.TextField(blank=True, default="")
+    logo_url = models.URLField(blank=True, default="")
+    banner_url = models.URLField(blank=True, default="")
+    theme_color = models.CharField(
+        max_length=7,
+        blank=True,
+        default="",
+        help_text="Optional hex accent color for the public brand page, e.g. #1e293b.",
+    )
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="owned_brand",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "brands"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class BrandInvitation(models.Model):
+    """Invitation from a brand owner to link an existing branch storefront."""
+
+    STATUS_PENDING = "pending"
+    STATUS_ACCEPTED = "accepted"
+    STATUS_DECLINED = "declined"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_ACCEPTED, "Accepted"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="invitations")
+    merchant = models.ForeignKey(
+        MerchantProfile,
+        on_delete=models.CASCADE,
+        related_name="brand_invitations",
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_brand_invitations",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+    )
+    responded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "brand_invitations"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["merchant"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_brand_invitation_per_merchant",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["brand", "status"], name="brand_invit_brand_stat_idx"),
+            models.Index(fields=["merchant", "status"], name="brand_invit_merch_stat_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.brand.name} → {self.merchant.business_name} ({self.status})"
 
 
 class MerchantPhoto(models.Model):

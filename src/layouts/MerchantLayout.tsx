@@ -25,6 +25,7 @@ import {
   Package,
   UsersRound,
   Wallet,
+  Building2,
 } from "lucide-react";
 import { NoAccess, useAccess, type Perm } from "@/features/team/access";
 import { StaffBanner, StartStaffModeButton } from "@/features/team/components/StaffMode";
@@ -53,6 +54,7 @@ const navItems: {
   section: string;
   perm: Perm;
   disabled?: boolean;
+  ownerOnly?: boolean;
 }[] = [
   {
     to: "/merchant/",
@@ -161,6 +163,14 @@ const navItems: {
     perm: ["pos.access", "customers.manage"],
   },
   {
+    to: "/merchant/brand",
+    label: "Brand & branches",
+    icon: Building2,
+    section: "Team & settings",
+    perm: "settings.manage",
+    ownerOnly: true,
+  },
+  {
     to: "/merchant/team",
     label: "Team",
     icon: UsersRound,
@@ -228,9 +238,15 @@ export function MerchantLayout() {
   }, [user?.role]);
 
   // Employees see only what their role allows; the owner sees everything.
-  const visibleNav = access ? navItems.filter((n) => can(n.perm)) : isLoading ? [] : navItems;
+  const visibleNav = access
+    ? navItems.filter((n) => can(n.perm) && (!n.ownerOnly || !isStaff))
+    : isLoading
+      ? []
+      : navItems.filter((n) => !n.ownerOnly);
   const current = matchNav(pathname);
-  const blocked = Boolean(access && current && !can(current.perm));
+  const blocked = Boolean(
+    access && current && (!can(current.perm) || (current.ownerOnly && isStaff)),
+  );
   const canOpenPos = visibleNav.some((item) => item.to === "/pos");
 
   async function handleSignOut() {

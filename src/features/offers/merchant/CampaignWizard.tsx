@@ -10,9 +10,11 @@ import {
   type CampaignInput,
 } from "@/features/offers/api/offers";
 import { TargetPicker, type TargetRef } from "./TargetPicker";
+import { OfferBannerField } from "./OfferBannerField";
 
 type Draft = {
   title: string;
+  imageUrl: string;
   description: string;
   terms: string;
   kind: BenefitKind;
@@ -40,6 +42,7 @@ type Draft = {
 
 const EMPTY: Draft = {
   title: "",
+  imageUrl: "",
   description: "",
   terms: "",
   kind: "percent_off",
@@ -99,6 +102,7 @@ function fromCampaign(c: Campaign): Draft {
   const b = c.benefit;
   return {
     title: c.title,
+    imageUrl: c.image_url || "",
     description: c.description,
     terms: c.terms,
     kind: b?.kind ?? "percent_off",
@@ -152,6 +156,7 @@ function numOrNull(v: string): number | null {
 function toPayload(d: Draft, includeRules: boolean, initial: Draft | null): CampaignInput {
   const payload: CampaignInput = {
     title: d.title.trim(),
+    image_url: d.imageUrl.trim(),
     description: d.description,
     terms: d.terms,
     max_claims: numOrNull(d.maxClaims),
@@ -230,11 +235,13 @@ const labelCls = "mb-1.5 block text-xs uppercase tracking-widest text-muted-fore
 
 export function CampaignWizard({
   campaign,
+  merchantId,
   currencySymbol,
   onClose,
   onSaved,
 }: {
   campaign: Campaign | null;
+  merchantId: string;
   currencySymbol: string;
   onClose: () => void;
   onSaved: (c: Campaign) => void;
@@ -642,6 +649,13 @@ export function CampaignWizard({
 
         {step === 4 && (
           <div className="space-y-3">
+            <OfferBannerField
+              merchantId={merchantId}
+              campaignId={campaign?.id}
+              currentUrl={draft.imageUrl}
+              onChange={(imageUrl) => set({ imageUrl })}
+              disabled={saving}
+            />
             <div>
               <label className={labelCls} htmlFor="title">
                 Title

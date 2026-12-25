@@ -18,6 +18,7 @@ import { OfferSearchControls } from "../components/OfferSearchControls";
 import { OfferAreaFilter } from "../components/OfferAreaFilter";
 import { OfferResults } from "../components/OfferResults";
 import { type Place, chip, chipOn, chipOff } from "../components/OffersPresentation";
+import { readManualLocation } from "@/features/store-locator/lib/manualLocation";
 const VISIBLE_CATEGORIES = 5;
 
 export function OffersPage() {
@@ -61,6 +62,12 @@ export function OffersPage() {
       setLocationError("We couldn't access your location.");
       return;
     }
+    const pinned = readManualLocation();
+    if (pinned) {
+      setPlace({ kind: "near", lat: pinned.lat, lng: pinned.lng });
+      setLocating(false);
+      return;
+    }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -71,7 +78,7 @@ export function OffersPage() {
         setLocationError("We couldn't access your location.");
         setLocating(false);
       },
-      { enableHighAccuracy: false, maximumAge: 300_000, timeout: 12_000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
     );
   }
 

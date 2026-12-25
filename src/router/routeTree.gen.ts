@@ -60,6 +60,7 @@ import { Route as MerchantMenuRouteImport } from './routes/merchant.menu'
 import { Route as MerchantLoyaltyRouteImport } from './routes/merchant.loyalty'
 import { Route as MerchantInventoryRouteImport } from './routes/merchant.inventory'
 import { Route as MerchantCustomersRouteImport } from './routes/merchant.customers'
+import { Route as MerchantBrandRouteImport } from './routes/merchant.brand'
 import { Route as MerchantAnalyticsRouteImport } from './routes/merchant.analytics'
 import { Route as MerchantAiRouteImport } from './routes/merchant.ai'
 import { Route as MerchantAccountsRouteImport } from './routes/merchant.accounts'
@@ -68,6 +69,7 @@ import { Route as CustomerOrdersRouteImport } from './routes/customer.orders'
 import { Route as CustomerOrderRouteImport } from './routes/customer.order'
 import { Route as CustomerMerchantsRouteImport } from './routes/customer.merchants'
 import { Route as CardsMerchantSlugRouteImport } from './routes/cards.$merchantSlug'
+import { Route as BBrandSlugRouteImport } from './routes/b.$brandSlug'
 import { Route as AuthSignupRouteImport } from './routes/auth.signup'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthMerchantRouteImport } from './routes/auth.merchant'
@@ -342,6 +344,11 @@ const MerchantCustomersRoute = MerchantCustomersRouteImport.update({
   path: '/customers',
   getParentRoute: () => MerchantRoute,
 } as any)
+const MerchantBrandRoute = MerchantBrandRouteImport.update({
+  id: '/brand',
+  path: '/brand',
+  getParentRoute: () => MerchantRoute,
+} as any)
 const MerchantAnalyticsRoute = MerchantAnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
@@ -381,6 +388,11 @@ const CardsMerchantSlugRoute = CardsMerchantSlugRouteImport.update({
   id: '/$merchantSlug',
   path: '/$merchantSlug',
   getParentRoute: () => CardsRoute,
+} as any)
+const BBrandSlugRoute = BBrandSlugRouteImport.update({
+  id: '/b/$brandSlug',
+  path: '/b/$brandSlug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/signup',
@@ -498,6 +510,7 @@ export interface FileRoutesByFullPath {
   '/auth/merchant': typeof AuthMerchantRouteWithChildren
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/b/$brandSlug': typeof BBrandSlugRoute
   '/cards/$merchantSlug': typeof CardsMerchantSlugRoute
   '/customer/merchants': typeof CustomerMerchantsRoute
   '/customer/order': typeof CustomerOrderRoute
@@ -506,6 +519,7 @@ export interface FileRoutesByFullPath {
   '/merchant/accounts': typeof MerchantAccountsRoute
   '/merchant/ai': typeof MerchantAiRoute
   '/merchant/analytics': typeof MerchantAnalyticsRoute
+  '/merchant/brand': typeof MerchantBrandRoute
   '/merchant/customers': typeof MerchantCustomersRoute
   '/merchant/inventory': typeof MerchantInventoryRoute
   '/merchant/loyalty': typeof MerchantLoyaltyRoute
@@ -575,6 +589,7 @@ export interface FileRoutesByTo {
   '/auth/merchant': typeof AuthMerchantRouteWithChildren
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/b/$brandSlug': typeof BBrandSlugRoute
   '/cards/$merchantSlug': typeof CardsMerchantSlugRoute
   '/customer/merchants': typeof CustomerMerchantsRoute
   '/customer/order': typeof CustomerOrderRoute
@@ -583,6 +598,7 @@ export interface FileRoutesByTo {
   '/merchant/accounts': typeof MerchantAccountsRoute
   '/merchant/ai': typeof MerchantAiRoute
   '/merchant/analytics': typeof MerchantAnalyticsRoute
+  '/merchant/brand': typeof MerchantBrandRoute
   '/merchant/customers': typeof MerchantCustomersRoute
   '/merchant/inventory': typeof MerchantInventoryRoute
   '/merchant/loyalty': typeof MerchantLoyaltyRoute
@@ -655,6 +671,7 @@ export interface FileRoutesById {
   '/auth/merchant': typeof AuthMerchantRouteWithChildren
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/b/$brandSlug': typeof BBrandSlugRoute
   '/cards/$merchantSlug': typeof CardsMerchantSlugRoute
   '/customer/merchants': typeof CustomerMerchantsRoute
   '/customer/order': typeof CustomerOrderRoute
@@ -663,6 +680,7 @@ export interface FileRoutesById {
   '/merchant/accounts': typeof MerchantAccountsRoute
   '/merchant/ai': typeof MerchantAiRoute
   '/merchant/analytics': typeof MerchantAnalyticsRoute
+  '/merchant/brand': typeof MerchantBrandRoute
   '/merchant/customers': typeof MerchantCustomersRoute
   '/merchant/inventory': typeof MerchantInventoryRoute
   '/merchant/loyalty': typeof MerchantLoyaltyRoute
@@ -736,6 +754,7 @@ export interface FileRouteTypes {
     | '/auth/merchant'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/b/$brandSlug'
     | '/cards/$merchantSlug'
     | '/customer/merchants'
     | '/customer/order'
@@ -744,6 +763,7 @@ export interface FileRouteTypes {
     | '/merchant/accounts'
     | '/merchant/ai'
     | '/merchant/analytics'
+    | '/merchant/brand'
     | '/merchant/customers'
     | '/merchant/inventory'
     | '/merchant/loyalty'
@@ -813,6 +833,7 @@ export interface FileRouteTypes {
     | '/auth/merchant'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/b/$brandSlug'
     | '/cards/$merchantSlug'
     | '/customer/merchants'
     | '/customer/order'
@@ -821,6 +842,7 @@ export interface FileRouteTypes {
     | '/merchant/accounts'
     | '/merchant/ai'
     | '/merchant/analytics'
+    | '/merchant/brand'
     | '/merchant/customers'
     | '/merchant/inventory'
     | '/merchant/loyalty'
@@ -892,6 +914,7 @@ export interface FileRouteTypes {
     | '/auth/merchant'
     | '/auth/reset-password'
     | '/auth/signup'
+    | '/b/$brandSlug'
     | '/cards/$merchantSlug'
     | '/customer/merchants'
     | '/customer/order'
@@ -900,6 +923,7 @@ export interface FileRouteTypes {
     | '/merchant/accounts'
     | '/merchant/ai'
     | '/merchant/analytics'
+    | '/merchant/brand'
     | '/merchant/customers'
     | '/merchant/inventory'
     | '/merchant/loyalty'
@@ -967,6 +991,7 @@ export interface RootRouteChildren {
   RewardsRoute: typeof RewardsRoute
   StoresRoute: typeof StoresRoute
   TransfersRoute: typeof TransfersRoute
+  BBrandSlugRoute: typeof BBrandSlugRoute
   CustomerMerchantsRoute: typeof CustomerMerchantsRoute
   CustomerOrderRoute: typeof CustomerOrderRoute
   CustomerOrdersRoute: typeof CustomerOrdersRoute
@@ -1341,6 +1366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchantCustomersRouteImport
       parentRoute: typeof MerchantRoute
     }
+    '/merchant/brand': {
+      id: '/merchant/brand'
+      path: '/brand'
+      fullPath: '/merchant/brand'
+      preLoaderRoute: typeof MerchantBrandRouteImport
+      parentRoute: typeof MerchantRoute
+    }
     '/merchant/analytics': {
       id: '/merchant/analytics'
       path: '/analytics'
@@ -1396,6 +1428,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/cards/$merchantSlug'
       preLoaderRoute: typeof CardsMerchantSlugRouteImport
       parentRoute: typeof CardsRoute
+    }
+    '/b/$brandSlug': {
+      id: '/b/$brandSlug'
+      path: '/b/$brandSlug'
+      fullPath: '/b/$brandSlug'
+      preLoaderRoute: typeof BBrandSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/auth/signup': {
       id: '/auth/signup'
@@ -1583,6 +1622,7 @@ interface MerchantRouteChildren {
   MerchantAccountsRoute: typeof MerchantAccountsRoute
   MerchantAiRoute: typeof MerchantAiRoute
   MerchantAnalyticsRoute: typeof MerchantAnalyticsRoute
+  MerchantBrandRoute: typeof MerchantBrandRoute
   MerchantCustomersRoute: typeof MerchantCustomersRoute
   MerchantInventoryRoute: typeof MerchantInventoryRoute
   MerchantLoyaltyRoute: typeof MerchantLoyaltyRoute
@@ -1608,6 +1648,7 @@ const MerchantRouteChildren: MerchantRouteChildren = {
   MerchantAccountsRoute: MerchantAccountsRoute,
   MerchantAiRoute: MerchantAiRoute,
   MerchantAnalyticsRoute: MerchantAnalyticsRoute,
+  MerchantBrandRoute: MerchantBrandRoute,
   MerchantCustomersRoute: MerchantCustomersRoute,
   MerchantInventoryRoute: MerchantInventoryRoute,
   MerchantLoyaltyRoute: MerchantLoyaltyRoute,
@@ -1719,6 +1760,7 @@ const rootRouteChildren: RootRouteChildren = {
   RewardsRoute: RewardsRoute,
   StoresRoute: StoresRoute,
   TransfersRoute: TransfersRoute,
+  BBrandSlugRoute: BBrandSlugRoute,
   CustomerMerchantsRoute: CustomerMerchantsRoute,
   CustomerOrderRoute: CustomerOrderRoute,
   CustomerOrdersRoute: CustomerOrdersRoute,

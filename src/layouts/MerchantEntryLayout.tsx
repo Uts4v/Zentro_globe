@@ -6,7 +6,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, ArrowRight, MapPin } from "lucide-react";
+import { Loader2, ArrowRight, Building2, ChevronRight, MapPin } from "lucide-react";
 import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { type MerchantProfile } from "@/shared/types/api.types";
@@ -152,6 +152,30 @@ export function MerchantEntryLayout() {
         )}
         {merchant.description && (
           <p className="mt-2 text-sm text-muted-foreground">{merchant.description}</p>
+        )}
+        {merchant.brand && (
+          <Link
+            to="/b/$brandSlug"
+            params={{ brandSlug: merchant.brand.slug }}
+            className="mt-5 inline-flex items-center gap-2.5 rounded-2xl border border-border bg-card px-3 py-2 shadow-soft transition-colors hover:border-ink/25"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-mist text-foreground">
+              {merchant.brand.logo_url ? (
+                <img src={merchant.brand.logo_url} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Part of
+              </span>
+              <span className="block truncate text-sm font-semibold text-foreground">
+                {merchant.brand.name}
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
         )}
       </div>
 

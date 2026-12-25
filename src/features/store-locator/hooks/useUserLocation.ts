@@ -5,6 +5,11 @@
 // so two phones in two cities always get two different results.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { haversineKm, type LatLng } from "../lib/geo";
+import {
+  clearManualLocation,
+  readManualLocation,
+  writeManualLocation,
+} from "../lib/manualLocation";
 
 export type UserLocation = LatLng & { accuracy: number };
 
@@ -24,11 +29,22 @@ export function useUserLocation() {
   const [location, setLocation] = useState<UserLocation | null>(null);
   const [status, setStatus] = useState<LocationStatus>("locating");
   const [refreshing, setRefreshing] = useState(false);
+  const [manual, setManual] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const lastRef = useRef<UserLocation | null>(null);
   const forceRef = useRef(false);
 
   useEffect(() => {
+    const stored = readManualLocation();
+    if (stored) {
+      lastRef.current = null;
+      setManual(true);
+      setLocation({ lat: stored.lat, lng: stored.lng, accuracy: 0 });
+      setStatus("ready");
+      setRefreshing(false);
+      return;
+    }
+    setManual(false);
     if (!window.isSecureContext || !("geolocation" in navigator)) {
       setStatus(window.isSecureContext ? "unsupported" : "insecure");
       setRefreshing(false);
@@ -69,18 +85,37 @@ export function useUserLocation() {
 
     const watchId = navigator.geolocation.watchPosition(onPosition, onError, {
       enableHighAccuracy: true,
-      maximumAge: forceRef.current ? 0 : 60_000,
+      maximumAge: 0,
       timeout: 20_000,
     });
     return () => navigator.geolocation.clearWatch(watchId);
   }, [attempt]);
 
-  /** Re-read GPS now (e.g. the user tapped "locate me"); retries after errors too. */
-  const refresh = useCallback(() => {
-    forceRef.current = true;
-    setRefreshing(true);
+  /** Pin the customer's actual position when browser network location is off. */
+  const setManualLocation = useCallback((point: LatLng) => {
+    if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
+    writeManualLocation(point);
+    lastRef.current = null;
+    forceRef.current = false;
+    setManual(true);
+    setLocation({ lat: point.lat, lng: point.lng, accuracy: 0 });
+    setStatus("ready");
+    setRefreshing(false);
     setAttempt((n) => n + 1);
   }, []);
 
-  return { location, status, refreshing, refresh };
+  /** Re-read GPS now (e.g. "Update my location"); clears any pinned location. */
+  const refresh = useCallback(() => {
+    if (manual) {
+      clearManualLocation();
+      lastRef.current = null;
+      setLocation(null);
+      setStatus("locating");
+    }
+    forceRef.current = true;
+    setRefreshing(true);
+    setAttempt((n) => n + 1);
+  }, [manual]);
+
+  return { location, status, refreshing, manual, refresh, setManualLocation };
 }

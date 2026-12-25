@@ -152,7 +152,7 @@ export function StoresPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isCustomer = user?.role === "customer";
-  const { location, status, refreshing, refresh } = useUserLocation();
+  const { location, status, refreshing, manual, refresh, setManualLocation } = useUserLocation();
   const [searchInput, setSearchInput] = useState(searchParams.q ?? "");
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [highlightedId, setHighlightedId] = useState<DiscoveryItem["id"] | null>(null);
@@ -506,7 +506,11 @@ export function StoresPage() {
               className="disabled:opacity-60"
               aria-label="Update my location"
             >
-              <LocationChip status={refreshing ? "locating" : status} location={location} />
+              <LocationChip
+                status={refreshing ? "locating" : status}
+                location={location}
+                manual={manual}
+              />
             </button>
             <div className="inline-flex rounded-full border border-border bg-card p-1">
               <button
@@ -783,6 +787,9 @@ export function StoresPage() {
                     onSearchArea={handleSearchArea}
                     onResetArea={resetSearchArea}
                     onLocate={handleLocate}
+                    manualLocation={manual}
+                    onSetManualLocation={setManualLocation}
+                    onUseGps={refresh}
                     fitToken={fitToken}
                     resultsPending={
                       storesQuery.isPending ||

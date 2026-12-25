@@ -35,6 +35,11 @@ export function OfferCard({
       <div className="relative w-[38%] shrink-0 md:w-full">
         <OfferImage
           src={offer.image_url}
+          fallbackSrcs={[
+            offer.merchant.cover_url,
+            offer.merchant.banner_url,
+            offer.merchant.logo_url,
+          ]}
           categorySlug={offer.merchant.category?.slug}
           sizes="(min-width: 1280px) 380px, (min-width: 768px) 50vw, 40vw"
           className="h-full min-h-[190px] w-full md:aspect-16/10 md:h-auto md:min-h-0"

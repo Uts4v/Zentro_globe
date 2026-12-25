@@ -53,10 +53,117 @@ export interface MerchantPhoto {
   created_at?: string;
 }
 
+export interface BrandSummary {
+  id: number;
+  name: string;
+  slug: string;
+  logo_url?: string | null;
+  theme_color?: string | null;
+}
+
+export interface BrandBranch {
+  id: number;
+  business_name: string;
+  slug: string;
+  business_type: string | null;
+  primary_category_detail?: { id: number; slug: string; name: string; icon: string } | null;
+  city?: string;
+  area?: string;
+  address: string | null;
+  phone: string | null;
+  logo_url: string | null;
+  banner_url: string | null;
+  cover_url?: string | null;
+  description?: string | null;
+  is_open: boolean;
+  is_open_now?: boolean;
+  today_hours?: TodayHours | null;
+  opening_hours?: OpeningHour[];
+  latitude?: string | null;
+  longitude?: string | null;
+}
+
+export interface PublicBrand {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  logo_url: string;
+  banner_url: string;
+  theme_color: string;
+  branches: BrandBranch[];
+}
+
+export interface BrandManagedBranch {
+  id: number;
+  business_name: string;
+  slug: string;
+  logo_url: string | null;
+  cover_url?: string | null;
+  is_approved: boolean;
+  is_open: boolean;
+  is_open_now?: boolean;
+  city?: string;
+  area?: string;
+  address: string | null;
+  is_owner_branch: boolean;
+}
+
+export interface BrandInvitationMerchant {
+  id: number;
+  business_name: string;
+  slug: string;
+  logo_url: string | null;
+  cover_url?: string | null;
+  city?: string;
+  area?: string;
+  address: string | null;
+  is_approved: boolean;
+}
+
+export interface BrandOutgoingInvitation {
+  id: number;
+  merchant: BrandInvitationMerchant;
+  status: string;
+  created_at: string;
+}
+
+export interface BrandIncomingInvitation {
+  id: number;
+  brand: BrandSummary;
+  merchant: BrandInvitationMerchant;
+  status: string;
+  created_at: string;
+}
+
+export interface OwnedBrand {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  logo_url: string;
+  banner_url: string;
+  theme_color: string;
+  branches: BrandManagedBranch[];
+  pending_invitations: BrandOutgoingInvitation[];
+}
+
+export interface BrandMembership {
+  brand: BrandSummary;
+  is_owner: boolean;
+}
+
+export interface BrandDashboard {
+  owned_brand: OwnedBrand | null;
+  current_brand: BrandMembership | null;
+  incoming_invitations: BrandIncomingInvitation[];
+}
+
 export interface MerchantDiscoveryItem {
   id: number;
   business_name: string;
   slug: string;
+  brand?: BrandSummary | null;
   business_type: string | null;
   address: string | null;
   phone: string | null;
@@ -423,6 +530,7 @@ export interface MerchantProfile {
   user_id?: string;
   business_name: string;
   slug: string | null;
+  brand?: BrandSummary | null;
   business_type: string | null;
   /** Controlled category (merchant taxonomy) used for Offers discovery. */
   primary_category?: number | null;

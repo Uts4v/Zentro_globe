@@ -16,7 +16,7 @@ import { CafeRow } from "../components/NearbyCafeRow";
 
 export function MapPage() {
   const navigate = useNavigate();
-  const { location, status, refreshing, refresh } = useUserLocation();
+  const { location, status, refreshing, manual, refresh, setManualLocation } = useUserLocation();
   const [radiusKm, setRadiusKm] = useState(DISCOVERY_RADIUS_KM);
   const {
     data: cafes = [],
@@ -78,7 +78,7 @@ export function MapPage() {
             </button>
           </div>
           <div className="mt-2 flex justify-center">
-            <LocationChip status={status} location={location} />
+            <LocationChip status={status} location={location} manual={manual} />
           </div>
         </div>
 
@@ -102,6 +102,9 @@ export function MapPage() {
                 onHighlight={setHighlightedId}
                 selectedId={highlightedId}
                 onSelect={setHighlightedId}
+                manualLocation={manual}
+                onSetManualLocation={setManualLocation}
+                onUseGps={refresh}
               />
             </section>
 

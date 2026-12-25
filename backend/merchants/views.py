@@ -53,6 +53,7 @@ from config.media_utils import UploadValidationError, validate_pdf_upload
 from .ai.gemini_scanner import MenuScanError, extract_menu, parse_menu, sniff_menu_upload
 
 from .models import (
+    Brand,
     MerchantProfile,
     MerchantPhoto,
     MenuItem,
@@ -92,11 +93,16 @@ MAX_MERCHANT_PHOTOS = 8
 
 def _invalidate_merchant_cache(merchant: MerchantProfile) -> None:
     """Public merchant payloads are cached; keep edits visible immediately."""
-    cache.delete_many([
+    keys = [
         "zentro:merchants_list",
         f"zentro:pk:{merchant.pk}",
         f"zentro:slug:{merchant.slug}",
-    ])
+    ]
+    if merchant.brand_id:
+        brand_slug = Brand.objects.filter(pk=merchant.brand_id).values_list("slug", flat=True).first()
+        if brand_slug:
+            keys.append(f"zentro:brand:slug:{brand_slug}")
+    cache.delete_many(keys)
 
 
 def _generate_qr(slug: str, request) -> str:
@@ -133,7 +139,7 @@ def merchant_list(request):
         "zentro:merchants_list",
         lambda: MerchantPublicSerializer(
             MerchantProfile.objects.filter(is_approved=True)
-            .select_related("primary_category")
+            .select_related("primary_category", "brand")
             .prefetch_related("photos")
             .order_by("business_name")[:200],
             many=True,
@@ -161,12 +167,12 @@ def _parse_float(value):
 @permission_classes([AllowAny])
 def merchant_discovery_nearby(request):
     """
-    GET /api/merchants/nearby/?lat=&lng=[&radius_km=][&q=][&category=][&open=1][&has_offers=1][&sort=]
+    GET /api/merchants/nearby/?lat=&lng=[&radius_km=][&q=][&category=][&brand=][&open=1][&has_offers=1][&has_brand=1][&sort=]
 
     Public discovery feed for the map + nearby list. With coordinates, returns
     approved merchants within `radius_km` (default 25, max 100), ranked by
-    distance by default. Without coordinates, an area/search/category query is
-    required so customers can still browse when location is unavailable.
+    distance by default. Without coordinates, an area/search/category/brand
+    query is required so customers can still browse when location is unavailable.
     """
     params = request.query_params
     user_lat = _parse_float(params.get("lat"))
@@ -200,8 +206,10 @@ def merchant_discovery_nearby(request):
     city = (params.get("city") or "").strip()
     area = (params.get("area") or "").strip()
     category = (params.get("category") or "").strip()
+    brand = (params.get("brand") or "").strip()[:140]
     open_only = str(params.get("open") or "").lower() in ("1", "true", "yes")
     has_offers_only = str(params.get("has_offers") or "").lower() in ("1", "true", "yes")
+    has_brand_only = str(params.get("has_brand") or "").lower() in ("1", "true", "yes")
     sort = (params.get("sort") or "").strip().lower()
     if sort not in ("", "distance", "featured", "offers", "name", "recommended"):
         sort = ""
@@ -211,7 +219,9 @@ def merchant_discovery_nearby(request):
     except (TypeError, ValueError):
         return Response({"error": "limit must be a number."}, status=status.HTTP_400_BAD_REQUEST)
 
-    if user_lat is None and not any((q, city, area, category, open_only, has_offers_only)):
+    if user_lat is None and not any(
+        (q, city, area, category, brand, open_only, has_offers_only, has_brand_only)
+    ):
         return Response(
             {"error": "lat and lng query parameters are required and must be numbers."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -219,7 +229,7 @@ def merchant_discovery_nearby(request):
 
     merchants = (
         MerchantProfile.objects.filter(is_approved=True)
-        .select_related("primary_category")
+        .select_related("primary_category", "brand")
         .prefetch_related("photos")
     )
     if user_lat is not None:
@@ -243,9 +253,14 @@ def merchant_discovery_nearby(request):
         merchants = merchants.filter(
             Q(primary_category__slug=category) | Q(primary_category__parent__slug=category)
         )
+    if brand:
+        merchants = merchants.filter(brand__slug__iexact=brand)
+    if has_brand_only:
+        merchants = merchants.filter(brand__isnull=False)
     if q:
         merchants = merchants.filter(
             Q(business_name__icontains=q)
+            | Q(brand__name__icontains=q)
             | Q(address__icontains=q)
             | Q(business_type__icontains=q)
             | Q(primary_category__name__icontains=q)
@@ -347,7 +362,7 @@ def merchant_detail(request, pk):
     """GET /api/merchants/<id>/ — single merchant detail (public)."""
     try:
         merchant = (
-            MerchantProfile.objects.select_related("primary_category")
+            MerchantProfile.objects.select_related("primary_category", "brand")
             .prefetch_related("photos")
             .get(pk=pk)
         )
@@ -368,7 +383,7 @@ def merchant_by_slug(request, slug):
     """GET /api/merchants/slug/<slug>/ — public merchant page by slug."""
     try:
         merchant = (
-            MerchantProfile.objects.select_related("primary_category")
+            MerchantProfile.objects.select_related("primary_category", "brand")
             .prefetch_related("photos")
             .get(slug=slug, is_approved=True)
         )
@@ -549,7 +564,7 @@ def public_merchant_catalog(request, pk):
     pricing at order time via config.menu_pricing; this payload is display data.
     """
     try:
-        merchant = MerchantProfile.objects.get(pk=pk)
+        merchant = MerchantProfile.objects.select_related("primary_category", "brand").get(pk=pk)
     except MerchantProfile.DoesNotExist:
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 

@@ -1,5 +1,5 @@
 import type { Notification } from "@/shared/types/api.types";
-import { Bell, ShoppingBag, Target, Gift, Stamp, Sparkles } from "lucide-react";
+import { Bell, Building2, ShoppingBag, Target, Gift, Stamp, Sparkles } from "lucide-react";
 import type { ComponentType } from "react";
 
 const TYPE_ICON: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
@@ -12,6 +12,7 @@ const TYPE_ICON: Record<string, ComponentType<{ className?: string; strokeWidth?
   punch_card_completed: Stamp,
   punch_card: Stamp,
   special_offer: Sparkles,
+  brand_invite: Building2,
   generic: Bell,
 };
 function formatWhen(iso: string): string {

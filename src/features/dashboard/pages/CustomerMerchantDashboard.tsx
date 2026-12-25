@@ -1,7 +1,16 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
 import { useEffect, useState } from "react";
-import { Clock, Loader2, MapPin, Navigation, Phone, Utensils } from "lucide-react";
+import {
+  Building2,
+  ChevronRight,
+  Clock,
+  Loader2,
+  MapPin,
+  Navigation,
+  Phone,
+  Utensils,
+} from "lucide-react";
 import { merchantApi } from "@/features/merchant-management/api/merchants";
 import { customerApi } from "@/features/customer-management/api/customer";
 import { type MerchantProfile, type CustomerMerchantWallet } from "@/shared/types/api.types";
@@ -298,6 +307,30 @@ export function CustomerMerchantDashboard() {
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {merchant.description}
               </p>
+            )}
+
+            {merchant.brand && (
+              <Link
+                to="/b/$brandSlug"
+                params={{ brandSlug: merchant.brand.slug }}
+                className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-ink/30"
+              >
+                <span className="grid h-5 w-5 shrink-0 place-items-center overflow-hidden rounded-full bg-mist">
+                  {merchant.brand.logo_url ? (
+                    <img
+                      src={merchant.brand.logo_url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Building2 className="h-3 w-3" aria-hidden="true" />
+                  )}
+                </span>
+                <span>
+                  Part of <strong>{merchant.brand.name}</strong>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              </Link>
             )}
           </div>
         </section>

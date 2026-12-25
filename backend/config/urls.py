@@ -23,6 +23,7 @@ urlpatterns = [
         name="media-upload-payment-qr",
     ),
     path("api/merchants/", include("merchants.urls")),
+    path("api/brands/", include("merchants.brand_urls")),
     path("api/loyalty/", include("loyalty.urls")),
     path("api/customer/memberships/", include("loyalty.customer_urls")),
     path("api/orders/", include("orders.urls")),

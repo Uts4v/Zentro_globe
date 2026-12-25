@@ -134,27 +134,33 @@ export function MerchantMark({
  */
 export function OfferImage({
   src,
+  fallbackSrcs = [],
   categorySlug,
   className,
   sizes,
   eager = false,
 }: {
   src?: string | null;
+  fallbackSrcs?: Array<string | null | undefined>;
   categorySlug?: string | null;
   className?: string;
   sizes?: string;
   eager?: boolean;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  if (src && failed !== src) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const activeSrc = [src, ...fallbackSrcs].find(
+    (candidate): candidate is string =>
+      typeof candidate === "string" && candidate.length > 0 && !failed.includes(candidate),
+  );
+  if (activeSrc) {
     return (
       <img
-        src={src}
+        src={activeSrc}
         alt=""
         sizes={sizes}
         loading={eager ? "eager" : "lazy"}
         decoding="async"
-        onError={() => setFailed(src)}
+        onError={() => setFailed((prev) => [...prev, activeSrc])}
         className={cn("bg-oat object-cover", className)}
       />
     );

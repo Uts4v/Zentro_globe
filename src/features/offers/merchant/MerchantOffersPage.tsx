@@ -43,7 +43,7 @@ export function MerchantOffersPage() {
     if (popupType === "claims") keepCodesButton.current?.focus();
   }, [popupType]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["offers", "merchant"] });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["offers"] });
 
   async function act(
     c: Campaign,
@@ -269,6 +269,7 @@ export function MerchantOffersPage() {
       {editing && (
         <CampaignWizard
           campaign={editing === "new" ? null : editing}
+          merchantId={merchantProfile?.id != null ? String(merchantProfile.id) : ""}
           currencySymbol={currencySymbol}
           onClose={() => setEditing(null)}
           onSaved={(c) => {

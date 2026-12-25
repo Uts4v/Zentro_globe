@@ -11,12 +11,27 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from merchants.models import MerchantProfile
+from merchants.models import Brand, MerchantProfile
 
 # Reference points
 THAMEL = (27.7149, 85.3123)  # Kathmandu
 LAKESIDE = (28.2096, 83.9591)  # Pokhara, ~140 km west of Kathmandu
 BIRATNAGAR = (26.4525, 87.2718)  # far from every café below
+
+
+def _make_brand(name, slug, theme_color=""):
+    owner = get_user_model().objects.create_user(
+        username=f"{slug}-brand-owner",
+        email=f"{slug}-brand@test.com",
+        password="Pass123!",
+        role="merchant",
+    )
+    return Brand.objects.create(
+        name=name,
+        slug=slug,
+        theme_color=theme_color,
+        owner=owner,
+    )
 
 
 def _make_merchant(name, lat=None, lng=None, *, approved=True, is_open=True):
@@ -107,7 +122,7 @@ class NearbyDiscoveryTests(TestCase):
         self.assertEqual(
             set(item),
             {
-                "id", "business_name", "slug", "business_type", "address", "phone",
+                "id", "business_name", "slug", "brand", "business_type", "address", "phone",
                 "logo_url", "banner_url", "photos", "cover_url", "description",
                 "is_open", "is_open_now", "today_hours", "opening_hours", "is_featured",
                 "primary_category_detail", "city", "area",
@@ -129,6 +144,49 @@ class NearbyDiscoveryTests(TestCase):
         res = self._get(*THAMEL, open="1")
         self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
         self.assertEqual(self._names(self._get(*THAMEL, has_offers="1")), [])
+
+    def test_brand_search_and_brand_filters(self):
+        brand = _make_brand("Himalayan Brew", "himalayan-brew", theme_color="#ea580c")
+        self.mansara.brand = brand
+        self.mansara.save(update_fields=["brand"])
+        self.omega.brand = brand
+        self.omega.save(update_fields=["brand"])
+        self.unapproved.brand = brand
+        self.unapproved.save(update_fields=["brand"])
+
+        res = self.client.get(self.url, {"q": "Himalayan"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+        self.assertEqual(
+            res.data[0]["brand"],
+            {
+                "id": brand.id,
+                "name": "Himalayan Brew",
+                "slug": "himalayan-brew",
+                "logo_url": "",
+                "theme_color": "#ea580c",
+            },
+        )
+
+        res = self.client.get(self.url, {"brand": "HIMALAYAN-BREW"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+        self.assertTrue(all(m["brand"]["slug"] == "himalayan-brew" for m in res.data))
+
+        res = self.client.get(self.url, {"has_brand": "1"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+
+        res = self._get(*THAMEL)
+        self.assertEqual(self._names(self._get(*THAMEL, has_brand="1")), ["Mansara Cafe", "Omega"])
+        self.assertEqual(
+            self._names(self._get(*THAMEL, brand="himalayan-brew")),
+            ["Mansara Cafe", "Omega"],
+        )
+        self.assertIsNone(
+            next(m for m in res.data if m["business_name"] == "Thamel Corner")["brand"]
+        )
+        self.assertEqual(self.client.get(self.url, {"brand": "missing-brand"}).data, [])
 
     def test_sort_featured_and_name(self):
         self.omega.is_featured = True

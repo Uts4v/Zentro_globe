@@ -95,6 +95,7 @@ export function OfferDetailPage({ id, linkToken }: { id: string; linkToken?: str
             <div className="lg:sticky lg:top-8">
               <OfferImage
                 src={o.image_url}
+                fallbackSrcs={[o.merchant.cover_url, o.merchant.banner_url, o.merchant.logo_url]}
                 categorySlug={o.merchant.category?.slug}
                 eager
                 sizes="(min-width: 1024px) 600px, 100vw"

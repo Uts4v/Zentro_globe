@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, Phone } from "lucide-react";
 import type { MerchantDiscoveryItem } from "@/shared/types/api.types";
+import { BrandBranchBadge } from "@/features/brands/components/BrandBranchBadge";
 import { formatDistance } from "@/features/store-locator/lib/geo";
 
 export function CafeRow({
@@ -62,6 +63,11 @@ export function CafeRow({
             {cafe.is_open ? "Open" : "Closed"}
           </span>
         </span>
+        {cafe.brand && (
+          <span className="mt-1 flex">
+            <BrandBranchBadge brand={cafe.brand} />
+          </span>
+        )}
         {cafe.address && (
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {cafe.address}
