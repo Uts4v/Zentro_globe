@@ -1,27 +1,15 @@
 // src/features/store-locator/components/LocationPickerMap.tsx
 //
-// Client-only (Leaflet touches `window` at import). Loaded via dynamic
+// Client-only (MapLibre touches `window` at import). Loaded via dynamic
 // import() from LocationPicker.tsx — never import it directly.
-import { useEffect } from "react";
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useCallback, useEffect, useRef } from "react";
+import Map, { AttributionControl, Marker, useMap, type MapRef } from "react-map-gl/maplibre";
+import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { useTheme } from "@/shared/lib/theme";
 import { cn } from "@/shared/lib/utils";
 import type { LatLng } from "../lib/geo";
-import { MAP_TILES } from "../lib/mapTiles";
-
-const pinIcon = L.divIcon({
-  className: "",
-  html: `<div style="
-    display:flex;align-items:center;justify-content:center;
-    width:36px;height:36px;border-radius:9999px 9999px 9999px 0;transform:rotate(-45deg);
-    background:#166534;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,.28);
-  "><span style="
-    width:9px;height:9px;border-radius:9999px;background:white;
-  "></span></div>`,
-  iconSize: [36, 36],
-  iconAnchor: [18, 36],
-});
+import { MAP_STYLES } from "../lib/mapStyles";
 
 export interface LocationPickerMapProps {
   value: LatLng;
@@ -32,42 +20,45 @@ export interface LocationPickerMapProps {
 }
 
 function FocusOnValue({ value, focusKey }: { value: LatLng; focusKey: number }) {
-  const map = useMap();
-  useEffect(() => {
-    map.setView([value.lat, value.lng], Math.max(map.getZoom(), 17));
-    // Only re-centre for external changes; dragging the pin must not jump the map.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusKey, map]);
-  return null;
-}
+  const maps = useMap();
+  const map = maps.current?.getMap();
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
-function TapToPlace({ onPick }: { onPick: (point: LatLng) => void }) {
-  useMapEvents({
-    click: (e) => onPick({ lat: e.latlng.lat, lng: e.latlng.lng }),
-  });
+  useEffect(() => {
+    if (!map) return;
+    const current = valueRef.current;
+    map.jumpTo({
+      center: [current.lng, current.lat],
+      zoom: Math.max(map.getZoom(), 17),
+    });
+  }, [focusKey, map]);
+
   return null;
 }
 
 function SyncMapSize() {
-  const map = useMap();
+  const maps = useMap();
+  const map = maps.current?.getMap();
 
   useEffect(() => {
+    if (!map) return;
     const container = map.getContainer();
     let frame = 0;
-    const scheduleInvalidate = () => {
+    const scheduleResize = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => map.invalidateSize());
+      frame = requestAnimationFrame(() => map.resize());
     };
 
-    scheduleInvalidate();
-    const observer = new ResizeObserver(scheduleInvalidate);
+    scheduleResize();
+    const observer = new ResizeObserver(scheduleResize);
     observer.observe(container);
-    window.addEventListener("orientationchange", scheduleInvalidate);
+    window.addEventListener("orientationchange", scheduleResize);
 
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("orientationchange", scheduleInvalidate);
+      window.removeEventListener("orientationchange", scheduleResize);
     };
   }, [map]);
 
@@ -75,34 +66,59 @@ function SyncMapSize() {
 }
 
 export function LocationPickerMap({ value, focusKey, onPick, className }: LocationPickerMapProps) {
+  const { resolved } = useTheme();
+  const mapRef = useRef<MapRef | null>(null);
+
+  const handleLoad = useCallback(() => {
+    requestAnimationFrame(() => {
+      mapRef.current
+        ?.getMap()
+        .getContainer()
+        .querySelector(".maplibregl-ctrl-attrib.maplibregl-compact")
+        ?.classList.remove("maplibregl-compact-show");
+    });
+  }, []);
+
   return (
     <div className={cn("location-picker-map relative isolate z-0 w-full", className)}>
-      <MapContainer
-        center={[value.lat, value.lng]}
-        zoom={17}
-        scrollWheelZoom={false}
-        style={{ height: "100%", width: "100%" }}
+      <Map
+        ref={mapRef}
+        mapStyle={resolved === "dark" ? MAP_STYLES.dark : MAP_STYLES.light}
+        workerUrl={maplibreWorkerUrl}
+        initialViewState={{ longitude: value.lng, latitude: value.lat, zoom: 17 }}
+        attributionControl={false}
+        reuseMaps={false}
+        style={{ width: "100%", height: "100%" }}
+        onLoad={handleLoad}
+        onClick={(event) => onPick({ lat: event.lngLat.lat, lng: event.lngLat.lng })}
+        scrollZoom={false}
+        dragRotate={false}
+        pitchWithRotate={false}
+        touchPitch={false}
+        minZoom={4}
+        maxZoom={19}
+        renderWorldCopies={false}
       >
-        <TileLayer
-          attribution={MAP_TILES.attribution}
-          url={MAP_TILES.url}
-          maxZoom={MAP_TILES.maxZoom}
-        />
+        <AttributionControl compact position="bottom-right" />
         <FocusOnValue value={value} focusKey={focusKey} />
         <SyncMapSize />
-        <TapToPlace onPick={onPick} />
         <Marker
-          position={[value.lat, value.lng]}
-          icon={pinIcon}
+          longitude={value.lng}
+          latitude={value.lat}
+          anchor="bottom"
           draggable
-          eventHandlers={{
-            dragend: (e) => {
-              const p = (e.target as L.Marker).getLatLng();
-              onPick({ lat: p.lat, lng: p.lng });
-            },
-          }}
-        />
-      </MapContainer>
+          onDragEnd={(event) => onPick({ lat: event.lngLat.lat, lng: event.lngLat.lng })}
+          onClick={(event) => event.originalEvent.stopPropagation()}
+        >
+          <div
+            role="img"
+            aria-label="Store location pin"
+            className="relative flex h-9 w-9 -rotate-45 cursor-grab items-center justify-center rounded-full rounded-bl-none border-[3px] border-white bg-[#166534] shadow-[0_3px_10px_rgba(0,0,0,0.28)] active:cursor-grabbing"
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-white" />
+          </div>
+        </Marker>
+      </Map>
     </div>
   );
 }

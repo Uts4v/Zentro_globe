@@ -18,6 +18,10 @@ export function LocationPicker({
   onChange: (point: LatLng) => void;
 }) {
   const [MapView, setMapView] = useState<ComponentType<LocationPickerMapProps> | null>(null);
+  const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "error" | "unsupported">(
+    "loading",
+  );
+  const [mapAttempt, setMapAttempt] = useState(0);
   const [focusKey, setFocusKey] = useState(0);
   const [locating, setLocating] = useState(false);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
@@ -26,13 +30,38 @@ export function LocationPicker({
 
   useEffect(() => {
     let active = true;
-    import("./LocationPickerMap").then((mod) => {
-      if (active) setMapView(() => mod.LocationPickerMap);
-    });
+    let webgl2 = false;
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2");
+      webgl2 = Boolean(gl);
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webgl2 = false;
+    }
+
+    if (!webgl2) {
+      setMapView(null);
+      setMapStatus("unsupported");
+      return;
+    }
+
+    setMapStatus("loading");
+    import("./LocationPickerMap")
+      .then((mod) => {
+        if (!active) return;
+        setMapView(() => mod.LocationPickerMap);
+        setMapStatus("ready");
+      })
+      .catch(() => {
+        if (!active) return;
+        setMapView(null);
+        setMapStatus("error");
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [mapAttempt]);
 
   function setFromOutside(point: LatLng) {
     onChange(point);
@@ -88,23 +117,54 @@ export function LocationPicker({
     <div className="space-y-3">
       {value ? (
         <>
-          {MapView ? (
+          {MapView && mapStatus === "ready" ? (
             <MapView
               value={value}
               focusKey={focusKey}
               onPick={onChange}
               className="h-60 w-full overflow-hidden rounded-2xl border border-border sm:h-72"
             />
-          ) : (
-            <div className="flex h-60 w-full items-center justify-center rounded-2xl border border-border bg-muted sm:h-72">
+          ) : mapStatus === "loading" ? (
+            <div
+              role="status"
+              className="flex h-60 w-full items-center justify-center rounded-2xl border border-border bg-muted sm:h-72"
+            >
               <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+              <span className="sr-only">Loading map…</span>
+            </div>
+          ) : (
+            <div className="flex h-60 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-muted/35 px-4 text-center sm:h-72">
+              <MapPin className="size-5 text-muted-foreground" aria-hidden="true" />
+              <p className="text-sm font-medium text-foreground">
+                {mapStatus === "unsupported"
+                  ? "Map preview isn't supported on this device"
+                  : "Map couldn't load"}
+              </p>
+              <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                {mapStatus === "unsupported"
+                  ? "Use your current location or paste coordinates below to set the pin."
+                  : "Check your connection and try again, or paste coordinates below."}
+              </p>
+              {mapStatus === "error" && (
+                <button
+                  type="button"
+                  onClick={() => setMapAttempt((attempt) => attempt + 1)}
+                  className="mt-1 cursor-pointer rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
+                >
+                  Try again
+                </button>
+              )}
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="flex min-w-0 items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
               <MapPin className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />
-              <span>Tap the map or drag the pin to mark your exact entrance.</span>
+              <span>
+                {mapStatus === "ready"
+                  ? "Tap the map or drag the pin to mark your exact entrance."
+                  : "Map preview unavailable — use your current location or paste coordinates below."}
+              </span>
             </p>
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-secondary-foreground">
               <Check className="size-3" aria-hidden="true" /> Pin set
