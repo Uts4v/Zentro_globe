@@ -558,6 +558,55 @@ html.dark:is([data-customer-ui], :has([data-customer-shell])) {
   border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
 }
 
+/* Discover MapLibre map chrome */
+.discovery-map .maplibregl-map {
+  font-family: var(--font-body);
+  background: var(--mist);
+}
+
+.discovery-map .maplibregl-canvas:focus {
+  outline: none;
+}
+
+.discovery-map .maplibregl-ctrl-top-left {
+  top: 0.375rem;
+  left: 0.375rem;
+  z-index: 20;
+}
+
+.discovery-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  margin: 0;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(8px);
+}
+
+.discovery-map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  color: var(--muted-foreground);
+}
+
+.discovery-map .maplibregl-ctrl-attrib a {
+  color: var(--primary);
+}
+
+.discovery-map .maplibregl-ctrl-attrib {
+  color: var(--muted-foreground);
+  font-family: var(--font-body);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-vaul-drawer],
+  [data-vaul-overlay],
+  [data-vaul-handle] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Scoped Leaflet polish for the merchant location picker. */
 .location-picker-map .leaflet-container {
   background: var(--mist);

@@ -33,7 +33,9 @@ export function MapPage() {
     const q = search.trim().toLowerCase();
     if (!q) return cafes;
     return cafes.filter((m) =>
-      [m.business_name, m.address, m.business_type].some((text) => text?.toLowerCase().includes(q)),
+      [m.business_name, m.address, m.business_type, m.brand?.name].some((text) =>
+        text?.toLowerCase().includes(q),
+      ),
     );
   }, [cafes, search]);
 
@@ -93,8 +95,13 @@ export function MapPage() {
                 merchants={visible}
                 userLocation={location}
                 onSelectSlug={openCafe}
+                onSelectBrand={(brand) =>
+                  navigate({ to: "/stores", search: { view: "map", brand } })
+                }
                 highlightedId={highlightedId}
                 onHighlight={setHighlightedId}
+                selectedId={highlightedId}
+                onSelect={setHighlightedId}
               />
             </section>
 

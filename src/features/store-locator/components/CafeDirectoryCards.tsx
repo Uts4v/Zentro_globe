@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Clock, MapPin, Phone, Tag } from "lucide-react";
 import type { MerchantDiscoveryItem } from "@/shared/types/api.types";
+import { BrandBranchBadge } from "@/features/brands/components/BrandBranchBadge";
 import { formatDistance } from "@/features/store-locator/lib/geo";
 import { categoryIcon } from "@/features/offers/lib/categories";
 
@@ -97,7 +98,17 @@ function DirectionsLink({ store, className }: { store: DiscoveryItem; className:
   );
 }
 
-export function FeaturedCard({ store, onOpen }: { store: DiscoveryItem; onOpen?: () => void }) {
+export function FeaturedCard({
+  store,
+  onOpen,
+  brandCount,
+  onSelectBrand,
+}: {
+  store: DiscoveryItem;
+  onOpen?: () => void;
+  brandCount?: number;
+  onSelectBrand?: (slug: string) => void;
+}) {
   const topOffer = store.top_offers?.[0];
   const distance = formatDistance(store.distance_km);
   const category = store.primary_category_detail?.name || store.business_type?.replace(/_/g, " ");
@@ -126,6 +137,15 @@ export function FeaturedCard({ store, onOpen }: { store: DiscoveryItem; onOpen?:
         <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
+              {store.brand && (
+                <BrandBranchBadge
+                  brand={store.brand}
+                  count={brandCount}
+                  onClick={onSelectBrand}
+                  tone="onImage"
+                  className="mb-2"
+                />
+              )}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/80">
                 {category && <span>{category}</span>}
                 {place && <span>· {place}</span>}
@@ -198,12 +218,18 @@ export function CafeGridCard({
   highlighted = false,
   onOpen,
   onHighlight,
+  brandCount,
+  onSelectBrand,
+  actionLabel = "View store",
 }: {
   store: DiscoveryItem;
   rank?: number;
   highlighted?: boolean;
   onOpen?: () => void;
   onHighlight?: (on: boolean) => void;
+  brandCount?: number;
+  onSelectBrand?: (slug: string) => void;
+  actionLabel?: string;
 }) {
   const topOffer = store.top_offers?.[0];
   const distance = formatDistance(store.distance_km);
@@ -248,6 +274,16 @@ export function CafeGridCard({
           )}
         </div>
 
+        {store.brand && (
+          <div className="mt-2 flex">
+            <BrandBranchBadge
+              brand={store.brand}
+              count={brandCount}
+              onClick={onOpen ? onSelectBrand : undefined}
+            />
+          </div>
+        )}
+
         {store.address && (
           <p className="mt-2 line-clamp-1 text-xs text-muted-foreground">{store.address}</p>
         )}
@@ -288,7 +324,7 @@ export function CafeGridCard({
             />
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground group-hover:text-ember">
-            View store <ArrowRight className="h-3.5 w-3.5" />
+            {actionLabel} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
       </div>
@@ -306,6 +342,7 @@ export function CafeGridCard({
         tabIndex={0}
         onClick={onOpen}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onOpen();
