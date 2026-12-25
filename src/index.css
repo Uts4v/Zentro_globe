@@ -607,50 +607,31 @@ html.dark:is([data-customer-ui], :has([data-customer-shell])) {
   }
 }
 
-/* Scoped Leaflet polish for the merchant location picker. */
-.location-picker-map .leaflet-container {
+/* Merchant location picker MapLibre chrome */
+.location-picker-map .maplibregl-map {
   background: var(--mist);
   font-family: var(--font-ui);
 }
 
-.location-picker-map .leaflet-bar.leaflet-control-zoom {
-  overflow: hidden;
-  border: 0;
-  border-radius: 0.75rem;
+.location-picker-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--card) 92%, transparent);
   box-shadow: var(--shadow-soft);
 }
 
-.location-picker-map .leaflet-bar.leaflet-control-zoom a {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  place-items: center;
-  border-bottom-color: var(--border);
-  background: var(--card);
-  color: var(--foreground);
-  font-size: 1.375rem;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.location-picker-map .leaflet-bar.leaflet-control-zoom a:hover {
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-}
-
-.location-picker-map .leaflet-bar.leaflet-control-zoom a.leaflet-disabled {
-  background: var(--muted);
+.location-picker-map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
   color: var(--muted-foreground);
 }
 
-.location-picker-map .leaflet-control-attribution {
-  border-top-left-radius: 0.5rem;
-  background: color-mix(in oklab, var(--card) 84%, transparent);
+.location-picker-map .maplibregl-ctrl-attrib {
   color: var(--muted-foreground);
+  font-family: var(--font-ui);
   font-size: 10px;
+  line-height: 1.35;
 }
 
-.location-picker-map .leaflet-control-attribution a {
+.location-picker-map .maplibregl-ctrl-attrib a {
   color: var(--primary);
 }
 
