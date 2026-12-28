@@ -102,6 +102,7 @@ export function MapPage() {
                 onHighlight={setHighlightedId}
                 selectedId={highlightedId}
                 onSelect={setHighlightedId}
+                onLocate={refresh}
                 manualLocation={manual}
                 onSetManualLocation={setManualLocation}
                 onUseGps={refresh}

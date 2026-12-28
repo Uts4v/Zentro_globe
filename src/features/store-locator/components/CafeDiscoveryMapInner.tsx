@@ -18,6 +18,7 @@ import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { cn } from "@/shared/lib/utils";
 import {
   circleGeoJson,
+  formatAccuracy,
   formatDistance,
   haversineKm,
   toLatLng,
@@ -25,6 +26,7 @@ import {
   type LatLng,
   type MapSearchArea,
 } from "../lib/geo";
+import { COARSE_ACCURACY_M } from "../hooks/useUserLocation";
 import { MAP_STYLES } from "../lib/mapStyles";
 
 type DiscoveryPin = {
@@ -346,13 +348,19 @@ export function CafeDiscoveryMapInner({
     [pins, selectedId],
   );
 
+  const isCoarseLocation =
+    !manualLocation &&
+    userAccuracy != null &&
+    Number.isFinite(userAccuracy) &&
+    userAccuracy > COARSE_ACCURACY_M;
+
   const accuracyFeature = useMemo(() => {
     if (!hasUser || userLat == null || userLng == null) return null;
     if (
       userAccuracy == null ||
       !Number.isFinite(userAccuracy) ||
       userAccuracy <= 0 ||
-      userAccuracy >= 2000
+      userAccuracy > 10_000
     ) {
       return null;
     }
@@ -615,8 +623,19 @@ export function CafeDiscoveryMapInner({
           >
             <div
               role="img"
-              aria-label="Your location"
-              className="h-4 w-4 rounded-full border-[3px] border-white bg-blue-500 shadow-[0_0_0_2px_rgba(59,130,246,0.4)]"
+              aria-label={
+                manualLocation
+                  ? "Your pinned location"
+                  : isCoarseLocation
+                    ? `Approximate location (${formatAccuracy(userAccuracy ?? 0)})`
+                    : "Your live location"
+              }
+              className={cn(
+                "relative h-4 w-4 rounded-full border-[3px] border-white",
+                isCoarseLocation
+                  ? "bg-amber-500 shadow-[0_0_0_3px_rgba(245,158,11,0.35)]"
+                  : "bg-blue-500 shadow-[0_0_0_2px_rgba(59,130,246,0.4)]",
+              )}
             />
           </Marker>
         )}
@@ -735,8 +754,18 @@ export function CafeDiscoveryMapInner({
                 onClick={() => setPickMode(true)}
                 className="inline-flex items-center gap-1.5 rounded-full font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <MapPin className="h-3 w-3 shrink-0 text-ember" aria-hidden="true" />
-                {manualLocation ? "Move pinned location" : "Wrong location? Set it on the map"}
+                <MapPin
+                  className={cn(
+                    "h-3 w-3 shrink-0",
+                    isCoarseLocation ? "text-amber-600" : "text-ember",
+                  )}
+                  aria-hidden="true"
+                />
+                {manualLocation
+                  ? "Pinned location · Move"
+                  : isCoarseLocation
+                    ? `Approximate (${formatAccuracy(userAccuracy ?? 0)}) · Set exact spot`
+                    : "Wrong location? Set it on the map"}
               </button>
               {manualLocation && onUseGps && (
                 <>
@@ -746,7 +775,7 @@ export function CafeDiscoveryMapInner({
                     onClick={onUseGps}
                     className="shrink-0 rounded-full px-1.5 py-0.5 font-semibold text-ember hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    Use GPS
+                    Use live GPS
                   </button>
                 </>
               )}

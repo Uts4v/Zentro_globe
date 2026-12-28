@@ -21,9 +21,13 @@ export type LocationStatus =
   | "unsupported" // browser has no Geolocation API
   | "insecure"; // page served over plain http — browsers block GPS there
 
-// Ignore GPS jitter: only publish a new position once the user has actually
-// moved, so the nearby list isn't refetched every few seconds.
-const MOVE_THRESHOLD_KM = 0.15;
+// Update the live blue dot once the user moves ~15 m (backend queries bucket
+// coordinates separately so nearby lists aren't refetched on small GPS drift).
+const LIVE_MOVE_THRESHOLD_KM = 0.015;
+// Above this accuracy (metres), treat a browser fix as coarse (IP/cell estimate).
+export const COARSE_ACCURACY_M = 500;
+// Ignore sudden coarse bounces while we hold a fresh, accurate GPS fix.
+const COARSE_REGRESSION_WINDOW_MS = 60_000;
 
 export function useUserLocation() {
   const [location, setLocation] = useState<UserLocation | null>(null);
@@ -32,12 +36,14 @@ export function useUserLocation() {
   const [manual, setManual] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const lastRef = useRef<UserLocation | null>(null);
+  const lastFixAtRef = useRef<number>(0);
   const forceRef = useRef(false);
 
   useEffect(() => {
     const stored = readManualLocation();
     if (stored) {
       lastRef.current = null;
+      lastFixAtRef.current = 0;
       setManual(true);
       setLocation({ lat: stored.lat, lng: stored.lng, accuracy: 0 });
       setStatus("ready");
@@ -52,18 +58,44 @@ export function useUserLocation() {
     }
     if (!lastRef.current) setStatus("locating");
 
+    let active = true;
+
     const onPosition = (pos: GeolocationPosition) => {
-      const next = {
+      if (!active) return;
+      const next: UserLocation = {
         lat: pos.coords.latitude,
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
       };
+      const now = Date.now();
       const prev = lastRef.current;
-      const moved = !prev || haversineKm(prev, next) >= MOVE_THRESHOLD_KM;
-      // A coarse network fix is often followed by a sharp GPS one nearby.
-      const sharper = !!prev && next.accuracy < prev.accuracy / 2;
+
+      // Reject coarse IP/cell bounces when we already have a recent accurate GPS fix.
+      const isCoarseRegression =
+        !forceRef.current &&
+        !!prev &&
+        prev.accuracy > 0 &&
+        prev.accuracy <= 150 &&
+        now - lastFixAtRef.current < COARSE_REGRESSION_WINDOW_MS &&
+        next.accuracy > Math.max(prev.accuracy * 2.5, 250);
+
+      if (isCoarseRegression) {
+        setRefreshing(false);
+        return;
+      }
+
+      const moved = !prev || haversineKm(prev, next) >= LIVE_MOVE_THRESHOLD_KM;
+      // Always accept accuracy improvements (e.g. coarse Wi-Fi -> sharp GPS),
+      // even when the refined position is less than the movement threshold away.
+      const sharper =
+        !!prev &&
+        Number.isFinite(next.accuracy) &&
+        (next.accuracy < prev.accuracy * 0.85 ||
+          (prev.accuracy > 150 && next.accuracy < prev.accuracy));
+
       if (forceRef.current || moved || sharper) {
         lastRef.current = next;
+        lastFixAtRef.current = now;
         setLocation(next);
       }
       forceRef.current = false;
@@ -72,9 +104,11 @@ export function useUserLocation() {
     };
 
     const onError = (err: GeolocationPositionError) => {
+      if (!active) return;
       setRefreshing(false);
       if (err.code === err.PERMISSION_DENIED) {
         lastRef.current = null;
+        lastFixAtRef.current = 0;
         setLocation(null);
         setStatus("denied");
       } else if (!lastRef.current) {
@@ -83,12 +117,20 @@ export function useUserLocation() {
       }
     };
 
-    const watchId = navigator.geolocation.watchPosition(onPosition, onError, {
+    const geoOptions: PositionOptions = {
       enableHighAccuracy: true,
       maximumAge: 0,
       timeout: 20_000,
-    });
-    return () => navigator.geolocation.clearWatch(watchId);
+    };
+
+    // Request an immediate high-accuracy fix in addition to continuous watchPosition
+    // so refreshes and cold starts don't stall on a cached coarse browser position.
+    navigator.geolocation.getCurrentPosition(onPosition, onError, geoOptions);
+    const watchId = navigator.geolocation.watchPosition(onPosition, onError, geoOptions);
+    return () => {
+      active = false;
+      navigator.geolocation.clearWatch(watchId);
+    };
   }, [attempt]);
 
   /** Pin the customer's actual position when browser network location is off. */
@@ -96,6 +138,7 @@ export function useUserLocation() {
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
     writeManualLocation(point);
     lastRef.current = null;
+    lastFixAtRef.current = 0;
     forceRef.current = false;
     setManual(true);
     setLocation({ lat: point.lat, lng: point.lng, accuracy: 0 });
@@ -109,6 +152,7 @@ export function useUserLocation() {
     if (manual) {
       clearManualLocation();
       lastRef.current = null;
+      lastFixAtRef.current = 0;
       setLocation(null);
       setStatus("locating");
     }
@@ -117,5 +161,7 @@ export function useUserLocation() {
     setAttempt((n) => n + 1);
   }, [manual]);
 
-  return { location, status, refreshing, manual, refresh, setManualLocation };
+  const coarse = !manual && location !== null && location.accuracy > COARSE_ACCURACY_M;
+
+  return { location, status, refreshing, manual, coarse, refresh, setManualLocation };
 }

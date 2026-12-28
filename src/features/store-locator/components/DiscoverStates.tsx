@@ -2,7 +2,11 @@
 //
 // Location status + empty states shared by both Discover screens (/map, /stores).
 import { Loader2, LocateFixed, MapPin, MapPinOff } from "lucide-react";
-import type { LocationStatus, UserLocation } from "../hooks/useUserLocation";
+import {
+  COARSE_ACCURACY_M,
+  type LocationStatus,
+  type UserLocation,
+} from "../hooks/useUserLocation";
 import { DISCOVERY_WIDE_RADIUS_KM, formatAccuracy } from "../lib/geo";
 
 const PROMPT_COPY: Record<Exclude<LocationStatus, "ready">, { title: string; body: string }> = {
@@ -79,6 +83,7 @@ export function LocationChip({
   manual?: boolean;
 }) {
   const on = status === "ready" && location;
+  const coarse = Boolean(on && !manual && location.accuracy > COARSE_ACCURACY_M);
   return (
     <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground">
       {status === "locating" ? (
@@ -89,12 +94,16 @@ export function LocationChip({
       {on
         ? manual
           ? "Pinned location"
-          : `Near you · ${formatAccuracy(location.accuracy)}`
+          : coarse
+            ? `Approximate · ${formatAccuracy(location.accuracy)}`
+            : `Near you · ${formatAccuracy(location.accuracy)}`
         : status === "locating"
           ? "Locating…"
           : "Location off"}
       <span
-        className={`h-1.5 w-1.5 rounded-full ${on ? "bg-emerald-500" : "bg-muted-foreground"}`}
+        className={`h-1.5 w-1.5 rounded-full ${
+          on ? (coarse ? "bg-amber-500" : "bg-emerald-500") : "bg-muted-foreground"
+        }`}
       />
     </span>
   );
