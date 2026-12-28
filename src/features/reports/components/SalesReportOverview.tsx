@@ -16,12 +16,7 @@ type SalesReportOverviewProps = {
   ov: ReportOverview | undefined;
   sym: string;
   taxLabel: string;
-  cashOnline:
-    | {
-        cash: { count: number; amount: number; percentage: number };
-        online: { count: number; amount: number; percentage: number };
-      }
-    | undefined;
+  cashOnline: SalesReportResponse["cash_online"] | undefined;
   salesData: SalesReportResponse;
 };
 
@@ -32,36 +27,76 @@ export function SalesReportOverview({
   cashOnline,
   salesData,
 }: SalesReportOverviewProps) {
+  const grossSales = ov?.gross_sales ?? ov?.total_subtotal ?? 0;
+  const grandTotal = ov?.grand_total ?? ov?.total_sales ?? 0;
+  const netGrandTotal = ov?.net_grand_total ?? grandTotal - (salesData.refunds.amount ?? 0);
+  const netSalesAfterRefunds = ov?.net_sales_after_refunds ?? ov?.net_sales ?? 0;
+  const netSalesBeforeRefunds = ov?.net_sales_before_refunds ?? netSalesAfterRefunds;
+  const hasRefunds = (salesData.refunds.amount ?? 0) > 0;
+  const onAccount = cashOnline?.on_account;
+
   return (
     <div className="space-y-6">
-      {/* KPI Cards */}
+      {/* KPI Cards — Sales vs Collections clearly separated */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Total Sales" value={fmt(ov?.total_sales, sym)} icon={TrendingUp} />
-        <KpiCard label="Net Sales" value={fmt(ov?.net_sales, sym)} icon={TrendingUp} />
-        <KpiCard label="Orders" value={String(ov?.total_orders ?? 0)} icon={Receipt} />
-        <KpiCard label="Avg Order" value={fmt(ov?.avg_order_value, sym, 2)} icon={ShoppingCart} />
         <KpiCard
-          label="Tax Collected"
-          value={fmt(ov?.total_tax, sym)}
-          sub={taxLabel}
+          label="Gross Sales"
+          value={fmt(grossSales, sym, 2)}
+          sub="Before discounts"
+          icon={TrendingUp}
+        />
+        <KpiCard
+          label="Net Sales"
+          value={fmt(netSalesAfterRefunds, sym, 2)}
+          sub={
+            hasRefunds
+              ? `Before refunds: ${fmt(netSalesBeforeRefunds, sym, 2)}`
+              : "After discounts, excl. tax"
+          }
+          icon={TrendingUp}
+        />
+        <KpiCard
+          label="Grand Total"
+          value={fmt(hasRefunds ? netGrandTotal : grandTotal, sym, 2)}
+          sub={hasRefunds ? `Billed: ${fmt(grandTotal, sym, 2)}` : "Final customer bills"}
+          icon={ShoppingCart}
+        />
+        <KpiCard
+          label="Orders"
+          value={String(ov?.total_orders ?? 0)}
+          sub={`Avg ${fmt(ov?.avg_order_value, sym, 2)}`}
+          icon={Receipt}
+        />
+        <KpiCard
+          label="Discounts"
+          value={fmt(ov?.total_discount, sym, 2)}
+          icon={TrendingDown}
+        />
+        <KpiCard
+          label="Net Tax"
+          value={fmt(ov?.net_tax ?? ov?.total_tax, sym, 2)}
+          sub={
+            salesData.tax_policy_label
+              ? `${taxLabel} · ${salesData.tax_policy}`
+              : taxLabel
+          }
           icon={BarChart3}
         />
-        <KpiCard label="Discounts" value={fmt(ov?.total_discount, sym)} icon={TrendingDown} />
         <KpiCard
           label="Cash Collected"
-          value={fmt(cashOnline?.cash.amount, sym)}
-          sub={`${cashOnline?.cash.percentage ?? 0}%`}
+          value={fmt(cashOnline?.cash.net ?? cashOnline?.cash.amount, sym, 2)}
+          sub={`${cashOnline?.cash.percentage ?? 0}% · net of refunds`}
           icon={Banknote}
         />
         <KpiCard
           label="Online Collected"
-          value={fmt(cashOnline?.online.amount, sym)}
-          sub={`${cashOnline?.online.percentage ?? 0}%`}
+          value={fmt(cashOnline?.online.net ?? cashOnline?.online.amount, sym, 2)}
+          sub={`${cashOnline?.online.percentage ?? 0}% · net of refunds`}
           icon={CreditCard}
         />
       </section>
 
-      {/* Refunds & Customers */}
+      {/* Refunds, On-Account & Customers */}
       <section className="grid gap-3 sm:grid-cols-2">
         <div className="glass-strong rounded-3xl p-5">
           <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Refunds</p>
@@ -70,18 +105,32 @@ export function SalesReportOverview({
               {salesData.refunds.count}
             </p>
             <p className="numeric font-display text-lg text-destructive">
-              {fmt(salesData.refunds.amount, sym)}
+              {fmt(salesData.refunds.amount, sym, 2)}
             </p>
           </div>
+          {hasRefunds && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Sales returns: {fmt(salesData.refunds.sales_returns ?? 0, sym, 2)} · Refunded tax:{" "}
+              {fmt(salesData.refunds.refunded_tax ?? 0, sym, 2)}
+            </p>
+          )}
         </div>
         <div className="glass-strong rounded-3xl p-5">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Customers</p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+            {onAccount && onAccount.amount > 0 ? "Customers & On-Account" : "Customers"}
+          </p>
           <div className="mt-2 flex items-end justify-between">
             <p className="numeric font-display text-3xl font-bold text-foreground">
               {ov?.total_customers ?? 0}
             </p>
             <p className="text-xs text-muted-foreground">{ov?.guest_orders ?? 0} guest orders</p>
           </div>
+          {onAccount && onAccount.amount > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              On-account sales: {fmt(onAccount.net, sym, 2)} (Credit {fmt(onAccount.credit, sym, 2)} ·
+              Debit {fmt(onAccount.debit, sym, 2)})
+            </p>
+          )}
         </div>
       </section>
 

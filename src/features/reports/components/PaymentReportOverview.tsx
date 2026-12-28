@@ -12,43 +12,73 @@ type PaymentReportOverviewProps = {
 };
 
 export function PaymentReportOverview({ paymentData, sym, ov }: PaymentReportOverviewProps) {
+  const onAccount = paymentData.on_account;
+  const chartBase =
+    paymentData.overview.total_collected ??
+    paymentData.overview.grand_total ??
+    ov?.grand_total ??
+    ov?.total_sales ??
+    0;
+
   return (
     <div className="space-y-6">
-      {/* Cash vs Online */}
+      {/* Cash vs Online (actual PosPayment collections) */}
       <section className="grid gap-3 sm:grid-cols-2">
         <div className="glass-strong rounded-3xl p-6">
           <div className="flex items-center gap-2 mb-3">
             <Banknote className="h-4 w-4 text-success" />
-            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Cash</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Cash Collected
+            </p>
           </div>
           <div className="space-y-3">
             <StatRow label="Transactions" value={String(paymentData.cash.count)} />
-            <StatRow label="Total Collected" value={fmt(paymentData.cash.amount, sym)} />
+            <StatRow label="Total Collected" value={fmt(paymentData.cash.amount, sym, 2)} />
             <StatRow label="Average Transaction" value={fmt(paymentData.cash.average, sym, 2)} />
-            <StatRow label="% of Total Sales" value={`${paymentData.cash.percentage}%`} />
-            <StatRow label="Refunds" value={fmt(paymentData.cash.refunds, sym)} hint="subtracted" />
-            <StatRow label="Net Cash" value={fmt(paymentData.cash.net, sym)} bold />
+            <StatRow label="% of Collections" value={`${paymentData.cash.percentage}%`} />
+            <StatRow
+              label="Cash Refunds"
+              value={fmt(paymentData.cash.refunds, sym, 2)}
+              hint="subtracted"
+            />
+            <StatRow label="Net Cash" value={fmt(paymentData.cash.net, sym, 2)} bold />
           </div>
         </div>
         <div className="glass-strong rounded-3xl p-6">
           <div className="flex items-center gap-2 mb-3">
             <CreditCard className="h-4 w-4 text-info" />
-            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">Online</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+              Online / Bank Collected
+            </p>
           </div>
           <div className="space-y-3">
             <StatRow label="Transactions" value={String(paymentData.online.count)} />
-            <StatRow label="Total Collected" value={fmt(paymentData.online.amount, sym)} />
+            <StatRow label="Total Collected" value={fmt(paymentData.online.amount, sym, 2)} />
             <StatRow label="Average Transaction" value={fmt(paymentData.online.average, sym, 2)} />
-            <StatRow label="% of Total Sales" value={`${paymentData.online.percentage}%`} />
+            <StatRow label="% of Collections" value={`${paymentData.online.percentage}%`} />
             <StatRow
-              label="Refunds"
-              value={fmt(paymentData.online.refunds, sym)}
+              label="Online Refunds"
+              value={fmt(paymentData.online.refunds, sym, 2)}
               hint="subtracted"
             />
-            <StatRow label="Net Online" value={fmt(paymentData.online.net, sym)} bold />
+            <StatRow label="Net Online" value={fmt(paymentData.online.net, sym, 2)} bold />
           </div>
         </div>
       </section>
+
+      {onAccount && (onAccount.amount > 0 || onAccount.refunds > 0) && (
+        <section className="glass-strong rounded-3xl p-6">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground mb-3">
+            On-Account Sales (Credit / Debit)
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <StatRow label="Credit Sales" value={fmt(onAccount.credit, sym, 2)} />
+            <StatRow label="Debit / Prepaid Sales" value={fmt(onAccount.debit, sym, 2)} />
+            <StatRow label="Refunds" value={fmt(onAccount.refunds, sym, 2)} />
+            <StatRow label="Net On-Account" value={fmt(onAccount.net, sym, 2)} bold />
+          </div>
+        </section>
+      )}
 
       {/* Payment Method Breakdown */}
       <section className="glass-strong rounded-3xl p-6">
@@ -61,7 +91,7 @@ export function PaymentReportOverview({ paymentData, sym, ov }: PaymentReportOve
             <PaymentMethodsChart
               methods={paymentData.methods}
               currencySymbol={sym}
-              totalSales={ov?.total_sales ?? 0}
+              totalSales={chartBase}
             />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -74,7 +104,7 @@ export function PaymentReportOverview({ paymentData, sym, ov }: PaymentReportOve
                       Transactions
                     </th>
                     <th className="pb-3 text-right text-xs uppercase tracking-wider text-muted-foreground font-medium">
-                      Amount
+                      Collected
                     </th>
                     <th className="pb-3 text-right text-xs uppercase tracking-wider text-muted-foreground font-medium">
                       %
@@ -91,18 +121,18 @@ export function PaymentReportOverview({ paymentData, sym, ov }: PaymentReportOve
                   {paymentData.methods.map((pm) => (
                     <tr key={pm.method} className="border-b border-border/50">
                       <td className="py-3 font-medium capitalize text-foreground">
-                        {paymentMethodLabel(pm.method)}
+                        {pm.label || paymentMethodLabel(pm.method)}
                       </td>
                       <td className="py-3 text-right text-muted-foreground">{pm.count}</td>
                       <td className="numeric py-3 text-right font-medium text-foreground">
-                        {fmt(pm.amount, sym)}
+                        {fmt(pm.amount, sym, 2)}
                       </td>
                       <td className="py-3 text-right text-muted-foreground">{pm.percentage}%</td>
                       <td className="numeric py-3 text-right text-destructive">
-                        {fmt(pm.refunds ?? 0, sym)}
+                        {fmt(pm.refunds ?? 0, sym, 2)}
                       </td>
                       <td className="numeric py-3 text-right font-medium text-foreground">
-                        {fmt(pm.net ?? pm.amount, sym)}
+                        {fmt(pm.net ?? pm.amount, sym, 2)}
                       </td>
                     </tr>
                   ))}

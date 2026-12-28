@@ -12,6 +12,7 @@ Covers:
 
 from datetime import timedelta
 from decimal import Decimal
+import uuid
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
@@ -23,6 +24,8 @@ from rest_framework.test import APIClient
 
 from merchants.models import MerchantProfile, MenuItem
 from orders.models import Order, OrderItem
+from pos.models import PosPayment
+from finance import services as finance_services
 
 
 class ReportingFixesTests(TestCase):
@@ -171,3 +174,192 @@ class ReportingFixesTests(TestCase):
         self.assertEqual(Decimal(str(ov["total_sales"])), Decimal("50"))
         self.assertEqual(Decimal(str(ov["net_sales"])), Decimal("0"))
         self.assertEqual(Decimal(str(resp.data["refunds"]["amount"])), Decimal("50"))
+
+    def test_exclusive_tax_discount_and_partial_refund_reconciliation(self):
+        """
+        Subtotal 1,000 - Discount 100 = Net Sales 900; 13% exclusive VAT = 117;
+        Grand Total = 1,017. Partial refund of Rs. 200 via PosPayment splits into
+        Sales Return 176.99 + Refunded Tax 23.01 -> Net Sales After Refunds 723.01,
+        Net Tax 93.99, Net Grand Total 817.00.
+        """
+        self.merchant.tax_policy = "exclusive"
+        self.merchant.tax_enabled = True
+        self.merchant.tax_components = [{"name": "VAT", "rate": 13}]
+        self.merchant.save()
+
+        order = Order.objects.create(
+            merchant=self.merchant,
+            status="refunded",
+            payment_status="refunded",
+            payment_method="cash",
+            subtotal=Decimal("1000.00"),
+            discount_amount=Decimal("100.00"),
+            taxable_amount=Decimal("900.00"),
+            tax_amount=Decimal("117.00"),
+            service_charge=Decimal("0.00"),
+            total_amount=Decimal("1017.00"),
+            prices_include_tax=False,
+            tax_policy_snapshot="exclusive",
+        )
+        PosPayment.objects.create(
+            merchant=self.merchant,
+            order=order,
+            payment_method=PosPayment.METHOD_CASH,
+            amount=Decimal("1017.00"),
+            change_amount=Decimal("0.00"),
+            status=PosPayment.STATUS_COMPLETED,
+            client_mutation_id=uuid.uuid4(),
+        )
+        PosPayment.objects.create(
+            merchant=self.merchant,
+            order=order,
+            payment_method=PosPayment.METHOD_CASH,
+            amount=Decimal("-200.00"),
+            status=PosPayment.STATUS_REFUNDED,
+            client_mutation_id=uuid.uuid4(),
+        )
+
+        sales = self.client.get("/api/pos/reports/sales/", self._params())
+        fiscal = self.client.get("/api/pos/reports/fiscal/", self._params())
+        self.assertEqual(sales.status_code, 200, sales.data)
+        self.assertEqual(fiscal.status_code, 200, fiscal.data)
+
+        ov = sales.data["overview"]
+        self.assertEqual(Decimal(str(ov["gross_sales"])), Decimal("1000.0"))
+        self.assertEqual(Decimal(str(ov["total_discount"])), Decimal("100.0"))
+        self.assertEqual(Decimal(str(ov["net_sales_before_refunds"])), Decimal("900.0"))
+        self.assertEqual(Decimal(str(ov["sales_returns"])), Decimal("176.99"))
+        self.assertEqual(Decimal(str(ov["net_sales"])), Decimal("723.01"))
+        self.assertEqual(Decimal(str(ov["total_tax"])), Decimal("117.0"))
+        self.assertEqual(Decimal(str(ov["refunded_tax"])), Decimal("23.01"))
+        self.assertEqual(Decimal(str(ov["net_tax"])), Decimal("93.99"))
+        self.assertEqual(Decimal(str(ov["grand_total"])), Decimal("1017.0"))
+        self.assertEqual(Decimal(str(ov["net_grand_total"])), Decimal("817.0"))
+        self.assertEqual(Decimal(str(sales.data["refunds"]["amount"])), Decimal("200.0"))
+
+        fs = fiscal.data["fiscal_summary"]
+        self.assertEqual(Decimal(str(fs["gross_sales"])), Decimal("1000.0"))
+        self.assertEqual(Decimal(str(fs["net_sales"])), Decimal("900.0"))
+        self.assertEqual(Decimal(str(fs["net_sales_after_refunds"])), Decimal("723.01"))
+        self.assertEqual(Decimal(str(fs["taxable_sales"])), Decimal("900.0"))
+        self.assertEqual(Decimal(str(fs["tax_collected"])), Decimal("117.0"))
+        self.assertEqual(Decimal(str(fs["refund_tax"])), Decimal("23.01"))
+        self.assertEqual(Decimal(str(fs["net_tax"])), Decimal("93.99"))
+        self.assertEqual(Decimal(str(fs["refunds"])), Decimal("200.0"))
+        self.assertEqual(Decimal(str(fs["grand_total"])), Decimal("1017.0"))
+        self.assertEqual(Decimal(str(fs["net_grand_total"])), Decimal("817.0"))
+
+    def test_legacy_tax_does_not_double_deduct_discount(self):
+        """Legacy example from PDF: Subtotal 1000, Discount 100, Tax 130, Grand Total 1030 -> Net Sales 900 (not 930)."""
+        self.merchant.tax_policy = "legacy"
+        self.merchant.tax_enabled = True
+        self.merchant.tax_components = [{"name": "VAT", "rate": 13}]
+        self.merchant.save()
+
+        Order.objects.create(
+            merchant=self.merchant,
+            status=Order.STATUS_COMPLETED,
+            payment_status="paid",
+            payment_method="cash",
+            subtotal=Decimal("1000.00"),
+            discount_amount=Decimal("100.00"),
+            taxable_amount=Decimal("1000.00"),
+            tax_amount=Decimal("130.00"),
+            total_amount=Decimal("1030.00"),
+            prices_include_tax=False,
+            tax_policy_snapshot="legacy",
+        )
+
+        sales = self.client.get("/api/pos/reports/sales/", self._params())
+        self.assertEqual(sales.status_code, 200, sales.data)
+        ov = sales.data["overview"]
+        self.assertEqual(Decimal(str(ov["gross_sales"])), Decimal("1000.0"))
+        self.assertEqual(Decimal(str(ov["net_sales"])), Decimal("900.0"))
+        self.assertEqual(Decimal(str(ov["grand_total"])), Decimal("1030.0"))
+
+    def test_inclusive_tax_extracts_tax_without_double_adding(self):
+        """Inclusive 13% VAT: Subtotal 1000, Discount 100, Grand Total 900, Tax 103.54 -> Net Sales 796.46, sales_with_tax 900."""
+        self.merchant.tax_policy = "inclusive"
+        self.merchant.tax_enabled = True
+        self.merchant.tax_components = [{"name": "VAT", "rate": 13}]
+        self.merchant.save()
+
+        Order.objects.create(
+            merchant=self.merchant,
+            status=Order.STATUS_COMPLETED,
+            payment_status="paid",
+            payment_method="card",
+            subtotal=Decimal("1000.00"),
+            discount_amount=Decimal("100.00"),
+            taxable_amount=Decimal("796.46"),
+            tax_amount=Decimal("103.54"),
+            total_amount=Decimal("900.00"),
+            prices_include_tax=True,
+            tax_policy_snapshot="inclusive",
+        )
+
+        sales = self.client.get("/api/pos/reports/sales/", self._params())
+        self.assertEqual(sales.status_code, 200, sales.data)
+        ov = sales.data["overview"]
+        ts = sales.data["tax_summary"]
+        self.assertEqual(Decimal(str(ov["net_sales"])), Decimal("796.46"))
+        self.assertEqual(Decimal(str(ts["taxable_sales"])), Decimal("796.46"))
+        self.assertEqual(Decimal(str(ts["sales_excluding_tax"])), Decimal("796.46"))
+        self.assertEqual(Decimal(str(ts["sales_with_tax"])), Decimal("900.0"))
+        self.assertEqual(ts["tax_policy"], "inclusive")
+        self.assertTrue(ts["prices_include_tax"])
+
+    def test_split_payments_and_other_match_finance_accounts(self):
+        """Split cash (with change) + other + credit payments must reconcile identically with finance.services.totals()."""
+        order1 = Order.objects.create(
+            merchant=self.merchant,
+            status=Order.STATUS_COMPLETED,
+            payment_status="paid",
+            payment_method="split",
+            subtotal=Decimal("600.00"),
+            total_amount=Decimal("600.00"),
+        )
+        # Cash tender 500 with 100 change = 400 net cash; Other = 200 online
+        PosPayment.objects.create(
+            merchant=self.merchant,
+            order=order1,
+            payment_method=PosPayment.METHOD_CASH,
+            amount=Decimal("500.00"),
+            change_amount=Decimal("100.00"),
+            status=PosPayment.STATUS_COMPLETED,
+            client_mutation_id=uuid.uuid4(),
+        )
+        PosPayment.objects.create(
+            merchant=self.merchant,
+            order=order1,
+            payment_method=PosPayment.METHOD_OTHER,
+            amount=Decimal("200.00"),
+            status=PosPayment.STATUS_COMPLETED,
+            client_mutation_id=uuid.uuid4(),
+        )
+        order2 = Order.objects.create(
+            merchant=self.merchant,
+            status=Order.STATUS_COMPLETED,
+            payment_status="paid",
+            payment_method="credit",
+            subtotal=Decimal("150.00"),
+            total_amount=Decimal("150.00"),
+        )
+        PosPayment.objects.create(
+            merchant=self.merchant,
+            order=order2,
+            payment_method=PosPayment.METHOD_CREDIT,
+            amount=Decimal("150.00"),
+            status=PosPayment.STATUS_COMPLETED,
+            client_mutation_id=uuid.uuid4(),
+        )
+
+        pay_resp = self.client.get("/api/pos/reports/payments/", self._params())
+        self.assertEqual(pay_resp.status_code, 200, pay_resp.data)
+
+        fin = finance_services.totals(self.merchant, self.today, self.today)
+        self.assertEqual(Decimal(str(pay_resp.data["cash"]["net"])), fin["cash_sales"])
+        self.assertEqual(Decimal(str(pay_resp.data["online"]["net"])), fin["online_sales"])
+        self.assertEqual(Decimal(str(pay_resp.data["cash"]["amount"])), Decimal("400.0"))
+        self.assertEqual(Decimal(str(pay_resp.data["online"]["amount"])), Decimal("200.0"))
+        self.assertEqual(Decimal(str(pay_resp.data["on_account"]["credit"])), Decimal("150.0"))

@@ -14,13 +14,22 @@ export interface SalesReportParams extends ReportDateParams {
 }
 
 export interface ReportOverview {
+  gross_sales?: number;
   total_sales: number;
+  grand_total?: number;
+  net_grand_total?: number;
+  net_sales_before_refunds?: number;
+  sales_returns?: number;
   net_sales: number;
+  net_sales_after_refunds?: number;
+  service_charge?: number;
   total_orders: number;
   total_customers: number;
   guest_orders: number;
   avg_order_value: number;
   total_tax: number;
+  refunded_tax?: number;
+  net_tax?: number;
   total_discount: number;
   total_subtotal: number;
 }
@@ -29,6 +38,9 @@ export interface TaxSummary {
   tax_enabled: boolean;
   tax_label: string;
   tax_rate: number;
+  tax_policy?: string;
+  tax_policy_label?: string;
+  prices_include_tax?: boolean;
   taxable_sales: number;
   nontaxable_sales: number;
   sales_with_tax: number;
@@ -40,12 +52,25 @@ export interface TaxSummary {
 
 export interface PaymentBreakdownItem {
   method: string;
+  label?: string;
+  category?: "cash" | "online" | "on_account";
   count: number;
   amount: number;
   percentage: number;
   average?: number;
   refunds?: number;
   net?: number;
+}
+
+export interface OnAccountSummary {
+  count: number;
+  amount: number;
+  average: number;
+  percentage: number;
+  refunds: number;
+  net: number;
+  credit: number;
+  debit: number;
 }
 
 export interface SalesReportResponse {
@@ -56,15 +81,35 @@ export interface SalesReportResponse {
   tax_enabled: boolean;
   tax_label: string;
   tax_rate: number;
+  tax_policy?: string;
+  tax_policy_label?: string;
+  prices_include_tax?: boolean;
   overview: ReportOverview;
   refunds: {
     count: number;
     amount: number;
+    sales_returns?: number;
+    refunded_tax?: number;
     details: Array<{ method: string; count: number; amount: number }>;
   };
   cash_online: {
-    cash: { count: number; amount: number; percentage: number };
-    online: { count: number; amount: number; percentage: number };
+    cash: {
+      count: number;
+      amount: number;
+      collected?: number;
+      refunds?: number;
+      net?: number;
+      percentage: number;
+    };
+    online: {
+      count: number;
+      amount: number;
+      collected?: number;
+      refunds?: number;
+      net?: number;
+      percentage: number;
+    };
+    on_account?: OnAccountSummary;
   };
   payment_methods: PaymentBreakdownItem[];
   tax_summary: TaxSummary;
@@ -100,15 +145,24 @@ export interface FiscalReportResponse {
   fiscal_summary: {
     gross_sales: number;
     net_sales: number;
+    sales_returns?: number;
+    net_sales_after_refunds?: number;
     sales_before_tax: number;
     taxable_sales: number;
+    nontaxable_sales?: number;
     sales_including_tax: number;
     sales_excluding_tax: number;
     tax_collected: number;
+    net_tax?: number;
+    grand_total?: number;
+    net_grand_total?: number;
     tax_label: string;
     tax_rate: number;
     tax_components: Array<{ name: string; rate: number }>;
     tax_enabled: boolean;
+    tax_policy?: string;
+    tax_policy_label?: string;
+    prices_include_tax?: boolean;
     discounts: number;
     discount_breakdown: Array<{ type: string; count: number; amount: number }>;
     service_charge: number;
@@ -130,6 +184,8 @@ export interface FiscalReportResponse {
     debit: number;
     other: number;
     online_total: number;
+    on_account_total?: number;
+    total_recorded?: number;
     methods: PaymentBreakdownItem[];
   };
   cash_summary: {
@@ -147,7 +203,9 @@ export interface FiscalReportResponse {
     card: number;
     bank_qr: number;
     mobile_wallet: number;
+    other?: number;
   };
+  on_account_summary?: OnAccountSummary;
   daily_trend: Array<{
     date: string;
     revenue: number;
@@ -163,7 +221,13 @@ export interface PaymentAnalyticsResponse {
   date_to: string;
   currency_code: string;
   currency_symbol: string;
-  overview: { total_sales: number; total_orders: number };
+  overview: {
+    total_sales: number;
+    grand_total?: number;
+    total_collected?: number;
+    net_collected?: number;
+    total_orders: number;
+  };
   cash: {
     count: number;
     amount: number;
@@ -180,6 +244,7 @@ export interface PaymentAnalyticsResponse {
     refunds: number;
     net: number;
   };
+  on_account?: OnAccountSummary;
   methods: PaymentBreakdownItem[];
 }
 
