@@ -154,7 +154,7 @@ export function TaxSettings({
       <p className="mt-4 text-xs text-muted-foreground">
         Tax calculation:{" "}
         <span className="font-medium text-foreground">
-          {TAX_POLICY_LABELS[profile.tax_policy ?? "legacy"] ?? TAX_POLICY_LABELS.legacy}
+          {TAX_POLICY_LABELS[profile.tax_policy ?? "exclusive"] ?? TAX_POLICY_LABELS.exclusive}
         </span>
         . This depends on your country's tax rules and is set by Zentro support.
       </p>

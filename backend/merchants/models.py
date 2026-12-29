@@ -197,7 +197,7 @@ class MerchantProfile(models.Model):
             ("exclusive", "Tax added at checkout; discounts reduce the taxable value"),
             ("inclusive", "Prices include tax; discounts reduce the taxable value"),
         ],
-        default="legacy",
+        default="exclusive",
     )
     service_charge_percent = models.DecimalField(
         max_digits=5, decimal_places=2, default=0,

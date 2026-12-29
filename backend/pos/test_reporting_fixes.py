@@ -24,6 +24,8 @@ from rest_framework.test import APIClient
 
 from merchants.models import MerchantProfile, MenuItem
 from orders.models import Order, OrderItem
+from orders.pricing.service import calculate, context_for_merchant, order_fields
+from orders.pricing.types import AdjustmentSpec, LineInput
 from pos.models import PosPayment
 from finance import services as finance_services
 
@@ -363,3 +365,122 @@ class ReportingFixesTests(TestCase):
         self.assertEqual(Decimal(str(pay_resp.data["cash"]["amount"])), Decimal("400.0"))
         self.assertEqual(Decimal(str(pay_resp.data["online"]["amount"])), Decimal("200.0"))
         self.assertEqual(Decimal(str(pay_resp.data["on_account"]["credit"])), Decimal("150.0"))
+
+    def test_new_merchant_defaults_to_exclusive_tax_policy(self):
+        self.assertEqual(self.merchant.tax_policy, "exclusive")
+
+    def test_silver_fir_gst_discount_matrix_exclusive_and_inclusive(self):
+        """
+        Silver Fir Restaurant basket: 3 x Rs/INR 180 = 540.00 with CGST 2.5% + SGST 2.5%.
+        Verify 0%, 10%, 25%, 50%, and 100% discounts for both exclusive and inclusive policies,
+        plus end-to-end stored Order + Sales/Fiscal report reconciliation for the 50% case.
+        """
+        self.merchant.currency_code = "INR"
+        self.merchant.currency_symbol = "INR"
+        self.merchant.tax_enabled = True
+        self.merchant.tax_components = [
+            {"name": "CGST", "rate": 2.5},
+            {"name": "SGST", "rate": 2.5},
+        ]
+        self.merchant.save()
+
+        lines = (
+            LineInput(key="1", name="Cappuccino", quantity=1, unit_price=Decimal("180.00"), list_unit_price=Decimal("180.00")),
+            LineInput(key="2", name="French Fries", quantity=1, unit_price=Decimal("180.00"), list_unit_price=Decimal("180.00")),
+            LineInput(key="3", name="Blue Lagoon", quantity=1, unit_price=Decimal("180.00"), list_unit_price=Decimal("180.00")),
+        )
+
+        # Exclusive: (pct, discount, taxable, cgst, sgst, grand_total)
+        exclusive_cases = [
+            (0,   Decimal("0.00"),   Decimal("540.00"), Decimal("13.50"), Decimal("13.50"), Decimal("567.00")),
+            (10,  Decimal("54.00"),  Decimal("486.00"), Decimal("12.15"), Decimal("12.15"), Decimal("510.30")),
+            (25,  Decimal("135.00"), Decimal("405.00"), Decimal("10.13"), Decimal("10.13"), Decimal("425.26")),
+            (50,  Decimal("270.00"), Decimal("270.00"), Decimal("6.75"),  Decimal("6.75"),  Decimal("283.50")),
+            (100, Decimal("540.00"), Decimal("0.00"),   Decimal("0.00"),  Decimal("0.00"),  Decimal("0.00")),
+        ]
+        self.merchant.tax_policy = "exclusive"
+        self.merchant.save(update_fields=["tax_policy"])
+        for pct_val, exp_disc, exp_taxable, exp_cgst, exp_sgst, exp_total in exclusive_cases:
+            adjs = (
+                (AdjustmentSpec(kind="manual_discount", calc_type="percentage", value=Decimal(str(pct_val)), label="SIFAN"),)
+                if pct_val > 0
+                else ()
+            )
+            ctx = context_for_merchant(self.merchant, lines, adjustments=adjs)
+            res = calculate(ctx)
+            self.assertEqual(res.subtotal, Decimal("540.00"), f"excl {pct_val}% subtotal")
+            self.assertEqual(res.discount_total, exp_disc, f"excl {pct_val}% discount")
+            self.assertEqual(res.taxable_total, exp_taxable, f"excl {pct_val}% taxable")
+            taxes_by_name = {t.name: t.amount for t in res.taxes}
+            self.assertEqual(taxes_by_name.get("CGST", Decimal("0.00")), exp_cgst, f"excl {pct_val}% cgst")
+            self.assertEqual(taxes_by_name.get("SGST", Decimal("0.00")), exp_sgst, f"excl {pct_val}% sgst")
+            self.assertEqual(res.tax_total, exp_cgst + exp_sgst, f"excl {pct_val}% tax_total")
+            self.assertEqual(res.grand_total, exp_total, f"excl {pct_val}% total")
+
+        # Inclusive: (pct, discount, taxable_ex_tax, cgst, sgst, total_tax, grand_total)
+        # Note: when total_tax is an odd number of paise (e.g. 25.71), largest-remainder
+        # allocation splits equal-rate CGST/SGST as 12.86 + 12.85 = 25.71 so components sum to total_tax.
+        inclusive_cases = [
+            (0,   Decimal("0.00"),   Decimal("514.29"), Decimal("12.86"), Decimal("12.85"), Decimal("25.71"), Decimal("540.00")),
+            (10,  Decimal("54.00"),  Decimal("462.86"), Decimal("11.57"), Decimal("11.57"), Decimal("23.14"), Decimal("486.00")),
+            (25,  Decimal("135.00"), Decimal("385.71"), Decimal("9.65"),  Decimal("9.64"),  Decimal("19.29"), Decimal("405.00")),
+            (50,  Decimal("270.00"), Decimal("257.14"), Decimal("6.43"),  Decimal("6.43"),  Decimal("12.86"), Decimal("270.00")),
+            (100, Decimal("540.00"), Decimal("0.00"),   Decimal("0.00"),  Decimal("0.00"),  Decimal("0.00"),  Decimal("0.00")),
+        ]
+        self.merchant.tax_policy = "inclusive"
+        self.merchant.save(update_fields=["tax_policy"])
+        for pct_val, exp_disc, exp_taxable, exp_cgst, exp_sgst, exp_tax, exp_total in inclusive_cases:
+            adjs = (
+                (AdjustmentSpec(kind="manual_discount", calc_type="percentage", value=Decimal(str(pct_val)), label="SIFAN"),)
+                if pct_val > 0
+                else ()
+            )
+            ctx = context_for_merchant(self.merchant, lines, adjustments=adjs)
+            res = calculate(ctx)
+            self.assertEqual(res.subtotal, Decimal("540.00"), f"incl {pct_val}% subtotal")
+            self.assertEqual(res.discount_total, exp_disc, f"incl {pct_val}% discount")
+            self.assertEqual(res.taxable_total, exp_taxable, f"incl {pct_val}% taxable")
+            taxes_by_name = {t.name: t.amount for t in res.taxes}
+            self.assertEqual(taxes_by_name.get("CGST", Decimal("0.00")), exp_cgst, f"incl {pct_val}% cgst")
+            self.assertEqual(taxes_by_name.get("SGST", Decimal("0.00")), exp_sgst, f"incl {pct_val}% sgst")
+            self.assertEqual(res.tax_total, exp_tax, f"incl {pct_val}% tax")
+            self.assertEqual(res.grand_total, exp_total, f"incl {pct_val}% total")
+
+        # End-to-end persistence + Sales & Fiscal report check on the exact Silver Fir 50% exclusive bill
+        self.merchant.tax_policy = "exclusive"
+        self.merchant.save(update_fields=["tax_policy"])
+        ctx50 = context_for_merchant(
+            self.merchant,
+            lines,
+            adjustments=(AdjustmentSpec(kind="manual_discount", calc_type="percentage", value=Decimal("50"), label="SIFAN"),),
+        )
+        res50 = calculate(ctx50)
+        fields = order_fields(ctx50, res50, self.merchant)
+        Order.objects.create(
+            merchant=self.merchant,
+            status=Order.STATUS_COMPLETED,
+            payment_status="paid",
+            payment_method="cash",
+            **fields,
+        )
+
+        sales = self.client.get("/api/pos/reports/sales/", self._params())
+        fiscal = self.client.get("/api/pos/reports/fiscal/", self._params())
+        self.assertEqual(sales.status_code, 200, sales.data)
+        self.assertEqual(fiscal.status_code, 200, fiscal.data)
+
+        ov = sales.data["overview"]
+        self.assertEqual(Decimal(str(ov["gross_sales"])), Decimal("540.0"))
+        self.assertEqual(Decimal(str(ov["total_discount"])), Decimal("270.0"))
+        self.assertEqual(Decimal(str(ov["net_sales"])), Decimal("270.0"))
+        self.assertEqual(Decimal(str(ov["total_tax"])), Decimal("13.5"))
+        self.assertEqual(Decimal(str(ov["grand_total"])), Decimal("283.5"))
+        self.assertEqual(Decimal(str(sales.data["tax_summary"]["taxable_sales"])), Decimal("270.0"))
+
+        fs = fiscal.data["fiscal_summary"]
+        self.assertEqual(Decimal(str(fs["gross_sales"])), Decimal("540.0"))
+        self.assertEqual(Decimal(str(fs["discounts"])), Decimal("270.0"))
+        self.assertEqual(Decimal(str(fs["net_sales"])), Decimal("270.0"))
+        self.assertEqual(Decimal(str(fs["taxable_sales"])), Decimal("270.0"))
+        self.assertEqual(Decimal(str(fs["tax_collected"])), Decimal("13.5"))
+        self.assertEqual(Decimal(str(fs["grand_total"])), Decimal("283.5"))

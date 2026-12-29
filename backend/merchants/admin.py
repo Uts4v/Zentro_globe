@@ -25,6 +25,7 @@ class MerchantProfileAdmin(FastAdminMixin, UnfoldModelAdmin):
         "phone",
         "owner_email",
         "approval_status",
+        "tax_policy",
         "is_open",
         "pos_enabled",
         "offline_pos_enabled",
@@ -38,15 +39,24 @@ class MerchantProfileAdmin(FastAdminMixin, UnfoldModelAdmin):
         "pos_enabled",
         "offline_pos_enabled",
     ]
-    list_filter = ["is_approved", "is_open", "pos_enabled", "onboarding_complete", "table_ordering_enabled", "created_at"]
+    list_filter = ["is_approved", "tax_policy", "is_open", "pos_enabled", "onboarding_complete", "table_ordering_enabled", "created_at"]
     search_fields = ["business_name", "slug", "phone", "address", "user__email"]
     prepopulated_fields = {"slug": ("business_name",)}
     readonly_fields = ["qr_code", "created_at", "updated_at"]
-    actions = ["approve_merchants", "unapprove_merchants", "enable_subscription", "disable_subscription", "enable_pos", "disable_pos", "open_stores", "close_stores"]
+    actions = [
+        "approve_merchants", "unapprove_merchants", "enable_subscription", "disable_subscription",
+        "enable_pos", "disable_pos", "open_stores", "close_stores",
+        "set_tax_policy_exclusive", "set_tax_policy_inclusive",
+    ]
     list_select_related = ["user", "primary_category", "brand"]
 
     fieldsets = (
         ("Business", {"fields": ("user", "business_name", "slug", "brand", "business_type", "primary_category", "description", "phone", "address", "city", "area")}),
+        ("Tax & Pricing", {"fields": (
+            "tax_policy", "tax_enabled", "tax_components", "gst_number",
+            "service_charge_percent", "service_charge_dine_in_only",
+            "currency_code", "currency_symbol",
+        )}),
         ("Branding", {"fields": ("logo_url", "banner_url", "store_theme_color", "card_text_color", "card_background_image", "qr_code")}),
         ("Status / Subscription", {"fields": ("is_approved", "onboarding_complete", "is_open")}),
         ("POS Features", {"fields": (
@@ -106,6 +116,16 @@ class MerchantProfileAdmin(FastAdminMixin, UnfoldModelAdmin):
     def disable_subscription(self, request, queryset):
         n = queryset.update(is_approved=False, is_open=False, pos_enabled=False)
         self.message_user(request, f"{n} merchant(s) disabled (unapproved, closed, POS off).", messages.WARNING)
+
+    @admin.action(description="Set tax policy to Exclusive (tax after discount)")
+    def set_tax_policy_exclusive(self, request, queryset):
+        n = queryset.update(tax_policy="exclusive")
+        self.message_user(request, f"{n} merchant(s) switched to Exclusive tax policy.", messages.SUCCESS)
+
+    @admin.action(description="Set tax policy to Inclusive (prices include tax)")
+    def set_tax_policy_inclusive(self, request, queryset):
+        n = queryset.update(tax_policy="inclusive")
+        self.message_user(request, f"{n} merchant(s) switched to Inclusive tax policy.", messages.SUCCESS)
 
 
 @admin.register(Brand)

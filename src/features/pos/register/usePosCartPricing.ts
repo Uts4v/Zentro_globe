@@ -42,7 +42,7 @@ export function usePosCartPricing(): PosCartPricing {
 
     const result = previewPricing({
       currency: settings?.currency_code || "NPR",
-      policy: settings?.tax_policy || "legacy",
+      policy: settings?.tax_policy || "exclusive",
       taxComponents: settings ? resolveTaxComponents(settings) : [],
       lines: cart.map((item) => ({
         key: item.key,

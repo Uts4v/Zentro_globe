@@ -16,7 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Sum
 
 from orders.models import Order, OrderCharge
-from orders.pricing.tax import POLICIES, POLICY_LEGACY
+from orders.pricing.tax import POLICIES, POLICY_EXCLUSIVE
 from .models import PosPayment
 
 ZERO = Decimal("0.00")
@@ -62,8 +62,8 @@ def pct(part: Decimal, whole: Decimal) -> float:
 
 
 def tax_policy_info(merchant) -> dict:
-    code = (getattr(merchant, "tax_policy", None) or POLICY_LEGACY).strip() or POLICY_LEGACY
-    policy = POLICIES.get(code, POLICIES[POLICY_LEGACY])
+    code = (getattr(merchant, "tax_policy", None) or POLICY_EXCLUSIVE).strip() or POLICY_EXCLUSIVE
+    policy = POLICIES.get(code, POLICIES[POLICY_EXCLUSIVE])
     return {
         "tax_policy": policy.code,
         "tax_policy_label": _POLICY_SHORT_LABELS.get(policy.code, policy.label),
