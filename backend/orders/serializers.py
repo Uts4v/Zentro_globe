@@ -111,7 +111,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
 class KitchenOrderTicketSerializer(serializers.ModelSerializer):
     items = serializers.SerializerMethodField()
-    order_id = serializers.IntegerField(source="order.id", read_only=True)
+    order_id = serializers.IntegerField(read_only=True)
     dining_session_id = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.CharField(allow_null=True))
@@ -181,9 +181,11 @@ class OrderSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_kots(self, obj):
-        qs = obj.kots.all()
-        if qs.exists():
-            return KitchenOrderTicketSerializer(qs, many=True).data
+        # Use list() instead of .exists() so prefetched `kots` are reused
+        # instead of firing an extra EXISTS SQL query per order.
+        kots = list(obj.kots.all())
+        if kots:
+            return KitchenOrderTicketSerializer(kots, many=True).data
         if obj.kot_number:
             return [{
                 "id": obj.id,
@@ -332,9 +334,11 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_kots(self, obj):
-        qs = obj.kots.all()
-        if qs.exists():
-            return KitchenOrderTicketSerializer(qs, many=True).data
+        # Use list() instead of .exists() so prefetched `kots` are reused
+        # instead of firing an extra EXISTS SQL query per order.
+        kots = list(obj.kots.all())
+        if kots:
+            return KitchenOrderTicketSerializer(kots, many=True).data
         if obj.kot_number:
             return [{
                 "id": obj.id,

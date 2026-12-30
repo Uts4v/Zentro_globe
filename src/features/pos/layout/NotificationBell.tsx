@@ -1,8 +1,13 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { posNotifications, posMarkNotificationRead, PosNotification } from "../api";
 import { Bell, X, Check } from "lucide-react";
 import { playOrderNotificationSound, playWaiterCallSound } from "@/shared/lib/audio";
 import { useAnchoredPopover } from "@/shared/hooks/use-anchored-popover";
+import {
+  isNotificationWsConnected,
+  subscribeNotificationWsStatus,
+  subscribeRealtimeNotifications,
+} from "@/shared/lib/ws";
 
 const PANEL_WIDTH = 320; // w-80
 // Header (~49px) + scroll area capped at max-h-80, used only for clamping.
@@ -27,24 +32,12 @@ export default function NotificationBell() {
   });
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const inFlight = useRef(false);
 
-  useEffect(() => {
-    loadNotifications();
-    const interval = setInterval(loadNotifications, 10000);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    if (open) document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
-
-  async function loadNotifications() {
+  const loadNotifications = useCallback(async () => {
+    if (inFlight.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    inFlight.current = true;
     try {
       const data = (await posNotifications()).filter(
         (notification) => !hiddenNotificationIds.current.has(notification.id),
@@ -64,8 +57,72 @@ export default function NotificationBell() {
       setNotifications(data);
     } catch {
       // ignore
+    } finally {
+      inFlight.current = false;
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isNotificationWsConnected() ? 60_000 : 20_000;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          void loadNotifications().finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    void loadNotifications().finally(schedule);
+
+    const unsubscribeNotif = subscribeRealtimeNotifications(() => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void loadNotifications();
+      }, 250);
+    });
+    const unsubscribeStatus = subscribeNotificationWsStatus((connected) => {
+      if (connected && document.visibilityState === "visible" && navigator.onLine) {
+        void loadNotifications();
+      }
+      schedule();
+    });
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void loadNotifications();
+    };
+
+    document.addEventListener("visibilitychange", onVisibleOrOnline);
+    window.addEventListener("online", onVisibleOrOnline);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      unsubscribeNotif();
+      unsubscribeStatus();
+      document.removeEventListener("visibilitychange", onVisibleOrOnline);
+      window.removeEventListener("online", onVisibleOrOnline);
+    };
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    if (open) document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
 
   async function markRead(id: number) {
     try {

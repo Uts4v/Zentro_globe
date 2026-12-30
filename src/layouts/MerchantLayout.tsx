@@ -227,7 +227,7 @@ export function MerchantLayout() {
       void refreshMerchantNotificationSound();
     };
     refresh();
-    const interval = setInterval(refresh, 45_000);
+    const interval = setInterval(refresh, 180_000);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {

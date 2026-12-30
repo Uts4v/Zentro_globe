@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePosStore } from "../store";
 import { posListOrders, PosOrder } from "../api";
-import { subscribePosRealtime } from "../realtime";
+import { isPosRealtimeConnected, subscribePosRealtime, subscribePosRealtimeStatus } from "../realtime";
 import { formatCurrency } from "@/shared/lib/currency";
 import {
   Clock,
@@ -84,6 +84,7 @@ export default function PosOrdersScreen() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [billOrder, setBillOrder] = useState<OfflineOrder | null>(null);
+  const inFlight = useRef(false);
 
   const loadOrders = useCallback(
     async (silent = false) => {
@@ -94,6 +95,8 @@ export default function PosOrdersScreen() {
         setLoading(false);
         return;
       }
+      if (inFlight.current) return;
+      inFlight.current = true;
       if (!silent) setLoading(true);
       try {
         const data = await posListOrders(activeShift?.id);
@@ -101,6 +104,7 @@ export default function PosOrdersScreen() {
       } catch {
         // ignore
       } finally {
+        inFlight.current = false;
         setLoading(false);
       }
     },
@@ -108,11 +112,46 @@ export default function PosOrdersScreen() {
   );
 
   useEffect(() => {
-    void loadOrders();
-    const interval = setInterval(() => {
-      if (navigator.onLine) void loadOrders(true);
-    }, 10000);
-    return () => clearInterval(interval);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isPosRealtimeConnected() ? 60_000 : 15_000;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (navigator.onLine && document.visibilityState === "visible") {
+          void loadOrders(true).finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    void loadOrders().finally(schedule);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void loadOrders(true);
+    };
+    const onOnline = () => void loadOrders(true);
+    const unsubscribeStatus = subscribePosRealtimeStatus((connected) => {
+      if (connected && document.visibilityState === "visible" && navigator.onLine) {
+        void loadOrders(true);
+      }
+      schedule();
+    });
+
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      unsubscribeStatus();
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    };
   }, [loadOrders]);
 
   useEffect(() => {

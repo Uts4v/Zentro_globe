@@ -2329,10 +2329,17 @@ def pos_orders(request):
             "reward_redemption__reward",
             "punch_card_redemption__punch_card",
             "table",
+            "dining_session",
+            "parent_bill",
             "processed_by_worker",
             "pos_device",
             "cash_shift",
-        ).prefetch_related("items__menu_item", "items__options", "kots")
+        ).prefetch_related(
+            "items__menu_item",
+            "items__options",
+            "kots__dining_session",
+            "kots__order_items__options",
+        )
 
         from orders.serializers import OrderSerializer
         return Response({
@@ -2349,10 +2356,17 @@ def pos_orders(request):
         "reward_redemption__reward",
         "punch_card_redemption__punch_card",
         "table",
+        "dining_session",
+        "parent_bill",
         "processed_by_worker",
         "pos_device",
         "cash_shift",
-    ).prefetch_related("items__menu_item")[:50]
+    ).prefetch_related(
+        "items__menu_item",
+        "items__options",
+        "kots__dining_session",
+        "kots__order_items__options",
+    )[:50]
 
     from orders.serializers import OrderSerializer
     return Response(OrderSerializer(qs, many=True, context={"request": request}).data)

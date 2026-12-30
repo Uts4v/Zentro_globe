@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import { usePosStore } from "@/features/pos/store";
 import { playOrderChime } from "@/shared/lib/audio";
+import { DJANGO_BASE } from "@/shared/lib/django-api-base";
 import { getWsToken } from "@/shared/lib/ws";
 import {
   useAreaOrders,
@@ -28,11 +29,12 @@ export default function PreparationAreaScreen({ areaId }: Props) {
   const device = usePosStore((s) => s.device);
   const { data: areas = [] } = usePreparationAreas();
   const [viewStatus, setViewStatus] = useState<"active" | "ready" | "all">("active");
+  const [wsConnected, setWsConnected] = useState(false);
 
   const { data: activeShiftData } = useActiveStaffShift(worker?.id ?? null);
   const activeShift = activeShiftData?.shift ?? null;
 
-  const { data, isLoading, refetch } = useAreaOrders(areaId, viewStatus, worker?.id);
+  const { data, isLoading, refetch } = useAreaOrders(areaId, viewStatus, worker?.id, wsConnected);
   const actionMutation = usePreparationAction();
   const openShiftMutation = useOpenStaffShift();
   const closeShiftMutation = useCloseStaffShift();
@@ -54,32 +56,100 @@ export default function PreparationAreaScreen({ areaId }: Props) {
     prevOrderCount.current = data.orders.length;
   }, [data]);
 
-  // WebSocket connection
+  // WebSocket connection (derives wss:// from DJANGO_BASE in production, with auto-reconnect)
   useEffect(() => {
-    const wsBase = (import.meta.env.VITE_WS_URL as string | undefined) || "ws://127.0.0.1:8000";
     const merchant = usePosStore.getState().merchant;
     if (!merchant) return;
 
+    const configuredWsBase = import.meta.env.VITE_WS_URL as string | undefined;
+    const buildWsUrl = (token: string) => {
+      if (configuredWsBase) {
+        const url = new URL(`/ws/preparation/${merchant.id}/${areaId}/`, configuredWsBase);
+        url.searchParams.set("token", token);
+        return url.toString();
+      }
+      const apiBase = new URL(DJANGO_BASE, window.location.href);
+      const url = new URL(`/ws/preparation/${merchant.id}/${areaId}/`, apiBase);
+      url.protocol = apiBase.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("token", token);
+      return url.toString();
+    };
+
     let ws: WebSocket | undefined;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryAttempt = 0;
     let cancelled = false;
 
-    getWsToken()
-      .then((token) => {
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer !== null) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const delay = Math.min(30_000, 1_000 * 2 ** retryAttempt);
+      retryAttempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, delay);
+    };
+
+    const connect = async () => {
+      if (cancelled) return;
+      try {
+        const token = await getWsToken();
         if (cancelled) return;
-        ws = new WebSocket(`${wsBase}/ws/preparation/${merchant.id}/${areaId}/?token=${token}`);
-        ws.onmessage = () => {
-          refetch();
+        const socket = new WebSocket(buildWsUrl(token));
+        ws = socket;
+        socket.onopen = () => {
+          if (cancelled) return;
+          retryAttempt = 0;
+          setWsConnected(true);
+          void refetch();
         };
-        ws.onerror = () => {
+        socket.onmessage = () => {
+          void refetch();
+        };
+        socket.onerror = () => {
           // Fall back to polling (already configured in useAreaOrders)
         };
-      })
-      .catch(() => {
-        // Fall back to polling (already configured in useAreaOrders)
-      });
+        socket.onclose = () => {
+          if (ws === socket) ws = undefined;
+          if (!cancelled) {
+            setWsConnected(false);
+            scheduleReconnect();
+          }
+        };
+      } catch {
+        if (!cancelled) {
+          setWsConnected(false);
+          scheduleReconnect();
+        }
+      }
+    };
+
+    const onOnlineOrVisible = () => {
+      if (cancelled || !navigator.onLine) return;
+      if (document.visibilityState !== "visible") return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        retryAttempt = 0;
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        void connect();
+      } else {
+        void refetch();
+      }
+    };
+
+    void connect();
+    window.addEventListener("online", onOnlineOrVisible);
+    document.addEventListener("visibilitychange", onOnlineOrVisible);
 
     return () => {
       cancelled = true;
+      setWsConnected(false);
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+      window.removeEventListener("online", onOnlineOrVisible);
+      document.removeEventListener("visibilitychange", onOnlineOrVisible);
       ws?.close();
     };
   }, [areaId, refetch]);

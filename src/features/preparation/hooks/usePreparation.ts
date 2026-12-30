@@ -91,12 +91,15 @@ export function useAreaOrders(
   areaId: number | null,
   status?: "active" | "ready" | "all",
   workerId?: string,
+  wsConnected = false,
 ) {
   return useQuery({
     queryKey: preparationKeys.areaOrders(areaId ?? 0, `${status ?? "active"}:${workerId ?? ""}`),
     queryFn: () => prepApi.getAreaOrders(areaId!, status, workerId),
     enabled: Boolean(areaId),
-    refetchInterval: 12_000,
+    // Live KOT updates arrive immediately via /ws/preparation/; keep a 60s
+    // safety-net sync while connected and 12s fallback if the socket drops.
+    refetchInterval: wsConnected ? 60_000 : 12_000,
     staleTime: 5_000,
   });
 }

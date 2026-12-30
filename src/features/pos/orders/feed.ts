@@ -13,23 +13,79 @@
 
 import { posListOrdersPaged, type PosOrder } from "../api";
 import { cachedServerOrders } from "../offline/db";
+import { isPosRealtimeConnected, subscribePosRealtime, subscribePosRealtimeStatus } from "../realtime";
 import { usePosStore } from "../store";
 import { orderEventFromKot, orderEventFromOrder, orderKots } from "../voice/normalize";
 import type { OrderEvent } from "../voice/types";
 
-const POLL_INTERVAL_MS = 5000;
+// Live updates arrive immediately via /ws/pos/<merchant_id>/ (`order.changed`).
+// Polling acts as a lightweight safety net: 45s while WS is healthy, 10s while
+// WS is disconnected, and exponential backoff up to 60s on consecutive errors.
+const WS_CONNECTED_FALLBACK_MS = 45_000;
+const WS_DISCONNECTED_POLL_MS = 10_000;
+const ERROR_BACKOFF_MAX_MS = 60_000;
+const REALTIME_DEBOUNCE_MS = 250;
 const PAGE_SIZE = 30;
 /** Cap on remembered ids so a very long shift cannot grow memory without bound. */
 const SEEN_LIMIT = 800;
 
 export type PosOrderListener = (events: OrderEvent[]) => void;
 
-let timer: ReturnType<typeof setInterval> | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let realtimeDebounce: ReturnType<typeof setTimeout> | null = null;
+let unsubscribeRealtime: (() => void) | null = null;
+let unsubscribeRealtimeStatus: (() => void) | null = null;
+let listenersAttached = false;
 let inFlight = false;
 let firstLoadDone = false;
+let consecutiveFailures = 0;
 const listeners = new Set<PosOrderListener>();
 const seenOrders = new Set<string>();
 const seenKots = new Set<string>();
+
+function nextPollDelayMs(): number {
+  const base = isPosRealtimeConnected() ? WS_CONNECTED_FALLBACK_MS : WS_DISCONNECTED_POLL_MS;
+  if (consecutiveFailures === 0) return base;
+  return Math.min(ERROR_BACKOFF_MAX_MS, WS_DISCONNECTED_POLL_MS * 2 ** (consecutiveFailures - 1));
+}
+
+function clearPollTimer(): void {
+  if (timer !== null) {
+    clearTimeout(timer);
+    timer = null;
+  }
+}
+
+function scheduleNextPoll(): void {
+  clearPollTimer();
+  if (listeners.size === 0) return;
+  timer = setTimeout(() => {
+    timer = null;
+    if (listeners.size === 0) return;
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      // Tab is hidden — skip the network request; visibilitychange triggers an immediate resync.
+      scheduleNextPoll();
+      return;
+    }
+    void poll();
+  }, nextPollDelayMs());
+}
+
+function scheduleRealtimePoll(): void {
+  if (realtimeDebounce !== null) clearTimeout(realtimeDebounce);
+  realtimeDebounce = setTimeout(() => {
+    realtimeDebounce = null;
+    if (listeners.size > 0) void poll();
+  }, REALTIME_DEBOUNCE_MS);
+}
+
+function handleVisibilityOrOnline(): void {
+  if (listeners.size === 0) return;
+  if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  consecutiveFailures = 0;
+  void poll();
+}
 
 function trim(set: Set<string>): void {
   if (set.size <= SEEN_LIMIT) return;
@@ -56,10 +112,14 @@ function remember(order: PosOrder): void {
 
 async function poll(): Promise<void> {
   if (inFlight) return;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    scheduleNextPoll();
+    return;
+  }
   inFlight = true;
   try {
     const page = await posListOrdersPaged(1, PAGE_SIZE);
+    consecutiveFailures = 0;
     const results = page.results ?? [];
 
     // Keep the offline copy current even if nobody opens the Orders screen.
@@ -99,24 +159,56 @@ async function poll(): Promise<void> {
       }
     }
   } catch {
-    // Offline or unreachable — keep the last data and retry on the next tick.
+    // Offline or server error — back off exponentially to avoid retry storms.
+    consecutiveFailures = Math.min(consecutiveFailures + 1, 6);
   } finally {
     inFlight = false;
+    scheduleNextPoll();
   }
 }
 
-/** Subscribe to new order/KOT events. Starts the poll on the first subscriber. */
+/** Subscribe to new order/KOT events. Starts realtime + fallback loop on first subscriber. */
 export function subscribePosOrderFeed(listener: PosOrderListener): () => void {
+  const wasEmpty = listeners.size === 0;
   listeners.add(listener);
-  if (!timer) {
+  if (wasEmpty) {
+    consecutiveFailures = 0;
+    unsubscribeRealtime = subscribePosRealtime((event) => {
+      if (event.event === "order.changed") scheduleRealtimePoll();
+    });
+    unsubscribeRealtimeStatus = subscribePosRealtimeStatus((connected) => {
+      // Resync immediately on socket (re)connect, or tighten fallback interval on drop.
+      if (connected) {
+        consecutiveFailures = 0;
+        scheduleRealtimePoll();
+      } else {
+        scheduleNextPoll();
+      }
+    });
+    if (!listenersAttached && typeof window !== "undefined") {
+      window.addEventListener("online", handleVisibilityOrOnline);
+      document.addEventListener("visibilitychange", handleVisibilityOrOnline);
+      listenersAttached = true;
+    }
     void poll();
-    timer = setInterval(() => void poll(), POLL_INTERVAL_MS);
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0 && timer) {
-      clearInterval(timer);
-      timer = null;
+    if (listeners.size === 0) {
+      clearPollTimer();
+      if (realtimeDebounce !== null) {
+        clearTimeout(realtimeDebounce);
+        realtimeDebounce = null;
+      }
+      unsubscribeRealtime?.();
+      unsubscribeRealtime = null;
+      unsubscribeRealtimeStatus?.();
+      unsubscribeRealtimeStatus = null;
+      if (listenersAttached && typeof window !== "undefined") {
+        window.removeEventListener("online", handleVisibilityOrOnline);
+        document.removeEventListener("visibilitychange", handleVisibilityOrOnline);
+        listenersAttached = false;
+      }
     }
   };
 }

@@ -7,6 +7,11 @@ import { orderApi } from "@/features/transactions/api/orders";
 import { type Order } from "@/shared/types/api.types";
 import { OrderProgressTimeline } from "../components/OrderProgressTimeline";
 import { STEPS } from "../components/OrderPresentation";
+import {
+  isNotificationWsConnected,
+  subscribeNotificationWsStatus,
+  subscribeRealtimeNotifications,
+} from "@/shared/lib/ws";
 
 const routeApi = getRouteApi("/orders/$id");
 
@@ -42,15 +47,23 @@ export function OrderPage() {
     load();
   }, [load]);
 
-  // Poll every 5 seconds for status updates while order is active
+  // Live status updates via WebSocket + visibility-aware fallback polling while active
   useEffect(() => {
     if (!order) return;
     const terminal = ["completed", "cancelled"];
     if (terminal.includes(order.status)) return; // stop polling once done
 
-    const interval = setInterval(async () => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let inFlight = false;
+    let cancelled = false;
+
+    const refreshOrder = async () => {
+      if (inFlight || cancelled || !navigator.onLine) return;
+      inFlight = true;
       try {
         const updated = await orderApi.get(id);
+        if (cancelled) return;
         setOrder((prev) => {
           if (!prev || prev.status === updated.status) return prev;
           setJustUpdated(true);
@@ -59,10 +72,57 @@ export function OrderPage() {
         });
       } catch {
         // Silent — next tick will retry
+      } finally {
+        inFlight = false;
       }
-    }, 5000);
+    };
 
-    return () => clearInterval(interval);
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isNotificationWsConnected() ? 10_000 : 5_000;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          void refreshOrder().finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    schedule();
+
+    const unsubscribeNotif = subscribeRealtimeNotifications(() => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void refreshOrder();
+      }, 250);
+    });
+    const unsubscribeStatus = subscribeNotificationWsStatus((connected) => {
+      if (connected && document.visibilityState === "visible" && navigator.onLine) {
+        void refreshOrder();
+      }
+      schedule();
+    });
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void refreshOrder();
+    };
+
+    document.addEventListener("visibilitychange", onVisibleOrOnline);
+    window.addEventListener("online", onVisibleOrOnline);
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      unsubscribeNotif();
+      unsubscribeStatus();
+      document.removeEventListener("visibilitychange", onVisibleOrOnline);
+      window.removeEventListener("online", onVisibleOrOnline);
+    };
   }, [id, order?.status]);
 
   if (loading) {

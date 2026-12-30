@@ -84,36 +84,81 @@ export function TableQRScanPage() {
       .catch(() => {});
   }, []);
 
-  // Poll live guest order tracking when orderSuccess is active
+  // Poll live guest order tracking while the order is active and the tab is visible.
+  // Stops automatically once the order is completed/cancelled and pauses when the
+  // phone screen is locked/hidden, refreshing immediately when the customer returns.
   useEffect(() => {
     if (!orderSuccess?.orderId) {
       setTrackedOrder(null);
       return;
     }
     let cancelled = false;
+    let inFlight = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let consecutiveFailures = 0;
+    let isTerminal = false;
     setTrackingLoading(true);
 
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled || isTerminal) return;
+      const delay =
+        consecutiveFailures === 0
+          ? 6_000
+          : Math.min(30_000, 6_000 * 2 ** (consecutiveFailures - 1));
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled || isTerminal) return;
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          void pollStatus();
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
     const pollStatus = async () => {
+      if (inFlight || cancelled || isTerminal) return;
+      inFlight = true;
       try {
         const order = await orderApi.trackGuest({
           order_id: orderSuccess.orderId,
           table_token: token,
           guest_session_id: guestSession?.guestId,
         });
+        consecutiveFailures = 0;
         if (!cancelled) {
           setTrackedOrder(order);
           setTrackingLoading(false);
+          if (order.status === "completed" || order.status === "cancelled") {
+            isTerminal = true;
+          }
         }
       } catch {
+        consecutiveFailures = Math.min(consecutiveFailures + 1, 4);
         if (!cancelled) setTrackingLoading(false);
+      } finally {
+        inFlight = false;
+        schedule();
       }
     };
 
-    pollStatus();
-    const interval = setInterval(pollStatus, 4000);
+    const onVisibleOrOnline = () => {
+      if (cancelled || isTerminal) return;
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        consecutiveFailures = 0;
+        void pollStatus();
+      }
+    };
+
+    void pollStatus();
+    document.addEventListener("visibilitychange", onVisibleOrOnline);
+    window.addEventListener("online", onVisibleOrOnline);
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (timer !== null) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibleOrOnline);
+      window.removeEventListener("online", onVisibleOrOnline);
     };
   }, [orderSuccess?.orderId, token, guestSession?.guestId]);
 

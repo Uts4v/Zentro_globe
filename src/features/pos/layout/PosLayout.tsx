@@ -369,8 +369,8 @@ export default function PosLayout() {
     };
 
     const timer = setInterval(() => {
-      if (navigator.onLine) guarded();
-    }, 60000);
+      if (navigator.onLine && document.visibilityState === "visible") guarded();
+    }, 180_000);
     const onOnline = () => guarded();
     const onVisible = () => {
       if (document.visibilityState === "visible" && navigator.onLine) guarded();

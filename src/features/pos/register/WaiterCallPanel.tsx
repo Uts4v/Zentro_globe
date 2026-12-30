@@ -1,14 +1,23 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { posNotifications, posMarkNotificationRead, PosNotification } from "../api";
 import { Check, ChevronRight, RefreshCw, Volume2 } from "lucide-react";
+import {
+  isNotificationWsConnected,
+  subscribeNotificationWsStatus,
+  subscribeRealtimeNotifications,
+} from "@/shared/lib/ws";
 
 export default function WaiterCallPanel() {
   const [notifications, setNotifications] = useState<PosNotification[]>([]);
   const [loading, setLoading] = useState(false);
   const [clearingId, setClearingId] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const inFlight = useRef(false);
 
   const fetchWaiterCalls = useCallback(async () => {
+    if (inFlight.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    inFlight.current = true;
     setLoading(true);
     try {
       const data = await posNotifications();
@@ -21,14 +30,61 @@ export default function WaiterCallPanel() {
     } catch {
       // silent
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchWaiterCalls();
-    const interval = setInterval(fetchWaiterCalls, 5000);
-    return () => clearInterval(interval);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isNotificationWsConnected() ? 45_000 : 15_000;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          void fetchWaiterCalls().finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    void fetchWaiterCalls().finally(schedule);
+
+    const unsubscribeNotif = subscribeRealtimeNotifications(() => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void fetchWaiterCalls();
+      }, 250);
+    });
+    const unsubscribeStatus = subscribeNotificationWsStatus((connected) => {
+      if (connected && document.visibilityState === "visible" && navigator.onLine) {
+        void fetchWaiterCalls();
+      }
+      schedule();
+    });
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void fetchWaiterCalls();
+    };
+
+    document.addEventListener("visibilitychange", onVisibleOrOnline);
+    window.addEventListener("online", onVisibleOrOnline);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      unsubscribeNotif();
+      unsubscribeStatus();
+      document.removeEventListener("visibilitychange", onVisibleOrOnline);
+      window.removeEventListener("online", onVisibleOrOnline);
+    };
   }, [fetchWaiterCalls]);
 
   async function handleClear(notification: PosNotification) {

@@ -7,6 +7,11 @@ import { type Order, type FulfillmentType } from "@/shared/types/api.types";
 import { useAuth } from "@/shared/lib/auth";
 import { toast } from "sonner";
 import { playOrderChime } from "@/shared/lib/audio";
+import {
+  isNotificationWsConnected,
+  subscribeNotificationWsStatus,
+  subscribeRealtimeNotifications,
+} from "@/shared/lib/ws";
 
 import { NEXT_STATUS, ADVANCE_LABEL } from "../components/MerchantOrderCard";
 
@@ -83,10 +88,17 @@ export function MerchantOrdersPage() {
 
   useEffect(() => {
     setConnected(true);
-    const interval = setInterval(async () => {
-      if (!navigator.onLine) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let inFlight = false;
+    let cancelled = false;
+
+    const syncOrders = async () => {
+      if (inFlight || cancelled || !navigator.onLine) return;
+      inFlight = true;
       try {
         const fresh = await orderApi.storeOrders();
+        if (cancelled) return;
         try {
           localStorage.setItem("zentro_merchant_orders_cache", JSON.stringify(fresh.slice(0, 100)));
         } catch {}
@@ -111,10 +123,58 @@ export function MerchantOrdersPage() {
         });
       } catch {
         // Silent poll failure
+      } finally {
+        inFlight = false;
       }
-    }, 8000);
+    };
 
-    return () => clearInterval(interval);
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isNotificationWsConnected() ? 30_000 : 12_000;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (navigator.onLine && document.visibilityState === "visible") {
+          void syncOrders().finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    schedule();
+
+    const triggerDebounced = () => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void syncOrders();
+      }, 250);
+    };
+
+    const unsubscribeNotif = subscribeRealtimeNotifications(triggerDebounced);
+    const unsubscribeStatus = subscribeNotificationWsStatus((isUp) => {
+      if (isUp && document.visibilityState === "visible" && navigator.onLine) {
+        void syncOrders();
+      }
+      schedule();
+    });
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void syncOrders();
+    };
+
+    document.addEventListener("visibilitychange", onVisibleOrOnline);
+    window.addEventListener("online", onVisibleOrOnline);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      unsubscribeNotif();
+      unsubscribeStatus();
+      document.removeEventListener("visibilitychange", onVisibleOrOnline);
+      window.removeEventListener("online", onVisibleOrOnline);
+    };
   }, []);
 
   async function advance(order: Order) {

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { posGetSettings } from "../api";
 import { setMerchantNotificationSoundEnabled } from "@/shared/lib/notification-sound";
 
-const SYNC_INTERVAL_MS = 45_000;
+const SYNC_INTERVAL_MS = 180_000;
 
 /**
  * Keeps the merchant-wide notification-sound switch fresh on this terminal.

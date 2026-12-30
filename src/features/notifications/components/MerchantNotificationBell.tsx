@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Bell, X, Check, BellRing, CheckCheck } from "lucide-react";
 import { notificationApi } from "@/features/notifications/api/notifications";
 import { type Notification } from "@/shared/types/api.types";
 import { useAnchoredPopover } from "@/shared/hooks/use-anchored-popover";
+import {
+  isNotificationWsConnected,
+  subscribeNotificationWsStatus,
+  subscribeRealtimeNotifications,
+} from "@/shared/lib/ws";
 
 const PANEL_WIDTH = 384; // w-96
 // Header + scroll area capped at max-h-96, used only for clamping.
@@ -46,12 +51,16 @@ export default function MerchantNotificationBell() {
   }
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const inFlight = useRef(false);
 
-  async function loadNotifications() {
+  const loadNotifications = useCallback(async (suppressToast = false) => {
+    if (inFlight.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    inFlight.current = true;
     try {
       const data = await notificationApi.list();
       const known = knownIds.current;
-      if (known) {
+      if (known && !suppressToast) {
         const fresh = data.filter((n) => !n.is_read && !known.has(n.id));
         if (fresh.length > 0) {
           fresh.forEach((n) => {
@@ -66,15 +75,64 @@ export default function MerchantNotificationBell() {
       setNotifications(data);
     } catch {
       // ignore
+    } finally {
+      inFlight.current = false;
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadNotifications();
-    const interval = setInterval(loadNotifications, 10000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isNotificationWsConnected() ? 60_000 : 20_000;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          void loadNotifications(false).finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    void loadNotifications(false).finally(schedule);
+
+    // GlobalNotificationToasts already displays a toast for WS arrivals, so
+    // suppress duplicate toasts when refreshing in response to a WS event.
+    const unsubscribeNotif = subscribeRealtimeNotifications(() => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void loadNotifications(true);
+      }, 250);
+    });
+    const unsubscribeStatus = subscribeNotificationWsStatus((connected) => {
+      if (connected && document.visibilityState === "visible" && navigator.onLine) {
+        void loadNotifications(false);
+      }
+      schedule();
+    });
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void loadNotifications(false);
+    };
+
+    document.addEventListener("visibilitychange", onVisibleOrOnline);
+    window.addEventListener("online", onVisibleOrOnline);
+    return () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      unsubscribeNotif();
+      unsubscribeStatus();
+      document.removeEventListener("visibilitychange", onVisibleOrOnline);
+      window.removeEventListener("online", onVisibleOrOnline);
+    };
+  }, [loadNotifications]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {

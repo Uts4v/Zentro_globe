@@ -18,3 +18,50 @@ export async function getWsToken(): Promise<string> {
   if (!data.token) throw new Error("ws-token response missing token");
   return data.token;
 }
+
+type NotificationListener = (payload: Record<string, unknown>) => void;
+type WsStatusListener = (connected: boolean) => void;
+
+const notificationListeners = new Set<NotificationListener>();
+const notificationWsStatusListeners = new Set<WsStatusListener>();
+let notificationWsConnected = false;
+
+export function emitRealtimeNotification(payload: Record<string, unknown>): void {
+  for (const listener of notificationListeners) {
+    try {
+      listener(payload);
+    } catch {
+      continue;
+    }
+  }
+}
+
+export function subscribeRealtimeNotifications(listener: NotificationListener): () => void {
+  notificationListeners.add(listener);
+  return () => {
+    notificationListeners.delete(listener);
+  };
+}
+
+export function setNotificationWsConnected(connected: boolean): void {
+  if (notificationWsConnected === connected) return;
+  notificationWsConnected = connected;
+  for (const listener of notificationWsStatusListeners) {
+    try {
+      listener(connected);
+    } catch {
+      continue;
+    }
+  }
+}
+
+export function isNotificationWsConnected(): boolean {
+  return notificationWsConnected;
+}
+
+export function subscribeNotificationWsStatus(listener: WsStatusListener): () => void {
+  notificationWsStatusListeners.add(listener);
+  return () => {
+    notificationWsStatusListeners.delete(listener);
+  };
+}

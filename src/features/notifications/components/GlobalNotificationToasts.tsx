@@ -6,7 +6,11 @@ import { useAuth } from "@/shared/lib/auth";
 import { DJANGO_BASE } from "@/shared/lib/django-api-base";
 import { setMerchantNotificationSoundEnabled } from "@/shared/lib/notification-sound";
 import { registerPushSubscription } from "@/shared/lib/push";
-import { getWsToken } from "@/shared/lib/ws";
+import {
+  emitRealtimeNotification,
+  getWsToken,
+  setNotificationWsConnected,
+} from "@/shared/lib/ws";
 
 export function GlobalNotificationToasts() {
   const { user } = useAuth();
@@ -15,24 +19,51 @@ export function GlobalNotificationToasts() {
   useEffect(() => {
     if (!user) return;
 
+    let ws: WebSocket | undefined;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryAttempt = 0;
+    let cancelled = false;
+
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer !== null) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const delay = Math.min(30_000, 1_000 * 2 ** retryAttempt);
+      retryAttempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connectWebSocket();
+      }, delay);
+    };
+
     // Defer WebSocket connection until after page load to avoid blocking initial render
-    const connectWebSocket = async (): Promise<WebSocket | undefined> => {
+    const connectWebSocket = async (): Promise<void> => {
+      if (cancelled) return;
       let token: string;
       try {
         token = await getWsToken();
       } catch {
-        // Not authenticated or backend unreachable — retry on next mount.
-        return undefined;
+        setNotificationWsConnected(false);
+        scheduleReconnect();
+        return;
       }
+      if (cancelled) return;
       const apiBase = new URL(DJANGO_BASE, window.location.href);
       const wsUrl = new URL("/ws/notifications/", apiBase);
       wsUrl.protocol = apiBase.protocol === "https:" ? "wss:" : "ws:";
       wsUrl.searchParams.set("token", token);
-      const ws = new WebSocket(wsUrl);
+      const socket = new WebSocket(wsUrl);
+      ws = socket;
 
-      ws.onopen = () => {};
+      socket.onopen = () => {
+        if (cancelled) {
+          socket.close();
+          return;
+        }
+        retryAttempt = 0;
+        setNotificationWsConnected(true);
+      };
 
-      ws.onmessage = (event) => {
+      socket.onmessage = (event) => {
         try {
           const notif = JSON.parse(event.data);
           const silent = notif.silent === true;
@@ -42,49 +73,56 @@ export function GlobalNotificationToasts() {
             description: notif.message,
             duration: 6000,
           });
+          if (notif && typeof notif === "object") {
+            emitRealtimeNotification(notif as Record<string, unknown>);
+          }
           queryClient.invalidateQueries({ queryKey: ["notifications", "list"] });
         } catch {
           // ignore malformed messages
         }
       };
 
-      ws.onerror = () => {
-        // Notification WebSocket error — will retry on next mount
+      socket.onerror = () => {};
+
+      socket.onclose = () => {
+        if (ws === socket) ws = undefined;
+        setNotificationWsConnected(false);
+        scheduleReconnect();
       };
-
-      ws.onclose = () => {};
-
-      return ws;
     };
 
-    let ws: WebSocket | undefined;
-    let cancelled = false;
-
-    const start = async () => {
-      const socket = await connectWebSocket();
-      if (cancelled) {
-        socket?.close();
-        return;
+    const onOnlineOrVisible = () => {
+      if (cancelled || !navigator.onLine) return;
+      if (document.visibilityState !== "visible") return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        retryAttempt = 0;
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        void connectWebSocket();
       }
-      ws = socket;
+    };
+
+    const onLoad = () => {
+      void connectWebSocket();
     };
 
     if (document.readyState === "complete") {
-      void start();
+      void connectWebSocket();
     } else {
-      const onLoad = () => {
-        void start();
-      };
       window.addEventListener("load", onLoad, { once: true });
-      return () => {
-        cancelled = true;
-        window.removeEventListener("load", onLoad);
-        ws?.close();
-      };
     }
+    window.addEventListener("online", onOnlineOrVisible);
+    document.addEventListener("visibilitychange", onOnlineOrVisible);
 
     return () => {
       cancelled = true;
+      setNotificationWsConnected(false);
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+      window.removeEventListener("load", onLoad);
+      window.removeEventListener("online", onOnlineOrVisible);
+      document.removeEventListener("visibilitychange", onOnlineOrVisible);
       ws?.close();
     };
   }, [user, queryClient]);
