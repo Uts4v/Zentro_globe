@@ -32,7 +32,7 @@ function HeroShell({ children }: { children: ReactNode }) {
   );
 }
 
-function PosTerminal() {
+export function PosTerminal() {
   const tiles = [
     "Flat white",
     "Cappuccino",

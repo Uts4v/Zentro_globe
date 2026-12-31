@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { LandingHeader, LandingSectionIndex, LandingFooter } from "./LandingNavigation";
-import { LandingHero } from "./LandingHero";
+import { LandingHeader, LandingFooter } from "./LandingNavigation";
+import { LandingShowcase } from "./LandingShowcase";
 import { VenueExamples, LandingOffers } from "./LandingExamples";
 import { LandingMerchantTools } from "./LandingMerchantTools";
-import { LandingGuestJourney } from "./LandingGuestJourney";
-import { LaunchGuide, MerchantQuestions, LandingSignup } from "./LandingLaunch";
+import { LandingStory } from "./LandingStory";
+import { LaunchGuide, MerchantQuestions, LandingSignup } from "./LandingPlay";
 import landingStyles from "./public-landing.css?raw";
+import themeStyles from "./landing-theme.css?raw";
 
 export function PublicLandingScreen() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -19,25 +20,34 @@ export function PublicLandingScreen() {
       raf = 0;
       const y = window.scrollY;
       const max = document.documentElement.scrollHeight - window.innerHeight;
-      el.style.setProperty("--drift", `${Math.min(20, Math.max(0, y * 0.035))}px`);
+      el.style.setProperty("--drift", `${Math.min(60, Math.max(0, y * 0.12))}px`);
       el.style.setProperty("--page", String(max > 0 ? Math.min(1, Math.max(0, y / max)) : 0));
       setScrolled(y > 12);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
     };
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || still.matches) return;
+      el.style.setProperty("--px", String(e.clientX / window.innerWidth - 0.5));
+      el.style.setProperty("--py", String(e.clientY / window.innerHeight - 0.5));
+    };
     update();
     window.addEventListener("resize", onScroll);
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", onPointer, { passive: true });
     return () => {
       window.removeEventListener("resize", onScroll);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onPointer);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);
+
   return (
     <div ref={rootRef} className="zt-site flex min-h-dvh flex-col">
-      <style>{landingStyles}</style>
+      <style>{landingStyles + themeStyles}</style>
 
       <div
         aria-hidden
@@ -54,11 +64,10 @@ export function PublicLandingScreen() {
 
       <LandingHeader scrolled={scrolled} />
       <main id="landing-main" tabIndex={-1} className="flex-1">
-        <LandingHero />
-        <LandingSectionIndex />
+        <LandingShowcase />
+        <LandingStory />
         <VenueExamples />
         <LandingMerchantTools />
-        <LandingGuestJourney />
         <LandingOffers />
         <LaunchGuide />
         <MerchantQuestions />
