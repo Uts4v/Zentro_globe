@@ -1,18 +1,6 @@
-import { useEffect, useState } from "react";
-import type { MissionView } from "@/shared/types/api.types";
-import { missionApi } from "../api/missions";
+import { useCustomerMissions } from "@/features/customer-management/hooks/useCustomerData";
 
-export function useMissions() {
-  const [missions, setMissions] = useState<MissionView[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    missionApi
-      .myMissions()
-      .then(setMissions)
-      .catch(() => setMissions([]))
-      .finally(() => setLoading(false));
-  }, []);
-
-  return { missions, loading };
+export function useMissions(merchantId?: string | null) {
+  const query = useCustomerMissions(merchantId);
+  return { missions: query.data ?? [], loading: query.isLoading };
 }

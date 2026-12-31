@@ -3,35 +3,35 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 import { ThemeToggle } from "@/shared/components/ThemeToggle";
 import { useAuth } from "@/shared/lib/auth";
-import { Settings, Bell, Ticket, CreditCard, ChevronRight, LogOut, Loader2, ArrowLeftRight, KeyRound } from "lucide-react";
-import { customerApi } from "@/features/customer-management/api/customer";
-import { orderApi } from "@/features/transactions/api/orders";
-import { type Order, type CustomerProfile } from "@/shared/types/api.types";
+import {
+  Settings,
+  Bell,
+  Ticket,
+  CreditCard,
+  ChevronRight,
+  LogOut,
+  Loader2,
+  ArrowLeftRight,
+  KeyRound,
+} from "lucide-react";
+import {
+  useCustomerOrders,
+  useCustomerProfile,
+} from "@/features/customer-management/hooks/useCustomerData";
 
 import { ChangePasswordDialog } from "@/features/auth/components/ChangePasswordDialog";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Stat, InstallAppRow, Row } from "../components/CustomerProfileRows";
 
 export function CustomerProfilePage() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const [customerProfile, setCustomerProfile] = useState<CustomerProfile | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
+  const profileQuery = useCustomerProfile();
+  const ordersQuery = useCustomerOrders();
+  const customerProfile = profileQuery.data ?? null;
+  const orders = ordersQuery.data ?? [];
+  const loading = ordersQuery.isLoading;
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-
-  useEffect(() => {
-    Promise.all([
-      customerApi
-        .profile()
-        .then(setCustomerProfile)
-        .catch(() => {}),
-      orderApi
-        .myOrders()
-        .then(setOrders)
-        .catch(() => {}),
-    ]).finally(() => setLoading(false));
-  }, []);
 
   const handleSignOut = async () => {
     await signOut();

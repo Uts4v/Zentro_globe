@@ -3,10 +3,12 @@ import { useStore, cartCount, type CartItem } from "@/shared/lib/store";
 import { TopBar, MobileShell } from "@/shared/components/MobileShell";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/shared/lib/auth";
-import { offersApi, type OfferClaim } from "@/features/offers/api/offers";
-import { menuApi } from "@/features/catalog/api/menu";
+import {
+  useMenuCatalog,
+  useMyOfferClaims,
+} from "@/features/customer-management/hooks/useCustomerData";
 import { orderApi } from "@/features/transactions/api/orders";
-import type { MenuCatalog, MenuItem, OrderPreview } from "@/shared/types/api.types";
+import type { MenuItem, OrderPreview } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
@@ -32,62 +34,47 @@ export function CartPage() {
     setFulfillmentType,
   } = useStore();
   const nav = useNavigate();
-  const [catalog, setCatalog] = useState<MenuCatalog | null>(null);
-  const [loading, setLoading] = useState(true);
   const [placing, setPlacing] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState("");
-  const [sym, setSym] = useState("Rs");
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [editing, setEditing] = useState<{ line: CartItem; item: MenuItem } | null>(null);
   const { user } = useAuth();
-  const [claims, setClaims] = useState<OfferClaim[]>([]);
   const [claimId, setClaimId] = useState<number | null>(null);
   const [rewardChoice, setRewardChoice] = useState<{
     menu_item_id: number;
     selections?: Array<{ group_id: number; option_id: number }>;
   } | null>(null);
 
+  const catalogQuery = useMenuCatalog(selectedMerchantId);
+  const catalog = catalogQuery.data ?? null;
+  const loading = Boolean(selectedMerchantId) && catalogQuery.isLoading;
+  const symFromCatalog = catalog?.merchant.currency_symbol || "Rs";
+
   // The customer's saved offers for this store, for checkout.
   useEffect(() => {
     setClaimId(null);
     setRewardChoice(null);
-    if (!selectedMerchantId || user?.role !== "customer") {
-      setClaims([]);
-      return;
-    }
-    offersApi
-      .mine("available", selectedMerchantId)
-      .then((list) =>
-        setClaims(list.filter((c) => c.status === "available" && c.offer.channels !== "in_store")),
-      )
-      .catch(() => setClaims([]));
   }, [selectedMerchantId, user?.role]);
 
-  const symFromCatalog = catalog?.merchant.currency_symbol || sym;
+  const claimsQuery = useMyOfferClaims("available", selectedMerchantId, user?.role === "customer");
+  const claims = useMemo(
+    () =>
+      (claimsQuery.data ?? []).filter(
+        (c) => c.status === "available" && c.offer.channels !== "in_store",
+      ),
+    [claimsQuery.data],
+  );
 
   useEffect(() => {
-    loadMenu();
-  }, [selectedMerchantId]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!catalog) return;
+    // Drop persisted cart lines not on this merchant's menu so a stale cart
+    // can't show as a phantom item/total in the cart.
+    pruneCart(new Set((catalog.items ?? []).map((i) => String(i.id))));
+  }, [catalog, pruneCart]);
 
   async function loadMenu() {
-    if (!selectedMerchantId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const data = await menuApi.catalog(selectedMerchantId);
-      setCatalog(data);
-      // Drop persisted cart lines not on this merchant's menu so a stale cart
-      // can't show as a phantom item/total in the cart.
-      pruneCart(new Set((data.items ?? []).map((i) => String(i.id))));
-      if (data.merchant.currency_symbol) setSym(data.merchant.currency_symbol);
-    } catch {
-      setCatalog(null);
-    } finally {
-      setLoading(false);
-    }
+    await catalogQuery.refetch();
   }
 
   const itemsById = useMemo(() => {

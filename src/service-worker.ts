@@ -8,9 +8,46 @@ import { NAVIGATION_CACHE, STATIC_CACHE } from "./features/pwa/cache-names";
 
 declare let self: ServiceWorkerGlobalScope;
 
+const IMAGES_CACHE = "zentro-images-v2";
+const AUDIO_CACHE = "zentro-audio-v2";
+const FONTS_CACHE = "zentro-fonts-v2";
+const RUNTIME_CACHES = [STATIC_CACHE, NAVIGATION_CACHE, IMAGES_CACHE, AUDIO_CACHE, FONTS_CACHE];
+
+// Never let a partial/redirected/uncacheable response reject Cache.put().
+// This is what prevented old workers from storing navigations and assets.
+const cacheableResponses = {
+  cacheWillUpdate: async ({ response }: { response?: Response }) => {
+    if (!response) return null;
+    if (response.status === 206) return null;
+    if (response.status === 200) {
+      if (response.redirected) return null;
+      const vary = response.headers.get("vary");
+      if (vary?.trim() === "*") return null;
+      return response;
+    }
+    if (response.type === "opaque" && response.status === 0) return response;
+    return null;
+  },
+};
+
 // ── Precache build assets ─────────────────────────────────────────────────────
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
+
+// ── Remove caches from older worker versions ────────────────────────────────
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((name) => name.startsWith("zentro-") && !RUNTIME_CACHES.includes(name))
+            .map((name) => caches.delete(name)),
+        ),
+      ),
+  );
+});
 
 // ── Claim clients ─────────────────────────────────────────────────────────────
 // Deliberately NOT calling skipWaiting() here.
@@ -31,10 +68,15 @@ registerRoute(
   new CacheFirst({
     cacheName: STATIC_CACHE,
     plugins: [
+      cacheableResponses,
       // The build has a few hundred chunks. A smaller limit evicts the POS's
       // own scripts once other pages have been used, and then the POS cannot
       // be reopened offline.
-      new ExpirationPlugin({ maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 30 }),
+      new ExpirationPlugin({
+        maxEntries: 500,
+        maxAgeSeconds: 60 * 60 * 24 * 30,
+        purgeOnQuotaError: true,
+      }),
     ],
   }),
 );
@@ -43,8 +85,15 @@ registerRoute(
 registerRoute(
   ({ request }) => request.destination === "image",
   new CacheFirst({
-    cacheName: "zentro-images-v1",
-    plugins: [new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 })],
+    cacheName: IMAGES_CACHE,
+    plugins: [
+      cacheableResponses,
+      new ExpirationPlugin({
+        maxEntries: 80,
+        maxAgeSeconds: 60 * 60 * 24 * 30,
+        purgeOnQuotaError: true,
+      }),
+    ],
   }),
 );
 
@@ -54,8 +103,15 @@ registerRoute(
 registerRoute(
   ({ request, url }) => request.destination === "audio" || url.pathname.startsWith("/sounds/"),
   new CacheFirst({
-    cacheName: "zentro-audio-v1",
-    plugins: [new ExpirationPlugin({ maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 })],
+    cacheName: AUDIO_CACHE,
+    plugins: [
+      cacheableResponses,
+      new ExpirationPlugin({
+        maxEntries: 8,
+        maxAgeSeconds: 60 * 60 * 24 * 365,
+        purgeOnQuotaError: true,
+      }),
+    ],
   }),
 );
 
@@ -64,28 +120,22 @@ registerRoute(
   ({ url }) =>
     url.origin === "https://fonts.googleapis.com" || url.origin === "https://fonts.gstatic.com",
   new CacheFirst({
-    cacheName: "zentro-fonts-v1",
-    plugins: [new ExpirationPlugin({ maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 })],
+    cacheName: FONTS_CACHE,
+    plugins: [
+      cacheableResponses,
+      new ExpirationPlugin({
+        maxEntries: 10,
+        maxAgeSeconds: 60 * 60 * 24 * 365,
+        purgeOnQuotaError: true,
+      }),
+    ],
   }),
 );
 
-// ── Network-first: public API (merchant profiles, menus, etc.) ────────────────
-registerRoute(
-  ({ url }) => {
-    const path = url.pathname;
-    return (
-      path.startsWith("/api/loyalty/merchant/") &&
-      !path.includes("/wallet") &&
-      !path.includes("/transfer") &&
-      !path.includes("/card-design")
-    );
-  },
-  new NetworkFirst({
-    cacheName: "zentro-public-api-v1",
-    networkTimeoutSeconds: 5,
-    plugins: [new ExpirationPlugin({ maxEntries: 30, maxAgeSeconds: 60 * 60 })],
-  }),
-);
+// Merchant/customer API responses are intentionally NOT cached by the worker.
+// React Query owns their caching; this also guarantees private endpoints
+// (including every /api/loyalty/merchant/* authenticated route) never leak
+// across accounts or get served stale by a service worker.
 
 // ── NEVER cache private routes ────────────────────────────────────────────────
 // JWT tokens, wallet balances, transactions, orders, transfers, auth endpoints
@@ -96,24 +146,31 @@ registerRoute(
   ({ request }) => request.mode === "navigate",
   new NetworkFirst({
     cacheName: NAVIGATION_CACHE,
-    networkTimeoutSeconds: 10,
-    plugins: [new ExpirationPlugin({ maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 })],
+    networkTimeoutSeconds: 3,
+    plugins: [
+      cacheableResponses,
+      new ExpirationPlugin({
+        maxEntries: 20,
+        maxAgeSeconds: 60 * 60 * 24 * 7,
+        purgeOnQuotaError: true,
+      }),
+    ],
   }),
 );
 
 // Graceful fallback for navigation requests when network and cache both miss
 setCatchHandler(async ({ request }) => {
   if (request.mode === "navigate") {
-    // Try to return any previously cached navigation page (like /pos or /)
     const navCache = await caches.open(NAVIGATION_CACHE);
-    const cachedKeys = await navCache.keys();
-    for (const key of cachedKeys) {
-      if (key.url.includes("/pos")) {
-        const match = await navCache.match(key);
-        if (match) return match;
-      }
+    const requestUrl = new URL(request.url);
+    if (/^\/pos(?:\/|$)/.test(requestUrl.pathname)) {
+      const posUrl = new URL("/pos", self.location.origin).href;
+      const posMatch =
+        (await navCache.match(posUrl)) ||
+        (await navCache.match(new URL("/pos/orders", self.location.origin).href));
+      if (posMatch) return posMatch;
     }
-    const rootMatch = await navCache.match("/");
+    const rootMatch = await navCache.match(new URL("/", self.location.origin).href);
     if (rootMatch) return rootMatch;
 
     // Self-contained offline HTML page so Safari never shows the fatal 'no-response' error
@@ -159,7 +216,7 @@ self.addEventListener("push", (event) => {
     icon?: string;
     badge?: string;
     url?: string;
-    data?: any;
+    data?: unknown;
     silent?: boolean;
   };
 

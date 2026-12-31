@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, type KeyboardEvent, type TouchEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { membershipCardApi } from "@/features/cards/api/cards";
+import { useMembershipCards } from "@/features/customer-management/hooks/useCustomerData";
 import { type MembershipCard } from "@/shared/types/api.types";
 import { useAuth } from "@/shared/lib/auth";
 import { QRCodeSVG } from "qrcode.react";
@@ -17,10 +17,15 @@ const cardFrame = "aspect-[1.586/1] min-h-[205px] w-full rounded-[20px]";
 const peekOffsets = [28, 50];
 
 export function MembershipCardStack() {
-  const [cards, setCards] = useState<MembershipCard[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const cardsQuery = useMembershipCards();
+  const cards = cardsQuery.data ?? [];
+  const loading = cardsQuery.isLoading;
+  const error =
+    cardsQuery.error instanceof Error && cardsQuery.error.message
+      ? cardsQuery.error.message
+      : cardsQuery.error
+        ? "Failed to load cards"
+        : null;
   const [activeIdx, setActiveIdx] = useState(0);
   const [qrCard, setQrCard] = useState<MembershipCard | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
@@ -31,27 +36,8 @@ export function MembershipCardStack() {
   const transferCode = user?.customer_profile?.transfer_code;
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    membershipCardApi
-      .list()
-      .then((data) => {
-        if (!cancelled) {
-          setCards(data);
-          setActiveIdx((idx) => Math.min(idx, Math.max(0, data.length - 1)));
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setError(error instanceof Error ? error.message : "Failed to load cards");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
+    setActiveIdx((idx) => Math.min(idx, Math.max(0, cards.length - 1)));
+  }, [cards.length]);
 
   const activeCard = cards[activeIdx];
   const behind = cards.slice(activeIdx + 1, activeIdx + 3);
@@ -118,7 +104,7 @@ export function MembershipCardStack() {
           <p className="mt-1 wrap-break-word text-sm text-muted-foreground">{error}</p>
           <button
             type="button"
-            onClick={() => setAttempt((value) => value + 1)}
+            onClick={() => void cardsQuery.refetch()}
             className="mt-2 min-h-[44px] px-3 text-sm font-bold text-ember underline-offset-4 hover:underline"
           >
             Try again

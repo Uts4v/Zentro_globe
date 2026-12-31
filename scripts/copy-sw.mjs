@@ -1,19 +1,24 @@
 // scripts/copy-sw.mjs
-// Copies the generated PWA service worker artifacts from dist/ into
-// .output/public/ so the Nitro server actually serves them.
+// Copies the generated PWA service worker artifacts into .output/public/
+// if the PWA plugin emitted them elsewhere (older builds wrote to dist/).
 import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const src = "dist";
 const dest = ".output/public";
 
-if (!existsSync(src)) {
-  console.warn("copy-sw: dist/ not found — skipping SW copy");
+if (!existsSync(dest)) {
+  console.warn("copy-sw: .output/public not found — skipping SW copy");
   process.exit(0);
 }
 
-if (!existsSync(dest)) {
-  console.warn("copy-sw: .output/public not found — skipping SW copy");
+const alreadyEmitted = existsSync(join(dest, "service-worker.js"));
+if (!existsSync(src)) {
+  console.log(
+    alreadyEmitted
+      ? "copy-sw: service-worker.js already emitted to .output/public"
+      : "copy-sw: dist/ not found — skipping SW copy",
+  );
   process.exit(0);
 }
 
@@ -24,9 +29,10 @@ for (const file of readdirSync(src)) {
       file,
     )
   ) {
+    if (file === "service-worker.js" && alreadyEmitted) continue;
     copyFileSync(join(src, file), join(dest, file));
     copied.push(file);
   }
 }
 
-console.log("copy-sw:", copied.join(", ") || "nothing matched");
+console.log("copy-sw:", copied.join(", ") || "nothing to copy");

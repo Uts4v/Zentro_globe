@@ -110,6 +110,13 @@ export function PunchCardProofModal({ card, onClose, onRedeemed }: Props) {
               <p className="mt-4 text-center text-xs text-muted-foreground">
                 Show this screen to the merchant or read them the code above
               </p>
+              <button
+                type="button"
+                onClick={onRedeemed}
+                className="mt-4 w-full rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-primary-foreground"
+              >
+                Merchant confirmed? Refresh my cards
+              </button>
             </>
           ) : null}
         </div>

@@ -4,6 +4,14 @@ export default defineConfig({
   nitro: {
     preset: "node-server",
     publicAssets: [{ dir: "dist" }],
+    routeRules: {
+      "/service-worker.js": {
+        headers: {
+          "cache-control": "no-cache, no-store, must-revalidate",
+          "service-worker-allowed": "/",
+        },
+      },
+    },
   } as any,
   tanstackStart: {
     router: {
@@ -18,6 +26,9 @@ export default defineConfig({
   vite: {
     server: {
       allowedHosts: [".devtunnels.ms"],
+      watch: {
+        ignored: ["**/backend/**", "**/.output/**", "**/dist/**", "**/.git/**"],
+      },
     },
     build: {
       rollupOptions: {
@@ -39,6 +50,7 @@ export default defineConfig({
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src",
+        outDir: ".output/public",
         filename: "service-worker.ts",
         registerType: "prompt",
         injectRegister: false,
@@ -108,6 +120,16 @@ export default defineConfig({
             },
           ],
           screenshots: [],
+        },
+
+        injectManifest: {
+          globPatterns: [
+            "assets/index-*.{js,css}",
+            "assets/vendor-react*.js",
+            "assets/vendor-tanstack*.js",
+            "assets/vendor-radix*.js",
+          ],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
 
         workbox: {

@@ -1,6 +1,5 @@
 import { useRewards } from "../hooks/useRewards";
-import { rewardApi } from "@/features/rewards/api/rewards";
-import { customerApi } from "@/features/customer-management/api/customer";
+import { useRedeemReward } from "@/features/customer-management/hooks/useCustomerData";
 import { useStore } from "@/shared/lib/store";
 import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 import {
@@ -13,7 +12,8 @@ import { AvailableRewardsList } from "../components/AvailableRewardsList";
 
 export function RewardsRoutePage() {
   const { selectedMerchantId } = useStore();
-  const { rewards, points, setPoints, loading } = useRewards(selectedMerchantId);
+  const { rewards, points, loading } = useRewards(selectedMerchantId);
+  const redeemMutation = useRedeemReward(selectedMerchantId);
   const [redeeming, setRedeeming] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
   const [redemption, setRedemption] = useState<RewardRedemptionDetails | null>(null);
@@ -21,7 +21,7 @@ export function RewardsRoutePage() {
   const handleRedeem = async (rewardId: string) => {
     setRedeeming(rewardId);
     try {
-      const result = await rewardApi.redeem(rewardId);
+      const result = await redeemMutation.mutateAsync(rewardId);
       const reward = rewards.find((r) => r.id === rewardId);
       setRedemption({
         code: result.code,
@@ -30,10 +30,6 @@ export function RewardsRoutePage() {
         rewardEmoji: reward?.emoji,
         pointsSpent: result.points_spent,
       });
-      if (selectedMerchantId) {
-        const wallet = await customerApi.getWallet(selectedMerchantId);
-        setPoints(wallet?.points_balance ?? 0);
-      }
       setSuccessId(rewardId);
       setTimeout(() => setSuccessId(null), 2000);
     } catch (error) {

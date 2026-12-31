@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useStore, cartTotals, cartCount } from "@/shared/lib/store";
-import { menuApi } from "@/features/catalog/api/menu";
-import { merchantApi } from "@/features/merchant-management/api/merchants";
-import { specialApi } from "@/features/catalog/api/specials";
-import type { MenuCatalog, MenuItem, TodaySpecial } from "@/shared/types/api.types";
+import {
+  useMenuCatalog,
+  useMerchantList,
+  useMerchantSpecials,
+} from "@/features/customer-management/hooks/useCustomerData";
+import type { MenuItem } from "@/shared/types/api.types";
 import ProductDetailSheet, {
   type ProductDraft,
 } from "@/features/catalog/components/ProductDetailSheet";
@@ -30,75 +32,44 @@ function getMerchantAccent(color: string | null | undefined): CSSProperties | un
 
 export function MenuPage() {
   const { cart, addLine, pruneCart, selectedMerchantId, setSelectedMerchant } = useStore();
-  const [catalog, setCatalog] = useState<MenuCatalog | null>(null);
-  const [findingStore, setFindingStore] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
-  const [specials, setSpecials] = useState<TodaySpecial[]>([]);
+
+  const storeListQuery = useMerchantList(!selectedMerchantId);
+  const findingStore =
+    typeof window === "undefined" ||
+    (!selectedMerchantId && (storeListQuery.isLoading || storeListQuery.isPending));
 
   useEffect(() => {
-    if (useStore.getState().selectedMerchantId) {
-      setFindingStore(false);
-      return;
+    if (selectedMerchantId) return;
+    const response = storeListQuery.data;
+    if (!response) return;
+    const list = Array.isArray(response)
+      ? response
+      : ((response as { results?: typeof response }).results ?? []);
+    const latest = list[list.length - 1];
+    if (latest && !useStore.getState().selectedMerchantId) {
+      setSelectedMerchant(String(latest.id));
     }
-    let cancelled = false;
-    merchantApi
-      .list()
-      .then((response) => {
-        const list = Array.isArray(response)
-          ? response
-          : ((response as { results?: typeof response }).results ?? []);
-        const latest = list[list.length - 1];
-        if (!cancelled && latest && !useStore.getState().selectedMerchantId) {
-          setSelectedMerchant(String(latest.id));
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setFindingStore(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [setSelectedMerchant]);
+  }, [selectedMerchantId, storeListQuery.data, setSelectedMerchant]);
+
+  const catalogQuery = useMenuCatalog(selectedMerchantId);
+  const catalog = catalogQuery.data ?? null;
+  const loading = Boolean(selectedMerchantId) && catalogQuery.isLoading;
+  const merchantSlug = catalog?.merchant.slug ?? null;
+  const specialsQuery = useMerchantSpecials(merchantSlug);
+  const specials = specialsQuery.data ?? [];
 
   useEffect(() => {
-    setCatalog(null);
-    setSpecials([]);
     setActiveItem(null);
-    if (!selectedMerchantId) return;
-    let cancelled = false;
-    setLoading(true);
-    menuApi
-      .catalog(selectedMerchantId)
-      .then((result) => {
-        if (cancelled) return;
-        setCatalog(result);
-        // Keep the persisted bag limited to items on the active café's menu.
-        pruneCart(new Set((result.items ?? []).map((i) => String(i.id))));
-      })
-      .catch(() => {
-        if (!cancelled) setCatalog(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    merchantApi
-      .get(selectedMerchantId)
-      .then((m) => {
-        if (!cancelled && m.slug)
-          return specialApi.forSlug(m.slug).then((data) => {
-            if (!cancelled) setSpecials(data);
-          });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedMerchantId, attempt, pruneCart]);
+  }, [selectedMerchantId]);
+
+  useEffect(() => {
+    if (!catalog) return;
+    // Keep the persisted bag limited to items on the active café's menu.
+    pruneCart(new Set((catalog.items ?? []).map((i) => String(i.id))));
+  }, [catalog, pruneCart]);
 
   const merchant = catalog?.merchant;
   const items = useMemo(() => catalog?.items ?? [], [catalog]);
@@ -203,7 +174,8 @@ export function MenuPage() {
                   </div>
                 )}
                 <Link
-                  to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
+                  to="/stores"
+                  search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
                   className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Change café <ArrowRight className="size-3" aria-hidden="true" />
@@ -223,7 +195,7 @@ export function MenuPage() {
               query={query}
               loading={loading}
               hasCatalog={!!catalog}
-              onRetry={() => setAttempt((n) => n + 1)}
+              onRetry={() => void catalogQuery.refetch()}
               filteredItems={filteredItems}
               currencySymbol={currencySymbol}
               setActiveItem={setActiveItem}

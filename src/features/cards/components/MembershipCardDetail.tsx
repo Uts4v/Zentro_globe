@@ -1,15 +1,14 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { membershipCardApi } from "@/features/cards/api/cards";
-import { transactionApi } from "@/features/transactions/api/transactions";
-import { missionApi } from "@/features/missions/api/missions";
-import { punchCardApi } from "@/features/punch-cards/api/punch-cards";
 import {
-  type MembershipCard,
-  type PointTransaction,
-  type MissionView,
-  type CustomerPunchCard,
-} from "@/shared/types/api.types";
+  useCustomerMissions,
+  useCustomerPunchCards,
+  useCustomerTransactions,
+  useJoinedMerchants,
+  useMembershipCards,
+  useMerchantBySlug,
+} from "@/features/customer-management/hooks/useCustomerData";
+import { type MembershipCard, type CustomerPunchCard } from "@/shared/types/api.types";
 import { useAuth } from "@/shared/lib/auth";
 import { PunchCardProofModal } from "@/features/punch-cards/components/PunchCardProofModal";
 import {
@@ -71,64 +70,43 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
   const { user } = useAuth();
   const transferCode = user?.customer_profile?.transfer_code;
 
-  const [card, setCard] = useState<MembershipCard | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [showQr, setShowQr] = useState(true);
-
-  const [transactions, setTransactions] = useState<PointTransaction[]>([]);
-  const [txLoading, setTxLoading] = useState(true);
-
-  const [missions, setMissions] = useState<MissionView[]>([]);
-  const [missionsLoading, setMissionsLoading] = useState(true);
-
-  const [punchCards, setPunchCards] = useState<{
-    active: CustomerPunchCard[];
-    completed: CustomerPunchCard[];
-  }>({ active: [], completed: [] });
-  const [punchLoading, setPunchLoading] = useState(true);
   const [proofCard, setProofCard] = useState<CustomerPunchCard | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    membershipCardApi
-      .list()
-      .then((cards) => {
-        if (cancelled) return;
-        const found = cards.find((c) => c.merchant.slug === merchantSlug);
-        if (found) {
-          setCard(found);
-          return Promise.all([
-            transactionApi.customerList(merchantSlug).catch(() => []),
-            missionApi.myMissions(merchantSlug).catch(() => []),
-            punchCardApi.customerList(merchantSlug).catch(() => ({ active: [], completed: [] })),
-          ]).then(([txns, mis, pc]) => {
-            if (!cancelled) {
-              setTransactions(txns);
-              setMissions(mis);
-              setPunchCards(pc);
-            }
-          });
-        } else {
-          setError("Card not found");
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setError(error instanceof Error ? error.message : "Failed to load card");
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-          setTxLoading(false);
-          setMissionsLoading(false);
-          setPunchLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [merchantSlug]);
+  const cardsQuery = useMembershipCards();
+  const card = useMemo(
+    () => cardsQuery.data?.find((c) => c.merchant.slug === merchantSlug) ?? null,
+    [cardsQuery.data, merchantSlug],
+  );
+  const joinedQuery = useJoinedMerchants();
+  const joined = joinedQuery.data?.find((m) => m.merchant_slug === merchantSlug);
+  const merchantQuery = useMerchantBySlug(merchantSlug, joinedQuery.isFetched && !joined);
+  const merchantId = joined?.merchant_id
+    ? String(joined.merchant_id)
+    : merchantQuery.data?.id
+      ? String(merchantQuery.data.id)
+      : null;
+  const detailEnabled = Boolean(card) && Boolean(merchantId);
+  const transactionsQuery = useCustomerTransactions(merchantId, detailEnabled);
+  const missionsQuery = useCustomerMissions(merchantId, detailEnabled);
+  const punchCardsQuery = useCustomerPunchCards(merchantId, detailEnabled);
+
+  const loading = cardsQuery.isLoading;
+  const error =
+    cardsQuery.error instanceof Error
+      ? cardsQuery.error.message
+      : cardsQuery.error
+        ? "Failed to load card"
+        : !cardsQuery.isLoading && !card
+          ? "Card not found"
+          : null;
+  const transactions = transactionsQuery.data ?? [];
+  const txLoading =
+    detailEnabled && (transactionsQuery.isLoading || (!merchantId && !joinedQuery.isFetched));
+  const missions = missionsQuery.data ?? [];
+  const missionsLoading = detailEnabled && missionsQuery.isLoading;
+  const punchCards = punchCardsQuery.data ?? { active: [], completed: [] };
+  const punchLoading = detailEnabled && punchCardsQuery.isLoading;
 
   if (loading) {
     return <DetailSkeleton />;
@@ -554,10 +532,7 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
           onClose={() => setProofCard(null)}
           onRedeemed={() => {
             setProofCard(null);
-            punchCardApi
-              .customerList(merchantSlug)
-              .then((data) => setPunchCards(data))
-              .catch(() => {});
+            void punchCardsQuery.refetch();
           }}
         />
       )}

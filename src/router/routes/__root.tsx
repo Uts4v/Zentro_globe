@@ -4,6 +4,7 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  type ErrorComponentProps,
   useRouter,
   useRouterState,
   HeadContent,
@@ -20,32 +21,27 @@ import appCss from "@/index.css?url";
 import { reportLovableError } from "@/shared/lib/lovable-error-reporting";
 
 // ── Error boundary ────────────────────────────────────────────────────────────
-function ErrorComponent({
-  error,
-  reset,
-}: {
-  error: Error & { status?: number };
-  reset: () => void;
-}) {
-  console.error(error);
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  const err = error as (Error & { status?: number }) | undefined;
+  console.error(err);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    if (err) reportLovableError(err, { boundary: "tanstack_root_error_component" });
+  }, [err]);
 
   const isAuthError =
-    error?.message?.toLowerCase().includes("authenticated") ||
-    error?.message?.toLowerCase().includes("token") ||
-    error?.status === 401 ||
-    error?.status === 403;
+    err?.message?.toLowerCase().includes("authenticated") ||
+    err?.message?.toLowerCase().includes("token") ||
+    err?.status === 401 ||
+    err?.status === 403;
 
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
       <div className="glass max-w-md rounded-3xl p-8 text-center border border-border bg-card/90 shadow-xl">
         <h1 className="font-display text-2xl font-bold text-foreground">Something spilled</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {error?.message && error.message !== "Failed to fetch"
-            ? error.message
+          {err?.message && err.message !== "Failed to fetch"
+            ? err.message
             : "An unexpected error occurred. You can retry or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -107,17 +103,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "theme-color", content: "#FA6A4A" },
     ],
     links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "preload",
-        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&family=Instrument+Serif:ital@0;1&display=swap",
-        as: "style",
-      },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&family=Instrument+Serif:ital@0;1&display=swap",
-      },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/apple-touch-icon.png" },

@@ -2,7 +2,6 @@ import { useCustomerOrders } from "../hooks/useCustomerOrders";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, ArrowLeft } from "lucide-react";
-import { orderApi } from "@/features/transactions/api/orders";
 import { Pagination, paginate } from "@/shared/components/Pagination";
 
 import { OrderRow } from "../components/CustomerOrderRow";
@@ -14,7 +13,7 @@ export function CustomerOrdersPage() {
 }
 
 function CustomerOrdersContent() {
-  const { orders, setOrders, loading, error, setError } = useCustomerOrders();
+  const { orders, loading, error, setError, cancelOrder } = useCustomerOrders();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
@@ -26,10 +25,9 @@ function CustomerOrdersContent() {
     setCancelling(id);
     setConfirmCancelId(null);
     try {
-      const updated = await orderApi.cancel(id as any);
-      setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
-    } catch (e: any) {
-      setError(e.message);
+      await cancelOrder(id);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to cancel order");
     } finally {
       setCancelling(null);
     }
@@ -40,8 +38,12 @@ function CustomerOrdersContent() {
   const activePaged = paginate(active, activePage, PAGE_SIZE);
   const pastPaged = paginate(past, pastPage, PAGE_SIZE);
 
-  useEffect(() => { setActivePage(activePaged.page); }, [activePaged.page]);
-  useEffect(() => { setPastPage(pastPaged.page); }, [pastPaged.page]);
+  useEffect(() => {
+    setActivePage(activePaged.page);
+  }, [activePaged.page]);
+  useEffect(() => {
+    setPastPage(pastPaged.page);
+  }, [pastPaged.page]);
 
   if (loading) {
     return (
@@ -96,7 +98,14 @@ function CustomerOrdersContent() {
                   cancelling={cancelling === order.id}
                 />
               ))}
-              <Pagination page={activePaged.page} totalPages={activePaged.totalPages} onPage={setActivePage} totalCount={activePaged.totalCount} pageSize={PAGE_SIZE} noun="orders" />
+              <Pagination
+                page={activePaged.page}
+                totalPages={activePaged.totalPages}
+                onPage={setActivePage}
+                totalCount={activePaged.totalCount}
+                pageSize={PAGE_SIZE}
+                noun="orders"
+              />
             </section>
           )}
 
@@ -113,7 +122,14 @@ function CustomerOrdersContent() {
                   cancelling={false}
                 />
               ))}
-              <Pagination page={pastPaged.page} totalPages={pastPaged.totalPages} onPage={setPastPage} totalCount={pastPaged.totalCount} pageSize={PAGE_SIZE} noun="orders" />
+              <Pagination
+                page={pastPaged.page}
+                totalPages={pastPaged.totalPages}
+                onPage={setPastPage}
+                totalCount={pastPaged.totalCount}
+                pageSize={PAGE_SIZE}
+                noun="orders"
+              />
             </section>
           )}
         </>
@@ -121,7 +137,11 @@ function CustomerOrdersContent() {
 
       {/* Cancel Confirmation Modal */}
       {confirmCancelId && (
-        <CustomerOrderCancellationDialog setConfirmCancelId={setConfirmCancelId} handleCancel={handleCancel} confirmCancelId={confirmCancelId} />
+        <CustomerOrderCancellationDialog
+          setConfirmCancelId={setConfirmCancelId}
+          handleCancel={handleCancel}
+          confirmCancelId={confirmCancelId}
+        />
       )}
     </div>
   );

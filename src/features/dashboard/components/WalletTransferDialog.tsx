@@ -1,4 +1,5 @@
-import { customerApi } from "@/features/customer-management/api/customer";
+import { useQueryClient } from "@tanstack/react-query";
+import { customerKeys } from "@/features/customer-management/hooks/useCustomerData";
 import { X as XIcon, QrCode, SendHorizontal, Loader2 } from "lucide-react";
 import { Suspense } from "react";
 import { TransferForm } from "@/features/transfers/components/TransferForm";
@@ -10,7 +11,6 @@ type WalletTransferDialogProps = {
   setTransferMode: Dispatch<SetStateAction<"send" | "receive">>;
   transferMode: "send" | "receive";
   selectedMerchantId: string;
-  setPoints: Dispatch<SetStateAction<number>>;
 };
 
 export function WalletTransferDialog({
@@ -18,8 +18,8 @@ export function WalletTransferDialog({
   setTransferMode,
   transferMode,
   selectedMerchantId,
-  setPoints,
 }: WalletTransferDialogProps) {
+  const queryClient = useQueryClient();
   return (
     <section className="min-w-0 px-5">
       <div
@@ -61,12 +61,10 @@ export function WalletTransferDialog({
               compact
               preselectedMerchantId={selectedMerchantId}
               onSuccess={() => {
-                customerApi
-                  .getWallet(selectedMerchantId)
-                  .then((w) => {
-                    if (w) setPoints(w.points_balance);
-                  })
-                  .catch(() => {});
+                void queryClient.invalidateQueries({
+                  queryKey: customerKeys.wallet(selectedMerchantId),
+                });
+                void queryClient.invalidateQueries({ queryKey: customerKeys.profile() });
               }}
             />
           ) : (

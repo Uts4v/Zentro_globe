@@ -1,28 +1,37 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { Order } from "@/shared/types/api.types";
-import { orderApi } from "../api/orders";
+import {
+  customerKeys,
+  useCancelOrder,
+  useCustomerOrders as useCustomerOrdersQuery,
+} from "@/features/customer-management/hooks/useCustomerData";
+
+type OrdersUpdater = Order[] | ((previous: Order[]) => Order[]);
 
 export function useCustomerOrders() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const query = useCustomerOrdersQuery();
+  const cancelMutation = useCancelOrder();
+  const queryClient = useQueryClient();
+  const [localError, setLocalError] = useState("");
 
-  useEffect(() => {
-    load();
-  }, []);
+  const setOrders = useCallback(
+    (updater: OrdersUpdater) => {
+      queryClient.setQueryData<Order[]>(customerKeys.orders(), (previous = []) =>
+        typeof updater === "function" ? updater(previous) : updater,
+      );
+    },
+    [queryClient],
+  );
 
-  async function load() {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await orderApi.myOrders();
-      setOrders(data);
-    } catch (e: unknown) {
-      setError((e as { message: string }).message);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const queryError = query.error instanceof Error && query.error.message ? query.error.message : "";
 
-  return { orders, setOrders, loading, error, setError };
+  return {
+    orders: query.data ?? [],
+    setOrders,
+    loading: query.isLoading,
+    error: localError || queryError,
+    setError: setLocalError,
+    cancelOrder: cancelMutation.mutateAsync,
+  };
 }

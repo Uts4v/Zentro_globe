@@ -84,12 +84,26 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
   });
 }
 
+function withServiceWorkerHeaders(request: Request, response: Response): Response {
+  const { pathname } = new URL(request.url);
+  if (pathname !== "/service-worker.js") return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+  headers.set("Service-Worker-Allowed", "/");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       let response = await handler.fetch(request, env, ctx);
       response = await injectRuntimeConfig(response, request);
+      response = withServiceWorkerHeaders(request, response);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);

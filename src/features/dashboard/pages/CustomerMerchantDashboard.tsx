@@ -1,6 +1,6 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { ZentroLogo } from "@/shared/components/brand/ZentroLogo";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Building2,
   ChevronRight,
@@ -11,9 +11,13 @@ import {
   Phone,
   Utensils,
 } from "lucide-react";
-import { merchantApi } from "@/features/merchant-management/api/merchants";
-import { customerApi } from "@/features/customer-management/api/customer";
-import { type MerchantProfile, type CustomerMerchantWallet } from "@/shared/types/api.types";
+import {
+  offerKeys,
+  useCustomerWallet,
+  useJoinedMerchants,
+  useJoinMerchant,
+  useMerchantBySlug,
+} from "@/features/customer-management/hooks/useCustomerData";
 import { useAuth } from "@/shared/lib/auth";
 import { useStore } from "@/shared/lib/store";
 import { MobileShell } from "@/shared/components/MobileShell";
@@ -41,40 +45,44 @@ export function CustomerMerchantDashboard() {
   const { setSelectedMerchant, activeTable, setActiveTable } = useStore();
   const { setThemeColor } = useMerchantTheme();
 
-  const [merchant, setMerchant] = useState<MerchantProfile | null>(null);
-  const [wallet, setWallet] = useState<CustomerMerchantWallet | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [openClaim, setOpenClaim] = useState<OfferClaim | null>(null);
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
   const { claim, pendingId } = useClaimOffer(`/customer/merchant/${slug}`);
+  const joinAttemptedRef = useRef<string | null>(null);
 
   const redirectTarget = `/customer/merchant/${slug}`;
 
-  // Resolve merchant by slug (backend verifies existence)
+  const merchantQuery = useMerchantBySlug(slug);
+  const merchant = merchantQuery.data ?? null;
+  const loading = typeof window === "undefined" || merchantQuery.isLoading;
+  const error = merchantQuery.isError
+    ? "We couldn't find that store. Check the link and try again."
+    : null;
+  const walletQuery = useCustomerWallet(
+    merchant ? String(merchant.id) : null,
+    user?.role === "customer",
+  );
+  const wallet = walletQuery.data ?? null;
+  const joinedQuery = useJoinedMerchants(user?.role === "customer");
+  const { mutate: joinMerchant } = useJoinMerchant();
+  const hasJoined =
+    joinedQuery.data?.some(
+      (entry) => String(entry.merchant_id) === String(merchant?.id) || entry.merchant_slug === slug,
+    ) ?? false;
+
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
+    if (!merchant || user?.role !== "customer") return;
+    setSelectedMerchant(String(merchant.id));
+  }, [merchant, user?.role, setSelectedMerchant]);
 
-    merchantApi
-      .bySlug(slug)
-      .then((m) => {
-        if (!cancelled) setMerchant(m);
-      })
-      .catch(() => {
-        if (!cancelled) setError("We couldn't find that store. Check the link and try again.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
+  useEffect(() => {
+    if (authLoading || loading || !merchant || !user || user.role !== "customer") return;
+    if (!joinedQuery.isFetched || hasJoined) return;
+    if (joinAttemptedRef.current === slug) return;
+    joinAttemptedRef.current = slug;
+    joinMerchant(slug);
+  }, [authLoading, loading, merchant, user, joinedQuery.isFetched, hasJoined, slug, joinMerchant]);
 
   // Apply merchant theme color globally while on this page
   useEffect(() => {
@@ -99,41 +107,15 @@ export function CustomerMerchantDashboard() {
     }
   }, [merchant?.store_theme_color, setThemeColor]);
 
-  // Logged-in customer → join merchant + load wallet
-  useEffect(() => {
-    if (authLoading || loading || !merchant || !user || user.role !== "customer") return;
-
-    let cancelled = false;
-    setJoining(true);
-
-    customerApi
-      .joinMerchant(slug)
-      .then(({ wallet: w }) => {
-        if (cancelled) return;
-        setSelectedMerchant(String(merchant.id));
-        setWallet(w);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Could not link you to this store. Please try again.");
-      })
-      .finally(() => {
-        if (!cancelled) setJoining(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, loading, merchant, user, slug, setSelectedMerchant]);
-
   const offersQuery = useQuery({
-    queryKey: ["offers", "merchant-public", merchant?.id],
+    queryKey: offerKeys.merchantPublic(merchant ? String(merchant.id) : ""),
     queryFn: () => offersApi.list({ merchant: merchant!.id, limit: 6 }),
     enabled: !!merchant?.id,
     staleTime: 60_000,
   });
   const merchantOffers = offersQuery.data?.results ?? [];
 
-  if (loading || authLoading || joining || (user?.role === "customer" && !wallet && !error)) {
+  if (loading || authLoading) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

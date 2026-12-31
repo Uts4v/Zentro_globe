@@ -1,15 +1,15 @@
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/shared/lib/store";
-import { customerApi } from "@/features/customer-management/api/customer";
-import { missionApi } from "@/features/missions/api/missions";
-import { merchantApi } from "@/features/merchant-management/api/merchants";
-import { punchCardApi } from "@/features/punch-cards/api/punch-cards";
-import { transactionApi } from "@/features/transactions/api/transactions";
 import {
-  type MissionView,
-  type CustomerPunchCard,
-  type PointTransaction,
-} from "@/shared/types/api.types";
+  useCustomerMissions,
+  useCustomerPunchCards,
+  useCustomerProfile,
+  useCustomerTransactions,
+  useCustomerWallet,
+  useJoinedMerchants,
+  useMerchant,
+} from "@/features/customer-management/hooks/useCustomerData";
+import { type CustomerPunchCard } from "@/shared/types/api.types";
 import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 
 import { TodaySpecialPopup } from "@/features/merchant-management/components/TodaySpecialPopup";
@@ -29,21 +29,15 @@ const DEFAULT_WALLET: WalletView = {
 
 export function CustomerLoyaltyPage() {
   const { selectedMerchantId, setSelectedMerchant } = useStore();
-  const [merchantSlug, setMerchantSlug] = useState<string | null>(null);
-  const [walletView, setWalletView] = useState<WalletView>(DEFAULT_WALLET);
-  const [walletLoading, setWalletLoading] = useState(true);
-  const [missions, setMissions] = useState<MissionView[]>([]);
-  const [missionsLoading, setMissionsLoading] = useState(true);
-  const [punchCards, setPunchCards] = useState<{
-    active: CustomerPunchCard[];
-    completed: CustomerPunchCard[];
-  }>({ active: [], completed: [] });
-  const [punchLoading, setPunchLoading] = useState(false);
   const [proofCard, setProofCard] = useState<CustomerPunchCard | null>(null);
-  const [punchError, setPunchError] = useState<string | null>(null);
 
-  const [transactions, setTransactions] = useState<PointTransaction[]>([]);
-  const [transactionsLoading, setTransactionsLoading] = useState(true);
+  const joinedQuery = useJoinedMerchants();
+  const profileQuery = useCustomerProfile();
+  const merchantQuery = useMerchant(selectedMerchantId);
+  const walletQuery = useCustomerWallet(selectedMerchantId);
+  const missionsQuery = useCustomerMissions(selectedMerchantId);
+  const transactionsQuery = useCustomerTransactions(selectedMerchantId);
+  const punchCardsQuery = useCustomerPunchCards(selectedMerchantId);
 
   // Auto-select a café the customer has joined. Never fall back to an
   // arbitrary café (the alphabetically-first one used to be picked for every
@@ -51,90 +45,46 @@ export function CustomerLoyaltyPage() {
   // near them through Discover.
   useEffect(() => {
     if (selectedMerchantId) return;
-    customerApi
-      .joinedMerchants()
-      .then((joined) => {
-        if (joined[0]) setSelectedMerchant(String(joined[0].merchant_id));
-      })
-      .catch(console.error);
-  }, [selectedMerchantId, setSelectedMerchant]);
+    const first = joinedQuery.data?.[0];
+    if (first) setSelectedMerchant(String(first.merchant_id));
+  }, [selectedMerchantId, joinedQuery.data, setSelectedMerchant]);
+
+  useEffect(() => {
+    if (selectedMerchantId && walletQuery.isError) {
+      setSelectedMerchant(null);
+    }
+  }, [selectedMerchantId, walletQuery.isError, setSelectedMerchant]);
 
   // Resolve the merchant's slug whenever the selected merchant changes,
   // so we can pass it to TodaySpecialPopup (which is slug-keyed).
-  useEffect(() => {
-    if (!selectedMerchantId) {
-      setMerchantSlug(null);
-      return;
-    }
-    merchantApi
-      .get(selectedMerchantId)
-      .then((m) => setMerchantSlug(m.slug ?? null))
-      .catch(() => setMerchantSlug(null));
-  }, [selectedMerchantId]);
+  const merchantSlug = merchantQuery.data?.slug ?? null;
 
-  // Load merchant-scoped wallet + missions when merchant changes
-  useEffect(() => {
-    if (!selectedMerchantId) {
-      setWalletView(DEFAULT_WALLET);
-      setWalletLoading(false);
-      setMissions([]);
-      setMissionsLoading(false);
-      return;
-    }
+  const wallet = walletQuery.data ?? null;
+  const walletView = useMemo<WalletView>(
+    () =>
+      selectedMerchantId
+        ? {
+            points_balance: wallet?.points_balance ?? 0,
+            streak_days: wallet?.streak_days ?? 0,
+            order_count: wallet?.order_count ?? 0,
+            tier_level: wallet?.tier_level ?? "bronze",
+            full_name: profileQuery.data?.full_name ?? "Customer",
+          }
+        : DEFAULT_WALLET,
+    [selectedMerchantId, wallet, profileQuery.data?.full_name],
+  );
 
-    setWalletLoading(true);
-    setMissionsLoading(true);
-    setTransactionsLoading(true);
-
-    Promise.all([
-      customerApi.profile().catch(() => null),
-      customerApi.getWallet(selectedMerchantId).catch(() => {
-        setSelectedMerchant(null);
-        return null;
-      }),
-      missionApi.myMissions(selectedMerchantId).catch(() => []),
-      transactionApi.customerList(selectedMerchantId).catch(() => []),
-    ])
-      .then(([profile, wallet, missionList, txList]) => {
-        setWalletView({
-          points_balance: wallet?.points_balance ?? 0,
-          streak_days: wallet?.streak_days ?? 0,
-          order_count: wallet?.order_count ?? 0,
-          tier_level: wallet?.tier_level ?? "bronze",
-          full_name: profile?.full_name ?? "Customer",
-        });
-        setMissions(missionList);
-        setTransactions(txList);
-      })
-      .finally(() => {
-        setWalletLoading(false);
-        setMissionsLoading(false);
-        setTransactionsLoading(false);
-      });
-  }, [selectedMerchantId]);
-
-  // Load punch cards whenever selected merchant changes
-  const loadPunchCard = useCallback(async () => {
-    if (!selectedMerchantId) {
-      setPunchCards({ active: [], completed: [] });
-      return;
-    }
-    setPunchLoading(true);
-    setPunchError(null);
-    try {
-      const data = await punchCardApi.customerList(selectedMerchantId);
-      setPunchCards(data);
-    } catch (e: any) {
-      setPunchError("Couldn't load punch cards.");
-      setPunchCards({ active: [], completed: [] });
-    } finally {
-      setPunchLoading(false);
-    }
-  }, [selectedMerchantId]);
-
-  useEffect(() => {
-    loadPunchCard();
-  }, [loadPunchCard]);
+  const walletLoading = Boolean(selectedMerchantId) && walletQuery.isLoading;
+  const missions = missionsQuery.data ?? [];
+  const missionsLoading = Boolean(selectedMerchantId) && missionsQuery.isLoading;
+  const transactions = transactionsQuery.data ?? [];
+  const transactionsLoading = Boolean(selectedMerchantId) && transactionsQuery.isLoading;
+  const punchCards = punchCardsQuery.data ?? {
+    active: [] as CustomerPunchCard[],
+    completed: [] as CustomerPunchCard[],
+  };
+  const punchLoading = Boolean(selectedMerchantId) && punchCardsQuery.isLoading;
+  const punchError = punchCardsQuery.error ? "Couldn't load punch cards." : null;
 
   function handleUseFreeReward(id: string) {
     const card = [...punchCards.completed, ...punchCards.active].find((c) => c.id === id);
@@ -267,7 +217,7 @@ export function CustomerLoyaltyPage() {
           onClose={() => setProofCard(null)}
           onRedeemed={() => {
             setProofCard(null);
-            loadPunchCard();
+            void punchCardsQuery.refetch();
           }}
         />
       )}
