@@ -5,6 +5,7 @@ import { VenueExamples, LandingOffers } from "./LandingExamples";
 import { LandingMerchantTools } from "./LandingMerchantTools";
 import { LandingStory } from "./LandingStory";
 import { LaunchGuide, MerchantQuestions, LandingSignup } from "./LandingPlay";
+import { LandingPunch } from "./LandingPunch";
 import landingStyles from "./public-landing.css?raw";
 import themeStyles from "./landing-theme.css?raw";
 
@@ -47,7 +48,7 @@ export function PublicLandingScreen() {
 
   return (
     <div ref={rootRef} className="zt-site flex min-h-dvh flex-col">
-      <style>{landingStyles + themeStyles}</style>
+      <style>{themeStyles.split("\n")[0] + landingStyles + themeStyles}</style>
 
       <div
         aria-hidden
@@ -66,6 +67,7 @@ export function PublicLandingScreen() {
       <main id="landing-main" tabIndex={-1} className="flex-1">
         <LandingShowcase />
         <LandingStory />
+        <LandingPunch />
         <VenueExamples />
         <LandingMerchantTools />
         <LandingOffers />

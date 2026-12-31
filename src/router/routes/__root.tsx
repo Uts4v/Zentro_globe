@@ -179,6 +179,14 @@ function RootShell({ children }: { children: ReactNode }) {
                   document.documentElement.classList.add("zentro-splash-seen");
                 }
               } catch(e) {}
+              try {
+                if (
+                  location.pathname === "/" &&
+                  (localStorage.getItem("dja") || localStorage.getItem("djr"))
+                ) {
+                  document.documentElement.classList.add("zentro-auth-pending");
+                }
+              } catch(e) {}
             })();`,
           }}
         />
@@ -188,12 +196,44 @@ function RootShell({ children }: { children: ReactNode }) {
               html.zentro-splash-seen #zentro-splash-root {
                 display: none !important;
               }
+              html.zentro-auth-pending #zentro-public-landing {
+                display: none !important;
+              }
+              #zentro-auth-boot {
+                display: none;
+                position: fixed;
+                inset: 0;
+                z-index: 60;
+                align-items: center;
+                justify-content: center;
+                background: var(--background, #f8faf9);
+              }
+              html.zentro-auth-pending #zentro-auth-boot {
+                display: flex;
+              }
+              .zentro-auth-boot-spinner {
+                width: 32px;
+                height: 32px;
+                border-radius: 9999px;
+                border: 3px solid var(--border, #dbe5df);
+                border-top-color: var(--primary, #166534);
+                animation: zentro-auth-spin 700ms linear infinite;
+              }
+              @keyframes zentro-auth-spin {
+                to { transform: rotate(360deg); }
+              }
+              @media (prefers-reduced-motion: reduce) {
+                .zentro-auth-boot-spinner { animation-duration: 1600ms; }
+              }
             `,
           }}
         />
       </head>
       <body suppressHydrationWarning>
         <ZentroSplashScreen />
+        <div id="zentro-auth-boot" role="status" aria-label="Loading your account">
+          <span className="zentro-auth-boot-spinner" aria-hidden="true" />
+        </div>
         {children}
         <Scripts />
       </body>

@@ -1,0 +1,27 @@
+.pc { display:flex; flex-direction:column; align-items:center; gap:16px; padding:96px 16px; background:#0d111c; color:#f7f8fa; text-align:center; overflow:clip; }
+.pc h2 { max-width:16ch; font-size:clamp(2.2rem,5vw,4rem); font-weight:800; line-height:1.05; letter-spacing:-.04em; }
+.pc p { color:#aab2c5; }
+.pc-card { position:relative; width:min(100%,460px); margin:24px 0; padding:24px; border-radius:22px; color:#2a2418; background:linear-gradient(135deg,#fbf6ea,#eadfc6); box-shadow:0 40px 70px -30px #000; rotate:-2deg; }
+.pc-card:has(.pc-tool) { animation:pc-jolt .2s .33s; }
+.pc-card header { display:flex; justify-content:space-between; font-weight:800; font-size:1.15rem; margin-bottom:20px; border-bottom:2px dashed #2a241840; padding-bottom:12px; }
+.pc ol { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; list-style:none; padding:0; }
+.pc li { position:relative; display:grid; place-items:center; aspect-ratio:1; border:2px dashed #2a241866; border-radius:50%; }
+.pc li.is-punched { border:0; background:#0d111c; box-shadow:inset 0 4px 8px #000,0 1px 0 #fff; }
+.pc li.is-punched svg { opacity:0; }
+.pc-chad { position:absolute; inset:14%; border-radius:50%; background:#eadfc6; animation:pc-fall .9s cubic-bezier(.4,0,1,1) forwards; pointer-events:none; }
+/* the punch: a steel ring on a handle */
+.pc-tool { position:absolute; inset:-6px; z-index:2; border:8px solid #c9ced8; border-radius:50%; box-shadow:0 10px 20px #0008; animation:pc-press .33s cubic-bezier(.5,0,.8,.4) both; }
+.pc-tool::after { content:""; position:absolute; left:78%; top:70%; width:22px; height:110px; border-radius:12px; rotate:-42deg; transform-origin:top; background:linear-gradient(90deg,#8d94a3,#eef0f5,#8d94a3); }
+.pc-tool.is-leaving { animation:pc-lift .42s ease-in forwards; }
+.pc-stamp { position:absolute; left:50%; top:55%; translate:-50% -50%; rotate:-12deg; padding:10px 24px; border:5px solid #9b7a35; border-radius:14px; background:#fbf6eaee; color:#7a5c1e; font-size:2rem; white-space:nowrap; animation:pc-slam .5s .2s cubic-bezier(.34,1.6,.64,1) both; }
+.pc-bean { position:absolute; left:50%; top:50%; width:11px; height:17px; border-radius:50%; background:#c8a86a; pointer-events:none; animation:pc-burst 1.1s ease-out forwards; }
+.pc button { min-height:56px; padding:0 40px; border-radius:99px; background:linear-gradient(135deg,#f1dfb5,#c8a86a); color:#1c1608; font-weight:800; font-size:1.05rem; cursor:pointer; transition:transform .15s; }
+.pc button:active { transform:scale(.94); }
+.pc button:focus-visible { outline:3px solid #fff; outline-offset:4px; }
+@keyframes pc-press { from { translate:60px -70px; scale:1.7; opacity:0; } 60% { opacity:1; } }
+@keyframes pc-lift { to { translate:60px -70px; scale:1.5; opacity:0; } }
+@keyframes pc-jolt { 50% { translate:0 7px; } }
+@keyframes pc-fall { to { transform:translate(30px,220px) rotate(320deg); opacity:0; } }
+@keyframes pc-slam { from { scale:3; opacity:0; } }
+@keyframes pc-burst { to { transform:rotate(var(--a)) translateY(-260px); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .pc * { animation:none !important; } .pc-tool,.pc-chad,.pc-bean { display:none; } }

@@ -12,6 +12,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   useCallback,
   useRef,
@@ -171,6 +172,8 @@ type AuthContextType = {
 
 /** How long to wait before retrying a refresh the server did not answer. */
 const REFRESH_RETRY_MS = 30000;
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /** The signed-in user as described by the access token's own claims. */
 function userFromToken(token: string): AuthUser | null {
@@ -363,6 +366,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return stopRefresh;
   }, [fetchMe, scheduleRefresh]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!loading && typeof document !== "undefined") {
+      document.documentElement.classList.remove("zentro-auth-pending");
+    }
+  }, [loading]);
 
   // ── Sign up ────────────────────────────────────────────────────────────────
 
