@@ -310,7 +310,7 @@ def roles(request):
             n=Count("workers", filter=Q(workers__is_active=True))
         ).prefetch_related("permissions")
         return Response({
-            "roles": [_role_payload(r, r.n) for r in qs],
+            "roles": [_role_payload(r, r.n) for r in qs.order_by("-is_admin", "-is_system", "name")],
             "permission_groups": _catalog(),
         })
 
