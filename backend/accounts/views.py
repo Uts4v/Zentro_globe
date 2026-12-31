@@ -18,8 +18,22 @@ Media:
 
 import logging
 import os
+import re
 import secrets
+import socket
+import threading
+import time
 from datetime import timedelta
+
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPSConnection
+from urllib3.connectionpool import HTTPSConnectionPool
+from urllib3.exceptions import (
+    ConnectTimeoutError,
+    NameResolutionError,
+    NewConnectionError,
+)
 
 from django.contrib.auth import update_session_auth_hash
 from django.utils import timezone
@@ -540,6 +554,129 @@ verify_otp.throttle_scope = "otp"
 
 # ── Google OAuth ("Continue with Google") ────────────────────────────────────
 
+
+class _IPv4HTTPSConnection(HTTPSConnection):
+    """HTTPS connection that resolves IPv4 only.
+
+    Networks with broken IPv6 routes advertise IPv6 addresses that silently
+    drop packets. urllib3 tries every getaddrinfo result in order with no
+    timeout by default, so verifying a Google token could hang forever on the
+    IPv6 attempts instead of falling through to the reachable IPv4 addresses.
+    """
+
+    def _new_conn(self):
+        host = self._dns_host
+        if host.startswith("["):
+            host = host.strip("[]")
+        try:
+            addresses = socket.getaddrinfo(
+                host, self.port, socket.AF_INET, socket.SOCK_STREAM
+            )
+        except socket.gaierror as exc:
+            raise NameResolutionError(self.host, self, exc) from exc
+
+        last_error = None
+        for family, socktype, proto, _canonname, sockaddr in addresses:
+            sock = None
+            try:
+                sock = socket.socket(family, socktype, proto)
+                for option in self.socket_options or ():
+                    sock.setsockopt(*option)
+                if self.timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                    sock.settimeout(self.timeout)
+                if self.source_address:
+                    sock.bind(self.source_address)
+                sock.connect(sockaddr)
+                return sock
+            except OSError as exc:
+                last_error = exc
+                if sock is not None:
+                    sock.close()
+
+        if last_error is None:
+            raise NewConnectionError(self, "getaddrinfo returned no IPv4 addresses")
+        if isinstance(last_error, socket.timeout):
+            raise ConnectTimeoutError(
+                self,
+                f"Connection to {self.host} timed out. (connect timeout={self.timeout})",
+            ) from last_error
+        raise NewConnectionError(
+            self, f"Failed to establish a new connection: {last_error}"
+        ) from last_error
+
+
+class _IPv4HTTPSConnectionPool(HTTPSConnectionPool):
+    ConnectionCls = _IPv4HTTPSConnection
+
+
+class _IPv4HTTPAdapter(HTTPAdapter):
+    def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
+        super().init_poolmanager(connections, maxsize, block=block, **pool_kwargs)
+        self.poolmanager.pool_classes_by_scheme = {
+            **self.poolmanager.pool_classes_by_scheme,
+            "https": _IPv4HTTPSConnectionPool,
+        }
+
+
+class _GoogleCertsResponse:
+    def __init__(self, status_code: int, data: bytes):
+        self.status = status_code
+        self.data = data
+
+
+_GOOGLE_CERTS_TTL = 300
+
+
+def _google_certs_ttl(response: requests.Response) -> float:
+    match = re.search(
+        r"\bmax-age=(\d+)\b",
+        response.headers.get("Cache-Control", ""),
+        re.IGNORECASE,
+    )
+    max_age = int(match.group(1)) if match else _GOOGLE_CERTS_TTL
+    return float(min(max_age, _GOOGLE_CERTS_TTL))
+
+
+class _GoogleCertsRequest:
+    """Transport for google.oauth2.id_token.verify_oauth2_token.
+
+    Fetches Google's public keys over IPv4 with bounded timeouts and caches
+    them, so every Google sign-in doesn't pay for a fresh cross-network cert
+    fetch (and a slow network can't hang the login request indefinitely).
+    """
+
+    def __init__(self):
+        self._session = requests.Session()
+        self._session.mount("https://", _IPv4HTTPAdapter(max_retries=0))
+        self._cache: dict[str, tuple[_GoogleCertsResponse, float]] = {}
+        self._lock = threading.Lock()
+
+    def __call__(
+        self, url, method="GET", body=None, headers=None, timeout=None, **kwargs
+    ):
+        with self._lock:
+            cached = self._cache.get(url)
+            if cached and cached[1] > time.monotonic():
+                return cached[0]
+
+        response = self._session.request(
+            method,
+            url,
+            data=body,
+            headers=headers,
+            timeout=timeout or (5, 15),
+        )
+        result = _GoogleCertsResponse(response.status_code, response.content)
+        if response.status_code == 200:
+            expires_at = time.monotonic() + _google_certs_ttl(response)
+            with self._lock:
+                self._cache[url] = (result, expires_at)
+        return result
+
+
+_GOOGLE_CERTS_REQUEST = _GoogleCertsRequest()
+
+
 def _google_client_ids() -> list:
     cids = settings.GOOGLE_OAUTH_CLIENT_IDS or []
     if settings.GOOGLE_AUDIENCE:
@@ -582,10 +719,9 @@ def google_auth(request):
 
     try:
         from google.oauth2 import id_token as google_id_token
-        from google.auth.transport import requests as google_requests
         info = google_id_token.verify_oauth2_token(
             data["id_token"],
-            google_requests.Request(),
+            _GOOGLE_CERTS_REQUEST,
             audience=client_ids if len(client_ids) > 1 else client_ids[0],
         )
     except ValueError as e:
