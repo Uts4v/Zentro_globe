@@ -321,6 +321,7 @@ export function CafeDiscoveryMapInner({
   } | null>(null);
   const lastFitTokenRef = useRef<number | null>(null);
   const lastAutoFitKeyRef = useRef<string | null>(null);
+  const lastFitUserRef = useRef<{ lat: number; lng: number; tier: string } | null>(null);
   const pannedSelectionRef = useRef<MerchantDiscoveryItem["id"] | null>(null);
 
   const pins = useMemo<DiscoveryPin[]>(
@@ -457,19 +458,34 @@ export function CafeDiscoveryMapInner({
   }, []);
 
   const fitPointsKey = useMemo(() => JSON.stringify(fitPoints), [fitPoints]);
+  const userFitTier = manualLocation
+    ? "manual"
+    : userAccuracy != null && userAccuracy > COARSE_ACCURACY_M
+      ? "coarse"
+      : "precise";
+  const userFitPoint = useMemo(
+    () => (hasUser && userLat != null && userLng != null ? { lat: userLat, lng: userLng } : null),
+    [hasUser, userLat, userLng],
+  );
 
   useEffect(() => {
     if (!mapLoaded || !mapRef.current || resultsPending) return;
     const map = mapRef.current.getMap();
-    if (fitToken == null) {
-      if (lastAutoFitKeyRef.current === fitPointsKey) return;
-      lastAutoFitKeyRef.current = fitPointsKey;
-    } else {
-      if (lastFitTokenRef.current === fitToken) return;
-      lastFitTokenRef.current = fitToken;
-    }
-    const userCenter =
-      hasUser && userLat != null && userLng != null ? { lat: userLat, lng: userLng } : null;
+    const tokenChanged = fitToken != null && lastFitTokenRef.current !== fitToken;
+    const autoKeyChanged = fitToken == null && lastAutoFitKeyRef.current !== fitPointsKey;
+    const lastFitUser = lastFitUserRef.current;
+    const userMovedKm =
+      userFitPoint && lastFitUser ? haversineKm(lastFitUser, userFitPoint) : Infinity;
+    const refitDistanceKm = userFitTier === "manual" ? 0.05 : 0.5;
+    const userNeedsFit =
+      userFitPoint != null &&
+      (lastFitUser == null || lastFitUser.tier !== userFitTier || userMovedKm >= refitDistanceKm);
+    if (!tokenChanged && !autoKeyChanged && !userNeedsFit) return;
+
+    if (fitToken != null) lastFitTokenRef.current = fitToken;
+    else lastAutoFitKeyRef.current = fitPointsKey;
+    lastFitUserRef.current = userFitPoint ? { ...userFitPoint, tier: userFitTier } : null;
+
     fitMapToPoints(
       map,
       fitPoints,
@@ -478,7 +494,7 @@ export function CafeDiscoveryMapInner({
         padding: { top: 48, bottom: 48, left: 48, right: 60 },
         maxZoom: 15,
       },
-      userCenter,
+      userFitPoint,
     );
   }, [
     mapLoaded,
@@ -487,9 +503,8 @@ export function CafeDiscoveryMapInner({
     fitPoints,
     fitPointsKey,
     prefersReducedMotion,
-    hasUser,
-    userLat,
-    userLng,
+    userFitPoint,
+    userFitTier,
   ]);
 
   useEffect(() => {

@@ -9,13 +9,14 @@ export type FixFilterState = {
 
 export const INITIAL_FIX_FILTER: FixFilterState = { accepted: null, candidate: null };
 
+/** Above this accuracy (metres), treat a browser fix as coarse (IP/cell estimate). */
+export const COARSE_ACCURACY_M = 500;
+
 const JITTER_KM = 0.02;
 const SHARPER_RATIO = 0.7;
-const COARSE_FIX_M = 150;
-const WORSE_RATIO = 1.25;
-const WORSE_MARGIN_M = 25;
+const CONFIDENT_ACCURACY_M = 100;
 const CANDIDATE_RADIUS_KM = 0.15;
-const CANDIDATE_ACCURACY_RATIO = 1.5;
+const CANDIDATE_ACCURACY_RATIO = 2;
 
 export function nextLocationFix(
   state: FixFilterState,
@@ -38,18 +39,25 @@ export function nextLocationFix(
     return { state: { accepted: prev, candidate: null }, changed: false };
   }
 
-  const clearlyWorse =
-    nextAccuracy > prevAccuracy * WORSE_RATIO && nextAccuracy > prevAccuracy + WORSE_MARGIN_M;
-  if (clearlyWorse) {
+  // Ignore an obvious coarse network bounce while we hold a confident fix.
+  const coarseBounce =
+    prevAccuracy <= CONFIDENT_ACCURACY_M &&
+    nextAccuracy > COARSE_ACCURACY_M &&
+    nextAccuracy > prevAccuracy * 4;
+  if (coarseBounce) {
     return { state: { accepted: prev, candidate: null }, changed: false };
   }
 
+  // A sharper fix that clears up an uncertain/coarse position replaces it
+  // immediately, no matter how far away the corrected point is.
   const muchSharper = nextAccuracy < prevAccuracy * SHARPER_RATIO;
   const uncertaintyKm = (prevAccuracy + nextAccuracy) / 1000;
-  if (muchSharper && (prevAccuracy > COARSE_FIX_M || distanceKm <= uncertaintyKm * 2)) {
+  if (muchSharper && (prevAccuracy > CONFIDENT_ACCURACY_M || distanceKm <= uncertaintyKm * 2)) {
     return { state: { accepted: next, candidate: null }, changed: true };
   }
 
+  // Genuine movement can report somewhat lower accuracy (indoors, between
+  // satellites), so accept it once two consecutive fixes agree.
   const candidate = state.candidate;
   if (candidate) {
     const candidateAccuracy = Math.max(candidate.accuracy, 1);

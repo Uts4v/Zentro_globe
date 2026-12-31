@@ -152,7 +152,8 @@ export function StoresPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isCustomer = user?.role === "customer";
-  const { location, status, refreshing, manual, refresh, setManualLocation } = useUserLocation();
+  const { location, status, refreshing, manual, coarse, refresh, setManualLocation } =
+    useUserLocation();
   const [searchInput, setSearchInput] = useState(searchParams.q ?? "");
   const debouncedSearch = useDebouncedValue(searchInput.trim(), 300);
   const [highlightedId, setHighlightedId] = useState<DiscoveryItem["id"] | null>(null);
@@ -430,9 +431,9 @@ export function StoresPage() {
     setMapArea(null);
     setSelectedId(null);
     setHighlightedId(null);
-    // If we already have a location (especially a manually pinned one), just
-    // recenter on it. Only re-request GPS when there is no location yet.
-    if (!located) {
+    // If we have a confident location (especially a manually pinned one), just
+    // recenter on it. Re-request GPS when there is nothing yet or it is coarse.
+    if (!located || coarse) {
       setLocateNonce((value) => value + 1);
       refresh();
     }

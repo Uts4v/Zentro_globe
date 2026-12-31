@@ -85,3 +85,41 @@ test("a forced refresh accepts the next fix", () => {
   assert.equal(results[1].changed, true);
   assert.deepEqual(state.accepted, jumped);
 });
+
+test("accepts a trusted fix that replaces a coarse wrong-area fix regardless of distance", () => {
+  const coarse = fix(A.lat + 0.2, A.lng + 0.2, 2500);
+  const correct = fix(A.lat, A.lng, 20);
+  const { state, results } = apply([{ fix: coarse }, { fix: correct }]);
+  assert.equal(results[1].changed, true);
+  assert.deepEqual(state.accepted, correct);
+});
+
+test("accepts a real move that reports somewhat worse accuracy after confirmation", () => {
+  const start = fix(A.lat, A.lng, 10);
+  const moved = fix(A.lat + 0.002, A.lng, 60);
+  const movedAgain = fix(A.lat + 0.0025, A.lng, 55);
+  const { state, results } = apply([{ fix: start }, { fix: moved }, { fix: movedAgain }]);
+  assert.equal(results[1].changed, false);
+  assert.equal(results[2].changed, true);
+  assert.deepEqual(state.accepted, movedAgain);
+});
+
+test("rejects a far coarse bounce while holding a confident fix", () => {
+  const start = fix(A.lat, A.lng, 15);
+  const bounced = fix(A.lat + 0.1, A.lng + 0.1, 900);
+  const { state, results } = apply([{ fix: start }, { fix: bounced }]);
+  assert.equal(results[1].changed, false);
+  assert.deepEqual(state.accepted, start);
+  assert.equal(state.candidate, null);
+});
+
+test("recovers from an overconfident wrong first fix once correct fixes agree", () => {
+  const wrong = fix(A.lat, A.lng, 20);
+  const correct = fix(A.lat + 0.02, A.lng, 30);
+  const correctAgain = fix(A.lat + 0.0202, A.lng, 28);
+  const { state, results } = apply([{ fix: wrong }, { fix: correct }, { fix: correctAgain }]);
+  assert.equal(results[0].changed, true);
+  assert.equal(results[1].changed, false);
+  assert.equal(results[2].changed, true);
+  assert.deepEqual(state.accepted, correctAgain);
+});

@@ -81,7 +81,7 @@ export function OffersPage() {
         setLocationError("We couldn't access your location.");
         setLocating(false);
       },
-      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 10_000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
     );
   }
 

@@ -5,12 +5,19 @@
 // so two phones in two cities always get two different results.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LatLng } from "../lib/geo";
-import { INITIAL_FIX_FILTER, nextLocationFix, type FixFilterState } from "../lib/locationFilter";
+import {
+  COARSE_ACCURACY_M,
+  INITIAL_FIX_FILTER,
+  nextLocationFix,
+  type FixFilterState,
+} from "../lib/locationFilter";
 import {
   clearManualLocation,
   readManualLocation,
   writeManualLocation,
 } from "../lib/manualLocation";
+
+export { COARSE_ACCURACY_M };
 
 export type UserLocation = LatLng & { accuracy: number };
 
@@ -22,50 +29,28 @@ export type LocationStatus =
   | "unsupported" // browser has no Geolocation API
   | "insecure"; // page served over plain http — browsers block GPS there
 
-// Above this accuracy (metres), treat a browser fix as coarse (IP/cell estimate).
-export const COARSE_ACCURACY_M = 500;
-
-const LOCATION_CACHE_TTL_MS = 5 * 60_000;
-let cachedLocation: UserLocation | null = null;
-let cachedLocationAt = 0;
-
-function readCachedLocation(): UserLocation | null {
-  if (typeof window === "undefined") return null;
-  if (!cachedLocation || Date.now() - cachedLocationAt > LOCATION_CACHE_TTL_MS) return null;
-  return cachedLocation;
-}
-
-function writeCachedLocation(location: UserLocation) {
-  if (typeof window === "undefined") return;
-  cachedLocation = location;
-  cachedLocationAt = Date.now();
-}
-
-function clearCachedLocation() {
-  cachedLocation = null;
-  cachedLocationAt = 0;
-}
+const COARSE_FALLBACK_MS = 6_000;
+const LOCATION_TIMEOUT_MS = 15_000;
 
 export function useUserLocation() {
-  const initialLocation = readCachedLocation();
-  const [location, setLocation] = useState<UserLocation | null>(initialLocation);
-  const [status, setStatus] = useState<LocationStatus>(initialLocation ? "ready" : "locating");
+  const [location, setLocation] = useState<UserLocation | null>(null);
+  const [status, setStatus] = useState<LocationStatus>("locating");
   const [refreshing, setRefreshing] = useState(false);
   const [manual, setManual] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const lastRef = useRef<UserLocation | null>(initialLocation);
-  const filterRef = useRef<FixFilterState>(
-    initialLocation ? { accepted: initialLocation, candidate: null } : INITIAL_FIX_FILTER,
-  );
+  const filterRef = useRef<FixFilterState>(INITIAL_FIX_FILTER);
+  const publishedRef = useRef<UserLocation | null>(null);
   const forceRef = useRef(false);
 
   useEffect(() => {
     const stored = readManualLocation();
     if (stored) {
-      lastRef.current = null;
       filterRef.current = INITIAL_FIX_FILTER;
+      forceRef.current = false;
+      const pinned: UserLocation = { lat: stored.lat, lng: stored.lng, accuracy: 0 };
+      publishedRef.current = pinned;
       setManual(true);
-      setLocation({ lat: stored.lat, lng: stored.lng, accuracy: 0 });
+      setLocation(pinned);
       setStatus("ready");
       setRefreshing(false);
       return;
@@ -76,9 +61,37 @@ export function useUserLocation() {
       setRefreshing(false);
       return;
     }
-    if (!lastRef.current) setStatus("locating");
+    if (!publishedRef.current) setStatus("locating");
 
     let active = true;
+    let fallbackTimer: number | null = null;
+    let allowCoarse = (publishedRef.current?.accuracy ?? 0) > COARSE_ACCURACY_M;
+
+    const clearFallback = () => {
+      if (fallbackTimer != null) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const publish = (fix: UserLocation) => {
+      clearFallback();
+      allowCoarse = fix.accuracy > COARSE_ACCURACY_M;
+      publishedRef.current = fix;
+      setLocation(fix);
+      setStatus("ready");
+      setRefreshing(false);
+    };
+
+    const scheduleCoarsePublish = () => {
+      if (fallbackTimer != null) return;
+      fallbackTimer = window.setTimeout(() => {
+        fallbackTimer = null;
+        if (!active) return;
+        const accepted = filterRef.current.accepted;
+        if (accepted && accepted.accuracy > COARSE_ACCURACY_M) publish(accepted);
+      }, COARSE_FALLBACK_MS);
+    };
 
     const onPosition = (pos: GeolocationPosition) => {
       if (!active) return;
@@ -87,44 +100,53 @@ export function useUserLocation() {
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
       };
-      const result = nextLocationFix(filterRef.current, next, forceRef.current);
+      const forced = forceRef.current;
+      const result = nextLocationFix(filterRef.current, next, forced);
       filterRef.current = result.state;
-      if (result.changed && result.state.accepted) {
-        lastRef.current = result.state.accepted;
-        writeCachedLocation(result.state.accepted);
-        setLocation(result.state.accepted);
-      }
       forceRef.current = false;
-      setRefreshing(false);
-      setStatus("ready");
+      if (!result.changed || !result.state.accepted) {
+        if (forced) setRefreshing(false);
+        return;
+      }
+      const accepted = result.state.accepted;
+      if (accepted.accuracy <= COARSE_ACCURACY_M || allowCoarse) {
+        publish(accepted);
+      } else {
+        // Hold an IP/cell estimate back until GPS refines it, or fall back to it
+        // after a short wait so laptops without GPS still get an approximate pin.
+        scheduleCoarsePublish();
+      }
     };
 
     const onError = (err: GeolocationPositionError) => {
       if (!active) return;
-      setRefreshing(false);
       if (err.code === err.PERMISSION_DENIED) {
-        lastRef.current = null;
+        clearFallback();
         filterRef.current = INITIAL_FIX_FILTER;
-        clearCachedLocation();
+        forceRef.current = false;
+        publishedRef.current = null;
         setLocation(null);
         setStatus("denied");
-      } else if (!lastRef.current) {
-        // A timeout after a good fix just means "no update yet" — keep it.
+        setRefreshing(false);
+        return;
+      }
+      if (!publishedRef.current && fallbackTimer == null) {
         setStatus("unavailable");
       }
+      setRefreshing(false);
     };
 
     const geoOptions: PositionOptions = {
       enableHighAccuracy: true,
-      maximumAge: forceRef.current ? 0 : 60_000,
-      timeout: 10_000,
+      maximumAge: 0,
+      timeout: LOCATION_TIMEOUT_MS,
     };
 
-    // Reuse the browser's recent fix while the watcher keeps refining it.
     navigator.geolocation.getCurrentPosition(onPosition, onError, geoOptions);
     const watchId = navigator.geolocation.watchPosition(onPosition, onError, geoOptions);
     return () => {
       active = false;
+      clearFallback();
       navigator.geolocation.clearWatch(watchId);
     };
   }, [attempt]);
@@ -133,11 +155,12 @@ export function useUserLocation() {
   const setManualLocation = useCallback((point: LatLng) => {
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
     writeManualLocation(point);
-    lastRef.current = null;
     filterRef.current = INITIAL_FIX_FILTER;
     forceRef.current = false;
+    const pinned: UserLocation = { lat: point.lat, lng: point.lng, accuracy: 0 };
+    publishedRef.current = pinned;
     setManual(true);
-    setLocation({ lat: point.lat, lng: point.lng, accuracy: 0 });
+    setLocation(pinned);
     setStatus("ready");
     setRefreshing(false);
     setAttempt((n) => n + 1);
@@ -147,9 +170,12 @@ export function useUserLocation() {
   const refresh = useCallback(() => {
     if (manual) {
       clearManualLocation();
-      lastRef.current = null;
       filterRef.current = INITIAL_FIX_FILTER;
+      publishedRef.current = null;
+      setManual(false);
       setLocation(null);
+      setStatus("locating");
+    } else if (!publishedRef.current) {
       setStatus("locating");
     }
     forceRef.current = true;
