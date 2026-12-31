@@ -225,3 +225,22 @@
 .zt-site .zh-face > i { height:4px; background:#ffffff1f; }
 .zt-site .zh-face > i > i { background:linear-gradient(90deg,#c8a86a,#f1dfb5); }
 .zt-site .zh-face::after { background:linear-gradient(110deg,transparent 38%,#ffffff1f 50%,transparent 62%); animation-duration:7s; }
+
+/* deep green hero */
+.zt-site .zh { background:radial-gradient(ellipse 60% 45% at 50% 78%,#2fbf7155,transparent 70%),radial-gradient(ellipse 80% 60% at 50% -10%,#176b4788,transparent 70%),#04140e; }
+.zh-bg svg { stroke:#5ee6a0; stroke-width:1.5; }
+.zh-bg svg + svg { stroke:#d2e823; opacity:.2; }
+.zt-site .zh .zh-light { background:#ffffff12; color:#fff; border:1px solid #ffffff40; }
+
+/* Zentro logo watermark: behind the content, filling in as you scroll */
+.zt-site :is(.zh,.zy,.pc,#zt-venues,#features,#zt-offers,#zt-launch,.zp-faq,.zp-signup) { isolation:isolate; clip-path:inset(0); --wm:#17653512; }
+.zt-site :is(#zt-venues,#zt-launch) { clip-path:inset(0 -50vw); }
+.zt-site .zh { clip-path:inset(0 round 32px); }
+.zt-site :is(.zh,.pc,.zp-faq,#features) { --wm:#ffffff12; }
+.zt-site .zy { --wm:#1765351f; }
+.zt-site .zy:is([data-act="2"],[data-act="3"]) { --wm:#ffffff17; }
+.zw { --w:min(1, var(--page, 0) * 1.2 + .03); position:fixed; left:50%; top:50%; translate:-50% -50%; width:min(88vw,1300px); z-index:-1; pointer-events:none; }
+.zw-ink { fill:var(--wm); }
+.zw path { --t:clamp(0, (var(--w) - var(--s)) * var(--k), 1); fill:none; stroke:#fff; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1 3; stroke-dashoffset:calc(1 - var(--t)); opacity:min(1, var(--t) * 60); }
+.zw-done { opacity:clamp(0, (var(--w) - .985) * 80, 1); }
+@media (prefers-reduced-motion:reduce) { .zw path { stroke-dashoffset:0; opacity:1; } }

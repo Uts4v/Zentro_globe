@@ -6,6 +6,7 @@ import { LandingMerchantTools } from "./LandingMerchantTools";
 import { LandingStory } from "./LandingStory";
 import { LaunchGuide, MerchantQuestions, LandingSignup } from "./LandingPlay";
 import { LandingPunch } from "./LandingPunch";
+import { ZentroWriting } from "./ZentroWriting";
 import landingStyles from "./public-landing.css?raw";
 import themeStyles from "./landing-theme.css?raw";
 
@@ -63,6 +64,7 @@ export function PublicLandingScreen() {
         Skip to main content
       </a>
 
+      <ZentroWriting />
       <LandingHeader scrolled={scrolled} />
       <main id="landing-main" tabIndex={-1} className="flex-1">
         <LandingShowcase />
