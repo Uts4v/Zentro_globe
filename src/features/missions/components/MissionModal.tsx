@@ -2,6 +2,13 @@ import React, { useState } from "react";
 import { Mission, MenuItem } from "@/shared/types/api.types";
 import { FL, inputCls } from "@/shared/components/LoyaltyShared";
 import { MerchantModal } from "@/shared/components/MerchantModal";
+import {
+  MISSION_TYPE_OPTIONS,
+  formatMissionGoal,
+  getMissionTargetFieldLabel,
+  getMissionTypeLabel,
+} from "@/features/missions/lib/missionPresentation";
+import { useAuth } from "@/shared/lib/auth";
 
 export function MissionModal({
   initial,
@@ -23,6 +30,10 @@ export function MissionModal({
   const [type, setType] = useState(initial?.mission_type ?? "order_count");
   const [restart, setRestart] = useState(initial?.restart_interval ?? "never");
   const [linkedItem, setLinkedItem] = useState(String(initial?.linked_menu_item ?? ""));
+  const { merchantProfile } = useAuth();
+  const currencySymbol = merchantProfile?.currency_symbol || "Rs";
+  const typeIsPreset = MISSION_TYPE_OPTIONS.some((option) => option.value === type);
+  const typeHint = MISSION_TYPE_OPTIONS.find((option) => option.value === type)?.hint;
   return (
     <MerchantModal
       isOpen
@@ -53,10 +64,14 @@ export function MissionModal({
             onChange={(e) => setType(e.target.value as typeof type)}
             className={inputCls}
           >
-            <option value="order_count">Order Count</option>
-            <option value="spend_amount">Spend Amount</option>
-            <option value="visit_streak">Visit Streak</option>
+            {!typeIsPreset && <option value={type}>{getMissionTypeLabel(type)}</option>}
+            {MISSION_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
+          {typeHint && <p className="text-[11px] text-muted-foreground">{typeHint}</p>}
         </FL>
         <FL label="Link to product (optional)">
           <select
@@ -85,7 +100,7 @@ export function MissionModal({
           </select>
         </FL>
         <div className="grid grid-cols-2 gap-3">
-          <FL label="Target">
+          <FL label={getMissionTargetFieldLabel(type, currencySymbol)}>
             <input
               type="number"
               min={1}
@@ -104,6 +119,17 @@ export function MissionModal({
             />
           </FL>
         </div>
+        <p className="rounded-xl bg-mist px-3 py-2 text-[11px] text-muted-foreground">
+          Customer sees:{" "}
+          <span className="font-semibold text-foreground">
+            {getMissionTypeLabel(type)} ·{" "}
+            {formatMissionGoal({
+              mission_type: type,
+              target_count: Number(target) || 0,
+              currency_symbol: currencySymbol,
+            })}
+          </span>
+        </p>
         <div className="flex gap-2 pt-2">
           <button
             onClick={onClose}
@@ -119,7 +145,7 @@ export function MissionModal({
                 icon: "🎯",
                 target_count: Number(target),
                 reward_points: Number(reward),
-                mission_type: type as any,
+                mission_type: type,
                 is_active: initial?.is_active ?? true,
                 restart_interval: restart,
                 linked_menu_item: linkedItem ? Number(linkedItem) : null,

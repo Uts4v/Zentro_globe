@@ -816,6 +816,8 @@ export interface MissionView {
   reward_points: number;
   is_completed: boolean;
   mission_type: string;
+  merchant_name?: string;
+  currency_symbol?: string;
   linked_menu_item_name: string | null;
 }
 

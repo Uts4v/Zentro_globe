@@ -12,6 +12,11 @@ import { type MembershipCard, type CustomerPunchCard } from "@/shared/types/api.
 import { useAuth } from "@/shared/lib/auth";
 import { PunchCardProofModal } from "@/features/punch-cards/components/PunchCardProofModal";
 import {
+  formatMissionGoal,
+  formatMissionProgress,
+  getMissionTypeLabel,
+} from "@/features/missions/lib/missionPresentation";
+import {
   ArrowLeft,
   QrCode,
   ArrowRightLeft,
@@ -409,8 +414,16 @@ export function MembershipCardDetail({ merchantSlug }: { merchantSlug: string })
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-medium text-foreground">{m.title}</p>
-                          <span className="font-display shrink-0 text-xs text-ember">
-                            {m.current_count}/{m.target_count}
+                          <span className="font-display shrink-0 whitespace-nowrap text-xs text-ember">
+                            {formatMissionProgress(m)}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="shrink-0 rounded-full bg-ember-soft px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-ember">
+                            {getMissionTypeLabel(m.mission_type)}
+                          </span>
+                          <span className="text-[11px] font-semibold text-foreground/80">
+                            {formatMissionGoal(m)}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-muted-foreground">{m.description}</p>

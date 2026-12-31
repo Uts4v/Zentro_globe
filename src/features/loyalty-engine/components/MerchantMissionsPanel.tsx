@@ -1,6 +1,11 @@
 import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { type Mission } from "@/shared/types/api.types";
 import { ErrorBanner, EmptyState, Toggle, IconBtn, Chip } from "@/shared/components/LoyaltyShared";
+import {
+  formatMissionTarget,
+  getMissionTypeLabel,
+} from "@/features/missions/lib/missionPresentation";
+import { useAuth } from "@/shared/lib/auth";
 import type { Dispatch, SetStateAction } from "react";
 
 type MerchantMissionsPanelProps = {
@@ -20,6 +25,9 @@ export function MerchantMissionsPanel({
   deleteMission,
   toggleMission,
 }: MerchantMissionsPanelProps) {
+  const { merchantProfile } = useAuth();
+  const currencySymbol = merchantProfile?.currency_symbol || "Rs";
+
   return (
     <section>
       <div className="mb-4 flex items-center justify-between">
@@ -56,7 +64,12 @@ export function MerchantMissionsPanel({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-foreground">{m.title}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="shrink-0 rounded-full bg-ember-soft px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-ember">
+                      {getMissionTypeLabel(m.mission_type)}
+                    </span>
+                    <p className="truncate font-medium text-foreground">{m.title}</p>
+                  </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{m.description}</p>
                   {m.linked_menu_item_name && (
                     <p className="mt-0.5 text-xs font-medium text-ember">
@@ -73,9 +86,12 @@ export function MerchantMissionsPanel({
                   </IconBtn>
                 </div>
               </div>
-              <div className="mt-4 flex items-center justify-between">
-                <div className="flex gap-3">
-                  <Chip label="Target" value={`${m.target_count} orders`} />
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Chip
+                    label="Target"
+                    value={formatMissionTarget({ ...m, currency_symbol: currencySymbol })}
+                  />
                   <Chip label="Reward" value={`${m.reward_points} pts`} />
                 </div>
                 <Toggle active={m.is_active} onToggle={() => toggleMission(m)} />

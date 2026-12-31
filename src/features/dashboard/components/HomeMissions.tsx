@@ -1,4 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import {
+  formatMissionGoal,
+  formatMissionProgress,
+  getMissionTypeLabel,
+} from "@/features/missions/lib/missionPresentation";
 import { type MissionView } from "@/shared/types/api.types";
 
 type HomeMissionsProps = {
@@ -49,6 +54,14 @@ export function HomeMissions({ missions }: HomeMissionsProps) {
                     {m.description}
                   </p>
                 )}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="shrink-0 rounded-full bg-mist px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted-foreground">
+                    {getMissionTypeLabel(m.mission_type)}
+                  </span>
+                  <span className="text-[11px] font-semibold text-foreground/80">
+                    {formatMissionGoal(m)}
+                  </span>
+                </div>
                 {m.linked_menu_item_name && (
                   <p className="mt-0.5 truncate text-[11.5px] font-medium text-ember">
                     Buy {m.linked_menu_item_name} {m.target_count}x
@@ -66,8 +79,8 @@ export function HomeMissions({ missions }: HomeMissionsProps) {
                       }}
                     />
                   </div>
-                  <span className="shrink-0 text-[10px] font-extrabold text-muted-foreground">
-                    {m.current_count}/{m.target_count}
+                  <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold text-muted-foreground">
+                    {formatMissionProgress(m)}
                   </span>
                 </div>
               </div>

@@ -1,3 +1,8 @@
+import {
+  formatMissionGoal,
+  formatMissionProgress,
+  getMissionTypeLabel,
+} from "@/features/missions/lib/missionPresentation";
 import { type MissionView } from "@/shared/types/api.types";
 
 type LoyaltyMissionProgressProps = {
@@ -25,10 +30,13 @@ export function LoyaltyMissionProgress({ missionsLoading, missions }: LoyaltyMis
                     {m.icon || "🎯"}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="truncate font-medium text-foreground">{m.title}</p>
-                      <span className="font-display shrink-0 text-sm text-ember">
-                        {m.current_count}/{m.target_count}
+                    <p className="truncate font-medium text-foreground">{m.title}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span className="shrink-0 rounded-full bg-ember-soft px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-ember">
+                        {getMissionTypeLabel(m.mission_type)}
+                      </span>
+                      <span className="text-[11px] font-semibold text-foreground/80">
+                        {formatMissionGoal(m)}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">{m.description}</p>
@@ -37,7 +45,15 @@ export function LoyaltyMissionProgress({ missionsLoading, missions }: LoyaltyMis
                         Buy {m.linked_menu_item_name} {m.target_count}x
                       </p>
                     )}
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-mist">
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Progress
+                      </span>
+                      <span className="font-display whitespace-nowrap text-xs text-ember">
+                        {formatMissionProgress(m)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-mist">
                       <div
                         className={`h-full rounded-full transition-all ${done ? "bg-ink" : "gradient-ember"}`}
                         style={{ width: `${pct}%` }}

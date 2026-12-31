@@ -688,6 +688,7 @@ def my_missions(request):
             "is_completed": is_completed,
             "mission_type": mission.mission_type,
             "merchant_name": mission.required_merchant.business_name if mission.required_merchant else "",
+            "currency_symbol": mission.required_merchant.currency_symbol if mission.required_merchant else "Rs",
             "linked_menu_item_name": mission.linked_menu_item.name if mission.linked_menu_item else None,
         })
 
