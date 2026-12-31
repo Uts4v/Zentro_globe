@@ -19,6 +19,7 @@ import { OfferAreaFilter } from "../components/OfferAreaFilter";
 import { OfferResults } from "../components/OfferResults";
 import { type Place, chip, chipOn, chipOff } from "../components/OffersPresentation";
 import { readManualLocation } from "@/features/store-locator/lib/manualLocation";
+import { bucketCoord } from "@/features/store-locator/hooks/useNearbyCafes";
 const VISIBLE_CATEGORIES = 5;
 
 export function OffersPage() {
@@ -45,7 +46,9 @@ export function OffersPage() {
     () => ({
       q: q || undefined,
       category: category || undefined,
-      ...(place.kind === "near" ? { lat: place.lat, lng: place.lng, radius_km: radius } : {}),
+      ...(place.kind === "near"
+        ? { lat: bucketCoord(place.lat), lng: bucketCoord(place.lng), radius_km: radius }
+        : {}),
       ...(place.kind === "area" ? { city: place.city, area: place.area || undefined } : {}),
     }),
     [q, category, place, radius],
@@ -78,7 +81,7 @@ export function OffersPage() {
         setLocationError("We couldn't access your location.");
         setLocating(false);
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15_000 },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 10_000 },
     );
   }
 

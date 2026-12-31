@@ -6,7 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getDiscoveryCafes, type DiscoveryParams } from "../api/discovery";
 import { DISCOVERY_RADIUS_KM, type LatLng } from "../lib/geo";
 
-function bucketCoord(value: number | undefined): number | undefined {
+export function bucketCoord(value: number | undefined): number | undefined {
   // ~110 m bucket for server query keys so 15 m live blue-dot updates don't spam refetches.
   return value != null && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
 }
@@ -19,7 +19,7 @@ export function useDiscoveryCafes(params: DiscoveryParams, enabled = true) {
   };
   return useQuery({
     queryKey: ["merchants", "discovery", keyParams],
-    queryFn: () => getDiscoveryCafes(params),
+    queryFn: () => getDiscoveryCafes(keyParams),
     enabled,
     staleTime: 60_000,
     placeholderData: keepPreviousData,

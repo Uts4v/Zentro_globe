@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Map, {
-  AttributionControl,
-  Layer,
-  Marker,
-  Source,
-  useMap,
-  type MapRef,
-} from "react-map-gl/maplibre";
+import Map, { AttributionControl, Marker, useMap, type MapRef } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { isCluster, useSupercluster, type PointFeature } from "react-map-gl-supercluster/maplibre";
@@ -28,6 +21,7 @@ import {
 } from "../lib/geo";
 import { COARSE_ACCURACY_M } from "../hooks/useUserLocation";
 import { MAP_STYLES } from "../lib/mapStyles";
+import { Layer, Source } from "./maplibrePrimitives";
 
 type DiscoveryPin = {
   id: MerchantDiscoveryItem["id"];
@@ -93,8 +87,33 @@ function fitMapToPoints(
     padding: number | { top: number; right: number; bottom: number; left: number };
     maxZoom: number;
   },
+  center?: LatLng | null,
 ) {
   if (points.length === 0) return;
+
+  if (center) {
+    let maxKm = 0;
+    for (const point of points) {
+      maxKm = Math.max(maxKm, haversineKm(center, point));
+    }
+    const radiusKm = Math.max(maxKm * 1.12, 0.3);
+    const latDelta = radiusKm / 110.574;
+    const lngDelta = radiusKm / (111.32 * Math.max(Math.cos((center.lat * Math.PI) / 180), 0.01));
+
+    map.fitBounds(
+      [
+        [center.lng - lngDelta, center.lat - latDelta],
+        [center.lng + lngDelta, center.lat + latDelta],
+      ],
+      {
+        padding: options.padding,
+        maxZoom: options.maxZoom,
+        duration: options.duration,
+      },
+    );
+    return;
+  }
+
   let minLat = points[0].lat;
   let maxLat = points[0].lat;
   let minLng = points[0].lng;
@@ -449,12 +468,29 @@ export function CafeDiscoveryMapInner({
       if (lastFitTokenRef.current === fitToken) return;
       lastFitTokenRef.current = fitToken;
     }
-    fitMapToPoints(map, fitPoints, {
-      duration: prefersReducedMotion ? 0 : 450,
-      padding: { top: 48, bottom: 48, left: 48, right: 60 },
-      maxZoom: 15,
-    });
-  }, [mapLoaded, resultsPending, fitToken, fitPoints, fitPointsKey, prefersReducedMotion]);
+    const userCenter =
+      hasUser && userLat != null && userLng != null ? { lat: userLat, lng: userLng } : null;
+    fitMapToPoints(
+      map,
+      fitPoints,
+      {
+        duration: prefersReducedMotion ? 0 : 450,
+        padding: { top: 48, bottom: 48, left: 48, right: 60 },
+        maxZoom: 15,
+      },
+      userCenter,
+    );
+  }, [
+    mapLoaded,
+    resultsPending,
+    fitToken,
+    fitPoints,
+    fitPointsKey,
+    prefersReducedMotion,
+    hasUser,
+    userLat,
+    userLng,
+  ]);
 
   useEffect(() => {
     if (selectedId == null) {
@@ -619,7 +655,16 @@ export function CafeDiscoveryMapInner({
             longitude={userLng}
             latitude={userLat}
             anchor="center"
-            style={{ zIndex: 40, pointerEvents: "none" }}
+            draggable={Boolean(onSetManualLocation && pickMode)}
+            onDragEnd={(event) => {
+              onSetManualLocation?.({ lat: event.lngLat.lat, lng: event.lngLat.lng });
+              setPickMode(false);
+            }}
+            onClick={(event) => event.originalEvent.stopPropagation()}
+            style={{
+              zIndex: 40,
+              pointerEvents: onSetManualLocation && pickMode ? "auto" : "none",
+            }}
           >
             <div
               role="img"
@@ -630,11 +675,13 @@ export function CafeDiscoveryMapInner({
                     ? `Approximate location (${formatAccuracy(userAccuracy ?? 0)})`
                     : "Your live location"
               }
+              title={pickMode ? "Drag to correct your location" : undefined}
               className={cn(
                 "relative h-4 w-4 rounded-full border-[3px] border-white",
                 isCoarseLocation
                   ? "bg-amber-500 shadow-[0_0_0_3px_rgba(245,158,11,0.35)]"
                   : "bg-blue-500 shadow-[0_0_0_2px_rgba(59,130,246,0.4)]",
+                onSetManualLocation && pickMode && "cursor-grab active:cursor-grabbing",
               )}
             />
           </Marker>
@@ -738,7 +785,7 @@ export function CafeDiscoveryMapInner({
           {pickMode ? (
             <>
               <MapPin className="h-3 w-3 shrink-0 text-ember" aria-hidden="true" />
-              <span>Tap your actual location on the map</span>
+              <span>Tap the map or drag the blue dot to your location</span>
               <button
                 type="button"
                 onClick={() => setPickMode(false)}

@@ -4,7 +4,8 @@
 // browser for GPS — nothing here is shared, cached server-side or defaulted,
 // so two phones in two cities always get two different results.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { haversineKm, type LatLng } from "../lib/geo";
+import type { LatLng } from "../lib/geo";
+import { INITIAL_FIX_FILTER, nextLocationFix, type FixFilterState } from "../lib/locationFilter";
 import {
   clearManualLocation,
   readManualLocation,
@@ -21,29 +22,48 @@ export type LocationStatus =
   | "unsupported" // browser has no Geolocation API
   | "insecure"; // page served over plain http — browsers block GPS there
 
-// Update the live blue dot once the user moves ~15 m (backend queries bucket
-// coordinates separately so nearby lists aren't refetched on small GPS drift).
-const LIVE_MOVE_THRESHOLD_KM = 0.015;
 // Above this accuracy (metres), treat a browser fix as coarse (IP/cell estimate).
 export const COARSE_ACCURACY_M = 500;
-// Ignore sudden coarse bounces while we hold a fresh, accurate GPS fix.
-const COARSE_REGRESSION_WINDOW_MS = 60_000;
+
+const LOCATION_CACHE_TTL_MS = 5 * 60_000;
+let cachedLocation: UserLocation | null = null;
+let cachedLocationAt = 0;
+
+function readCachedLocation(): UserLocation | null {
+  if (typeof window === "undefined") return null;
+  if (!cachedLocation || Date.now() - cachedLocationAt > LOCATION_CACHE_TTL_MS) return null;
+  return cachedLocation;
+}
+
+function writeCachedLocation(location: UserLocation) {
+  if (typeof window === "undefined") return;
+  cachedLocation = location;
+  cachedLocationAt = Date.now();
+}
+
+function clearCachedLocation() {
+  cachedLocation = null;
+  cachedLocationAt = 0;
+}
 
 export function useUserLocation() {
-  const [location, setLocation] = useState<UserLocation | null>(null);
-  const [status, setStatus] = useState<LocationStatus>("locating");
+  const initialLocation = readCachedLocation();
+  const [location, setLocation] = useState<UserLocation | null>(initialLocation);
+  const [status, setStatus] = useState<LocationStatus>(initialLocation ? "ready" : "locating");
   const [refreshing, setRefreshing] = useState(false);
   const [manual, setManual] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const lastRef = useRef<UserLocation | null>(null);
-  const lastFixAtRef = useRef<number>(0);
+  const lastRef = useRef<UserLocation | null>(initialLocation);
+  const filterRef = useRef<FixFilterState>(
+    initialLocation ? { accepted: initialLocation, candidate: null } : INITIAL_FIX_FILTER,
+  );
   const forceRef = useRef(false);
 
   useEffect(() => {
     const stored = readManualLocation();
     if (stored) {
       lastRef.current = null;
-      lastFixAtRef.current = 0;
+      filterRef.current = INITIAL_FIX_FILTER;
       setManual(true);
       setLocation({ lat: stored.lat, lng: stored.lng, accuracy: 0 });
       setStatus("ready");
@@ -67,36 +87,12 @@ export function useUserLocation() {
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy,
       };
-      const now = Date.now();
-      const prev = lastRef.current;
-
-      // Reject coarse IP/cell bounces when we already have a recent accurate GPS fix.
-      const isCoarseRegression =
-        !forceRef.current &&
-        !!prev &&
-        prev.accuracy > 0 &&
-        prev.accuracy <= 150 &&
-        now - lastFixAtRef.current < COARSE_REGRESSION_WINDOW_MS &&
-        next.accuracy > Math.max(prev.accuracy * 2.5, 250);
-
-      if (isCoarseRegression) {
-        setRefreshing(false);
-        return;
-      }
-
-      const moved = !prev || haversineKm(prev, next) >= LIVE_MOVE_THRESHOLD_KM;
-      // Always accept accuracy improvements (e.g. coarse Wi-Fi -> sharp GPS),
-      // even when the refined position is less than the movement threshold away.
-      const sharper =
-        !!prev &&
-        Number.isFinite(next.accuracy) &&
-        (next.accuracy < prev.accuracy * 0.85 ||
-          (prev.accuracy > 150 && next.accuracy < prev.accuracy));
-
-      if (forceRef.current || moved || sharper) {
-        lastRef.current = next;
-        lastFixAtRef.current = now;
-        setLocation(next);
+      const result = nextLocationFix(filterRef.current, next, forceRef.current);
+      filterRef.current = result.state;
+      if (result.changed && result.state.accepted) {
+        lastRef.current = result.state.accepted;
+        writeCachedLocation(result.state.accepted);
+        setLocation(result.state.accepted);
       }
       forceRef.current = false;
       setRefreshing(false);
@@ -108,7 +104,8 @@ export function useUserLocation() {
       setRefreshing(false);
       if (err.code === err.PERMISSION_DENIED) {
         lastRef.current = null;
-        lastFixAtRef.current = 0;
+        filterRef.current = INITIAL_FIX_FILTER;
+        clearCachedLocation();
         setLocation(null);
         setStatus("denied");
       } else if (!lastRef.current) {
@@ -119,12 +116,11 @@ export function useUserLocation() {
 
     const geoOptions: PositionOptions = {
       enableHighAccuracy: true,
-      maximumAge: 0,
-      timeout: 20_000,
+      maximumAge: forceRef.current ? 0 : 60_000,
+      timeout: 10_000,
     };
 
-    // Request an immediate high-accuracy fix in addition to continuous watchPosition
-    // so refreshes and cold starts don't stall on a cached coarse browser position.
+    // Reuse the browser's recent fix while the watcher keeps refining it.
     navigator.geolocation.getCurrentPosition(onPosition, onError, geoOptions);
     const watchId = navigator.geolocation.watchPosition(onPosition, onError, geoOptions);
     return () => {
@@ -138,7 +134,7 @@ export function useUserLocation() {
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
     writeManualLocation(point);
     lastRef.current = null;
-    lastFixAtRef.current = 0;
+    filterRef.current = INITIAL_FIX_FILTER;
     forceRef.current = false;
     setManual(true);
     setLocation({ lat: point.lat, lng: point.lng, accuracy: 0 });
@@ -152,7 +148,7 @@ export function useUserLocation() {
     if (manual) {
       clearManualLocation();
       lastRef.current = null;
-      lastFixAtRef.current = 0;
+      filterRef.current = INITIAL_FIX_FILTER;
       setLocation(null);
       setStatus("locating");
     }

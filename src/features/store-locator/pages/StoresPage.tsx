@@ -19,7 +19,7 @@ import { resolveBrandPinColor } from "@/features/brands/lib/brandColor";
 import { CafeDiscoveryMap } from "@/features/store-locator/components/CafeDiscoveryMap";
 import { MapStoreSheet } from "@/features/store-locator/components/MapStoreSheet";
 import { useUserLocation } from "@/features/store-locator/hooks/useUserLocation";
-import { useDiscoveryCafes } from "@/features/store-locator/hooks/useNearbyCafes";
+import { bucketCoord, useDiscoveryCafes } from "@/features/store-locator/hooks/useNearbyCafes";
 import {
   LocationChip,
   LocationPrompt,
@@ -260,9 +260,6 @@ export function StoresPage() {
   }, [stores, searchParams.merchant, searchParams.sort, customerAnchor, mapArea]);
   const selectedStore =
     selectedId != null ? (visibleStores.find((store) => store.id === selectedId) ?? null) : null;
-  const locationKey = customerAnchor
-    ? `${customerAnchor.lat.toFixed(4)},${customerAnchor.lng.toFixed(4)}`
-    : "none";
   const fitKey = [
     debouncedSearch,
     searchParams.category,
@@ -272,7 +269,6 @@ export function StoresPage() {
     searchParams.offers ? "offers" : "",
     searchParams.branches ? "branches" : "",
     radiusKm,
-    locationKey,
     locateNonce,
   ].join("|");
 
@@ -326,13 +322,18 @@ export function StoresPage() {
   const visibleLegendBrands = brandLegend.slice(0, 4);
   const extraLegendCount = brandLegend.length - visibleLegendBrands.length;
 
-  const offerLocation =
-    located && location ? { lat: location.lat, lng: location.lng, radius_km: radiusKm } : {};
-  const offerFilter = {
-    ...offerLocation,
-    ...(debouncedSearch ? { q: debouncedSearch } : {}),
-    ...(searchParams.category ? { category: searchParams.category } : {}),
-  };
+  const offerLat = located && location ? bucketCoord(location.lat) : undefined;
+  const offerLng = located && location ? bucketCoord(location.lng) : undefined;
+  const offerFilter = useMemo(
+    () => ({
+      ...(offerLat != null && offerLng != null
+        ? { lat: offerLat, lng: offerLng, radius_km: radiusKm }
+        : {}),
+      ...(debouncedSearch ? { q: debouncedSearch } : {}),
+      ...(searchParams.category ? { category: searchParams.category } : {}),
+    }),
+    [offerLat, offerLng, radiusKm, debouncedSearch, searchParams.category],
+  );
 
   const offersQuery = useQuery({
     queryKey: ["offers", "discover", "near-you", offerFilter, searchParams.offerSort],
@@ -347,14 +348,7 @@ export function StoresPage() {
   const nearbyOffers = offersQuery.data?.results ?? [];
 
   const trendingQuery = useQuery({
-    queryKey: [
-      "offers",
-      "discover",
-      "trending",
-      offerLocation,
-      debouncedSearch,
-      searchParams.category,
-    ],
+    queryKey: ["offers", "discover", "trending", offerFilter],
     queryFn: () =>
       offersApi.list({
         ...offerFilter,
@@ -366,14 +360,7 @@ export function StoresPage() {
   const trendingOffers = trendingQuery.data?.results ?? [];
 
   const latestQuery = useQuery({
-    queryKey: [
-      "offers",
-      "discover",
-      "latest",
-      offerLocation,
-      debouncedSearch,
-      searchParams.category,
-    ],
+    queryKey: ["offers", "discover", "latest", offerFilter],
     queryFn: () =>
       offersApi.list({
         ...offerFilter,
@@ -443,6 +430,15 @@ export function StoresPage() {
     setMapArea(null);
     setSelectedId(null);
     setHighlightedId(null);
+    // If we already have a location (especially a manually pinned one), just
+    // recenter on it. Only re-request GPS when there is no location yet.
+    if (!located) {
+      setLocateNonce((value) => value + 1);
+      refresh();
+    }
+  }
+
+  function handleRefreshLocation() {
     setLocateNonce((value) => value + 1);
     refresh();
   }
@@ -501,7 +497,7 @@ export function StoresPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={refresh}
+              onClick={handleRefreshLocation}
               disabled={refreshing}
               className="disabled:opacity-60"
               aria-label="Update my location"
@@ -789,7 +785,7 @@ export function StoresPage() {
                     onLocate={handleLocate}
                     manualLocation={manual}
                     onSetManualLocation={setManualLocation}
-                    onUseGps={refresh}
+                    onUseGps={handleRefreshLocation}
                     fitToken={fitToken}
                     resultsPending={
                       storesQuery.isPending ||
