@@ -244,3 +244,15 @@
 .zw path { --t:clamp(0, (var(--w) - var(--s)) * var(--k), 1); fill:none; stroke:#fff; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1 3; stroke-dashoffset:calc(1 - var(--t)); opacity:min(1, var(--t) * 60); }
 .zw-done { opacity:clamp(0, (var(--w) - .985) * 80, 1); }
 @media (prefers-reduced-motion:reduce) { .zw path { stroke-dashoffset:0; opacity:1; } }
+
+/* phones: scenes slide one at a time, and costly effects are off */
+@media (max-width:800px), (pointer:coarse) {
+  .zt-site .zy, .zt-site .zh { clip-path:none; }
+  .zy-world { transition:translate .55s cubic-bezier(.16,1,.3,1); will-change:translate; }
+  .zy, .zy-sun { transition:none; }
+  .zy-sun, .zy-hills, .zy-steam, .zt-site .zt-progress { display:none; }
+  .zy-hero { rotate:none; translate:none; }
+  .zy-road { background-position:0 22px; }
+  .zh-bg svg, .zh-face::after, .zh-screen { animation:none !important; }
+  .zt-site .zt-header[data-scrolled="true"] { backdrop-filter:none; background:var(--zt-paper); }
+}

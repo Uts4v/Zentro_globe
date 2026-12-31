@@ -98,6 +98,8 @@ function Writing({ id }: { id: number }) {
 export function ZentroWriting() {
   const [targets, setTargets] = useState<Element[]>([]);
   useEffect(() => {
+    // Too heavy to redraw on phones.
+    if (window.matchMedia("(max-width: 800px), (pointer: coarse)").matches) return;
     setTargets(Array.from(document.querySelectorAll(SECTIONS)));
   }, []);
   return <>{targets.map((target, i) => createPortal(<Writing id={i} />, target))}</>;

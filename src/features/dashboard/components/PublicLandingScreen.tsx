@@ -17,13 +17,17 @@ export function PublicLandingScreen() {
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
+    const phone = window.matchMedia("(max-width: 800px), (pointer: coarse)");
     let raf = 0;
     const update = () => {
       raf = 0;
       const y = window.scrollY;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      el.style.setProperty("--drift", `${Math.min(60, Math.max(0, y * 0.12))}px`);
-      el.style.setProperty("--page", String(max > 0 ? Math.min(1, Math.max(0, y / max)) : 0));
+      // Updating these restyles the whole page, so phones skip it.
+      if (!phone.matches) {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        el.style.setProperty("--drift", `${Math.min(60, Math.max(0, y * 0.12))}px`);
+        el.style.setProperty("--page", String(max > 0 ? Math.min(1, Math.max(0, y / max)) : 0));
+      }
       setScrolled(y > 12);
     };
     const onScroll = () => {

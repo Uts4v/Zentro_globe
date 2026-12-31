@@ -71,6 +71,7 @@ export function LandingStory() {
     if (!el) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const phone = window.matchMedia("(max-width: 800px), (pointer: coarse)");
     let raf = 0;
 
     const update = () => {
@@ -80,7 +81,7 @@ export function LandingStory() {
       const progress = Math.min(1, Math.max(0, -box.top / distance));
       const next = Math.min(ACTS.length - 1, Math.floor(progress * ACTS.length));
       // With reduced motion, jump between scenes instead of sliding.
-      const p = motion.matches ? next / (ACTS.length - 1) : progress;
+      const p = motion.matches || phone.matches ? next / (ACTS.length - 1) : progress;
       el.style.setProperty("--p", String(p));
       setAct(next);
     };
