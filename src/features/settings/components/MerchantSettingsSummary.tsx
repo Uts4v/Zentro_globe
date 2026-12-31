@@ -1,4 +1,5 @@
 import type { MerchantProfile } from "@/shared/lib/auth";
+import { paymentQrsOf } from "../hooks/useMerchantSettings";
 import { PAYMENT_METHOD_OPTIONS } from "./MerchantSettingsPresentation";
 
 type MerchantSettingsSummaryProps = {
@@ -76,10 +77,12 @@ export function MerchantSettingsSummary({
           </span>
         </div>
         {profile.payment_qr_enabled && (
-          <div className="flex items-center justify-between rounded-2xl bg-mist px-4 py-3">
-            <span className="text-sm text-foreground">Payment QR</span>
-            <span className="font-medium text-sm text-foreground">
-              {profile.payment_qr_name || "Enabled"}
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-mist px-4 py-3">
+            <span className="shrink-0 text-sm text-foreground">Payment QRs</span>
+            <span className="text-right font-medium text-sm text-foreground">
+              {paymentQrsOf(profile)
+                .map((qr) => qr.name || "Payment QR")
+                .join(", ") || "Enabled"}
             </span>
           </div>
         )}

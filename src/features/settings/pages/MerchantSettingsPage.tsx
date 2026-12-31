@@ -1,6 +1,11 @@
 import { useState, useRef } from "react";
-import { paymentConfigOf, useMerchantSettings } from "../hooks/useMerchantSettings";
-import { merchantApi } from "@/features/merchant-management/api/merchants";
+import {
+  MAX_PAYMENT_QRS,
+  hasPaymentQr,
+  newPaymentQrId,
+  paymentQrsOf,
+  useMerchantSettings,
+} from "../hooks/useMerchantSettings";
 import { CURRENCIES } from "@/shared/lib/currency";
 import { apiUrl } from "@/shared/lib/django-api-base";
 import { uploadPaymentQr as uploadPaymentQrFile } from "@/shared/lib/image-upload";
@@ -111,7 +116,7 @@ export function MerchantSettingsPage() {
       }
       // The backend refuses QR without an image; catch it here so the merchant
       // gets a useful message instead of a 400 after the fact.
-      if (!on && key === "bank_qr" && !p.payment_qr_url) {
+      if (!on && key === "bank_qr" && !hasPaymentQr(p)) {
         setError("Upload a payment QR image before enabling QR payment.");
         return p;
       }
@@ -133,20 +138,45 @@ export function MerchantSettingsPage() {
     });
   }
 
-  async function uploadPaymentQr(file: File) {
+  async function uploadPaymentQr(file: File, replaceId?: string) {
+    if (!profile) return;
+    if (!replaceId && paymentQrsOf(profile).length >= MAX_PAYMENT_QRS) {
+      const message = `You can add up to ${MAX_PAYMENT_QRS} payment QRs.`;
+      setQrError(message);
+      setError(message);
+      return;
+    }
     setQrUploading(true);
     setQrError("");
     try {
-      const url = await uploadPaymentQrFile(file);
-      setProfile((p) =>
-        p
-          ? {
-              ...p,
-              payment_qr_url: absoluteMediaUrl(url),
-              payment_qr_name: p.payment_qr_name || "Bank QR",
-            }
-          : p,
-      );
+      const url = absoluteMediaUrl(await uploadPaymentQrFile(file));
+      setProfile((p) => {
+        if (!p) return p;
+        const entries = paymentQrsOf(p);
+        if (replaceId && entries.some((qr) => qr.id === replaceId)) {
+          return {
+            ...p,
+            payment_qrs: entries.map((qr) => (qr.id === replaceId ? { ...qr, url } : qr)),
+          };
+        }
+        const defaultName =
+          entries.length === 0
+            ? p.payment_qr_name || "Bank QR"
+            : `Payment QR ${entries.length + 1}`;
+        return {
+          ...p,
+          payment_qrs: [
+            ...entries,
+            {
+              id: newPaymentQrId(),
+              url,
+              name: defaultName,
+              account_name: "",
+              instructions: "",
+            },
+          ],
+        };
+      });
       toast.success("Payment QR uploaded. Remember to press Save to publish it.");
     } catch (e: any) {
       // The banner at the top of a long settings page is off-screen by the time
@@ -173,22 +203,27 @@ export function MerchantSettingsPage() {
     return url.startsWith("/") ? apiUrl(url.replace(/^\/api\//, "")) : url;
   }
 
-  async function removePaymentQr() {
+  function removePaymentQr(qrId: string) {
     setError("");
-    try {
-      // Clearing the URL also disables QR, otherwise the merchant would be left
-      // with a tender that has nothing to show the customer.
-      const updated = await merchantApi.update({
+    setQrError("");
+    setProfile((p) => {
+      if (!p) return p;
+      const remaining = paymentQrsOf(p).filter((qr) => qr.id !== qrId);
+      if (remaining.length > 0) return { ...p, payment_qrs: remaining };
+      return {
+        ...p,
+        payment_qrs: [],
         payment_qr_url: "",
+        payment_qr_name: "",
+        payment_qr_instructions: "",
+        payment_qr_account_name: "",
         payment_qr_enabled: false,
-        accepted_payment_methods: (profile?.accepted_payment_methods || []).filter(
-          (k: string) => k !== "bank_qr",
+        accepted_payment_methods: (p.accepted_payment_methods || []).filter(
+          (key) => key !== "bank_qr",
         ),
-      } as any);
-      setProfile((p) => (p ? { ...p, ...paymentConfigOf(updated) } : p));
-    } catch (e: any) {
-      setError(e?.message || "Could not remove the QR image.");
-    }
+      };
+    });
+    toast.success("Payment QR removed. Remember to press Save to publish it.");
   }
 
   return (

@@ -594,6 +594,13 @@ export interface MerchantProfile {
   /** Custom tender names, keyed by method key. */
   payment_method_labels?: Record<string, string>;
   payment_qr_enabled?: boolean;
+  payment_qrs?: Array<{
+    id?: string;
+    url: string;
+    name?: string | null;
+    account_name?: string | null;
+    instructions?: string | null;
+  }> | null;
   payment_qr_url?: string | null;
   payment_qr_name?: string | null;
   payment_qr_instructions?: string | null;

@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/shared/components/ui/dialo
 import { usePosStore, cartToOrderItems, cartHasFreeItems } from "../store";
 import { mapCartLineKeysToOrderItemIds } from "../discount-targets";
 import PaymentQrBlock from "./PaymentQrBlock";
+import PaymentQrPicker from "./PaymentQrPicker";
 import { paymentMethodOptions } from "./payment-method-options";
 import { isOnline as serverReachable } from "@/shared/lib/connectivity";
 import {
@@ -295,6 +296,7 @@ export default function PaymentSheet({
   const [selectedDebitAccount, setSelectedDebitAccount] = useState<string>("");
   const [reference, setReference] = useState("");
   const [qrConfirmed, setQrConfirmed] = useState(false);
+  const [selectedQrId, setSelectedQrId] = useState("");
   const [splitState, setSplitState] = useState<SplitPaymentState>(() => emptySplitPaymentState());
   const [splitLegIds, setSplitLegIds] = useState(() => ({
     qrMutationId: safeUuid(),
@@ -349,10 +351,11 @@ export default function PaymentSheet({
     }
   }, [open, fulfillmentType, method, isOnline, debitAccounts.length]);
 
-  const { methodOptions, qrMethod, qr } = useMemo(
+  const { methodOptions, qrMethod, qrs } = useMemo(
     () => paymentMethodOptions(posSettings, !isOnline),
     [posSettings, isOnline],
   );
+  const qr = qrs.find((item) => item.id === selectedQrId) ?? qrs[0] ?? null;
   const activeMethod = methodOptions.find((m) => m.key === method);
 
   // Keep the selected tender valid when the merchant's list differs.
@@ -369,6 +372,12 @@ export default function PaymentSheet({
     setReference("");
     setSplitState(emptySplitPaymentState());
   }, [method]);
+
+  useEffect(() => {
+    setQrConfirmed(false);
+    setReference("");
+    setSplitState((state) => ({ ...state, qrConfirmed: false, reference: "" }));
+  }, [qr?.id]);
   const total = cartPricing.totalValue;
 
   /**
@@ -1213,6 +1222,10 @@ export default function PaymentSheet({
                   );
                 })}
               </div>
+            )}
+
+            {(activeMethod?.isQr || activeMethod?.key === "split") && qr && (
+              <PaymentQrPicker qrs={qrs} selectedId={qr.id} onSelect={setSelectedQrId} />
             )}
 
             {activeMethod?.key === "split" && qr && (

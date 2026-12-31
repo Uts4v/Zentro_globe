@@ -514,6 +514,10 @@ class PosSettingsSerializer(serializers.Serializer):
         required=False,
         help_text='Display overrides, e.g. {"bank_qr": "Fonepay QR"}.',
     )
+    payment_qrs = serializers.ListField(
+        child=serializers.DictField(), required=False,
+        help_text='Resolved list of enabled merchant payment QRs.',
+    )
     payment_qr = serializers.DictField(required=False, allow_null=True)
 
 

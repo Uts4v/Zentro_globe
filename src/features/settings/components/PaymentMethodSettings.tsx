@@ -1,5 +1,6 @@
 import type { MerchantProfile } from "@/shared/lib/auth";
 import { Zap } from "lucide-react";
+import { hasPaymentQr } from "../hooks/useMerchantSettings";
 import { PAYMENT_METHOD_OPTIONS } from "./MerchantSettingsPresentation";
 
 type PaymentMethodSettingsProps = {
@@ -64,7 +65,7 @@ export function PaymentMethodSettings({
                   />
                 )}
               </div>
-              {on && "needsQr" in option && option.needsQr && !profile.payment_qr_url && (
+              {on && "needsQr" in option && option.needsQr && !hasPaymentQr(profile) && (
                 <p className="mt-2 pl-7 text-[11px] text-amber-700">
                   Add a payment QR below before saving.
                 </p>

@@ -17,6 +17,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { apiUrl, tokenStore, djangoFetch } from "@/shared/lib/django-api-base";
 import { decodeJwt, refreshAccessToken, secondsUntilExpiry } from "@/shared/lib/auth-tokens";
 import { useStore } from "@/shared/lib/store";
@@ -38,6 +39,14 @@ export type CustomerProfile = {
   total_orders: number;
   tier: string;
   transfer_code?: string;
+};
+
+export type PaymentQrEntry = {
+  id?: string;
+  url: string;
+  name?: string | null;
+  account_name?: string | null;
+  instructions?: string | null;
 };
 
 export type MerchantProfile = {
@@ -90,6 +99,7 @@ export type MerchantProfile = {
   /** Custom tender names, keyed by method key. */
   payment_method_labels?: Record<string, string>;
   payment_qr_enabled?: boolean;
+  payment_qrs?: PaymentQrEntry[] | null;
   payment_qr_url?: string | null;
   payment_qr_name?: string | null;
   payment_qr_instructions?: string | null;
@@ -221,6 +231,7 @@ function dropPreviousAccountPos(): void {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [merchantProfile, setMerchantProfile] = useState<MerchantProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -263,6 +274,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (err?.status === 401) {
         // Token is actually invalid or expired
         tokenStore.clear();
+        queryClient.clear();
         setUser(null);
         setMerchantProfile(null);
         clearMerchantNotificationSound();
@@ -272,7 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (fallbackUser) setUser((prev) => prev || fallbackUser);
       }
     }
-  }, []);
+  }, [queryClient]);
 
   // ── Auto-refresh token ─────────────────────────────────────────────────────
 
@@ -302,12 +314,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           );
         } else {
           tokenStore.clear();
+          queryClient.clear();
           setUser(null);
           setMerchantProfile(null);
         }
       }, delay);
     },
-    [fetchMe],
+    [fetchMe, queryClient],
   );
 
   // ── Initialise from localStorage on mount ─────────────────────────────────
@@ -388,6 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         });
         tokenStore.set(data.access, data.refresh);
+        queryClient.clear();
         dropPreviousAccountPos();
         scheduleRefresh(data.access);
         await fetchMe();
@@ -396,7 +410,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: e.message };
       }
     },
-    [fetchMe, scheduleRefresh],
+    [fetchMe, scheduleRefresh, queryClient],
   );
 
   // ── Sign in ────────────────────────────────────────────────────────────────
@@ -424,6 +438,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         });
         tokenStore.set(data.access, data.refresh);
+        queryClient.clear();
         dropPreviousAccountPos();
         scheduleRefresh(data.access);
         await fetchMe();
@@ -432,7 +447,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: e.message };
       }
     },
-    [fetchMe, scheduleRefresh],
+    [fetchMe, scheduleRefresh, queryClient],
   );
 
   // ── Continue with Google ──────────────────────────────────────────────────
@@ -466,6 +481,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         });
         tokenStore.set(data.access, data.refresh);
+        queryClient.clear();
         dropPreviousAccountPos();
         scheduleRefresh(data.access);
         await fetchMe();
@@ -474,7 +490,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: e.message };
       }
     },
-    [fetchMe, scheduleRefresh],
+    [fetchMe, scheduleRefresh, queryClient],
   );
 
   // ── OTP (mobile verification) ─────────────────────────────────────────────
@@ -539,6 +555,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).catch(() => { });
     }
     tokenStore.clear();
+    queryClient.clear();
     useStore.getState().resetSession();
     // Switching accounts must not carry the previous merchant's workers,
     // menu or tables into the next account's POS either.
@@ -547,7 +564,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     setUser(null);
     setMerchantProfile(null);
-  }, []);
+  }, [queryClient]);
 
   // ── Refresh helpers ────────────────────────────────────────────────────────
 

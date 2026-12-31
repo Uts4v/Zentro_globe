@@ -183,25 +183,45 @@ def _reject_disabled_payment_method(merchant, method):
     return None
 
 
-def _payment_qr_payload(merchant):
-    """
-    Serialise the merchant's payment QR for POS / customer responses.
+_DEFAULT_PAYMENT_QR_INSTRUCTIONS = (
+    "Scan the QR with your payment app, then show confirmation to staff."
+)
 
-    The image is uploaded through the existing `POST /api/media/upload/`
-    endpoint, which sniffs the file with Pillow, re-encodes it and stores it
-    under a server-generated name, so `payment_qr_url` is always an absolute
-    URL to a re-encoded raster image. No HTML is ever accepted or rendered.
+
+def _payment_qr_payloads(merchant):
     """
-    if not merchant.payment_qr_enabled or not merchant.payment_qr_url:
-        return None
-    return {
-        "url": merchant.payment_qr_url,
-        "name": merchant.payment_qr_name
-        or merchant.payment_method_label(PosPayment.METHOD_BANK_QR),
-        "instructions": merchant.payment_qr_instructions
-        or "Scan the QR with your payment app, then show confirmation to staff.",
-        "account_name": merchant.payment_qr_account_name,
-    }
+    Serialise all of the merchant's enabled payment QRs for POS responses.
+
+    The images are uploaded through `POST /api/media/upload/payment-qr/`,
+    which sniffs the file with Pillow, re-encodes it and stores it under a
+    server-generated name, so every URL points to a re-encoded raster image.
+    No HTML is ever accepted or rendered.
+    """
+    if not merchant.payment_qr_enabled:
+        return []
+    entries = merchant.payment_qr_entries()
+    if not entries:
+        return []
+    default_label = merchant.payment_method_label(PosPayment.METHOD_BANK_QR)
+    payloads = []
+    for index, entry in enumerate(entries):
+        name = entry["name"] or (
+            default_label if len(entries) == 1 else f"{default_label} {index + 1}"
+        )
+        payloads.append({
+            "id": entry["id"],
+            "url": entry["url"],
+            "name": name,
+            "instructions": entry["instructions"] or _DEFAULT_PAYMENT_QR_INSTRUCTIONS,
+            "account_name": entry["account_name"],
+        })
+    return payloads
+
+
+def _payment_qr_payload(merchant):
+    """Backward-compatible single-QR payload: the first enabled QR or None."""
+    payloads = _payment_qr_payloads(merchant)
+    return payloads[0] if payloads else None
 
 
 # Methods where a transaction reference is genuinely useful. This is a UI hint
@@ -244,6 +264,7 @@ def _pos_settings_payload(merchant):
     data = dict(data)
     data["accepted_payment_methods"] = merchant.accepted_payment_method_keys()
     data["payment_methods"] = _payment_methods_for_client(merchant)
+    data["payment_qrs"] = _payment_qr_payloads(merchant)
     data["payment_qr"] = _payment_qr_payload(merchant)
     return data
 
@@ -3601,6 +3622,31 @@ def update_pos_settings(request):
     # Computed fields — never writable straight from the request body.
     data.pop("payment_methods", None)
     data.pop("payment_qr", None)
+    data.pop("payment_qrs", None)
+
+    # Legacy single-QR writes through the POS API keep the first QR entry in
+    # sync until clients move fully to the merchant settings endpoint.
+    if "payment_qr_url" in data:
+        url = (data.get("payment_qr_url") or "").strip()
+        if not url:
+            merchant.payment_qrs = []
+            merchant.payment_qr_name = ""
+            merchant.payment_qr_instructions = ""
+            merchant.payment_qr_account_name = ""
+        else:
+            entries = merchant.payment_qr_entries()
+            first = entries[0] if entries else {}
+            entry = {
+                "id": first.get("id") or "legacy",
+                "url": url,
+                "name": first.get("name") or merchant.payment_qr_name or "",
+                "account_name": first.get("account_name") or merchant.payment_qr_account_name or "",
+                "instructions": first.get("instructions") or merchant.payment_qr_instructions or "",
+            }
+            merchant.payment_qrs = [entry, *entries[1:]]
+            merchant.payment_qr_name = entry["name"]
+            merchant.payment_qr_account_name = entry["account_name"]
+            merchant.payment_qr_instructions = entry["instructions"]
 
     # Accepted payment methods: filtered to real, selectable keys so a stale or
     # hostile body cannot inject an unknown method into the tender.
@@ -3616,7 +3662,7 @@ def update_pos_settings(request):
                 cleaned.append(key)
         merchant.accepted_payment_methods = cleaned
         merchant.payment_methods_configured = True
-        if PosPayment.METHOD_BANK_QR in seen and not merchant.payment_qr_url:
+        if PosPayment.METHOD_BANK_QR in seen and not merchant.payment_qr_entries():
             return Response({
                 "error": "Add a payment QR image before enabling QR payment.",
                 "accepted_payment_methods": [],

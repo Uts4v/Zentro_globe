@@ -157,10 +157,6 @@ class MerchantProfile(models.Model):
         default=False,
         help_text="Allow credit sales while offline",
     )
-    payment_qr_url = models.URLField(
-        blank=True, default="",
-        help_text="Merchant's own payment QR image, shown at POS for QR payments",
-    )
     debit_accounts_enabled = models.BooleanField(
         default=False,
         help_text="Enable prepaid debit accounts (customer wallet / stored value)",
@@ -285,11 +281,21 @@ class MerchantProfile(models.Model):
         ),
     )
 
-    # Merchant-specific payment QR shown at POS / on the customer menu when the
-    # QR method is selected. Single QR per merchant, image-only, no HTML.
+    # Merchant-specific payment QRs shown at POS when the QR method is selected.
+    # `payment_qrs` holds up to 10 entries; staff pick which one to show. The
+    # legacy single-QR fields mirror the first entry for older clients.
     payment_qr_enabled = models.BooleanField(
         default=False,
         help_text="Show this merchant's payment QR when a QR payment is selected",
+    )
+    payment_qrs = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Payment QR entries, e.g. "
+            '[{"id":"...","url":"https://...","name":"eSewa","account_name":"",'
+            '"instructions":""}]. Up to 10 entries.'
+        ),
     )
     payment_qr_url = models.URLField(
         blank=True,
@@ -414,9 +420,38 @@ class MerchantProfile(models.Model):
             return True
         return bool(raw_pin) and check_password(str(raw_pin), self.free_item_pin_hash)
 
+    def payment_qr_entries(self):
+        """Return the configured payment QR entries, falling back to legacy fields."""
+        raw = self.payment_qrs if isinstance(self.payment_qrs, list) else []
+        entries = []
+        for index, item in enumerate(raw):
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "").strip()
+            if not url:
+                continue
+            entries.append({
+                "id": str(item.get("id") or f"qr-{index + 1}"),
+                "url": url,
+                "name": str(item.get("name") or "").strip(),
+                "account_name": str(item.get("account_name") or "").strip(),
+                "instructions": str(item.get("instructions") or "").strip(),
+            })
+        if entries:
+            return entries
+        if self.payment_qr_url:
+            return [{
+                "id": "legacy",
+                "url": self.payment_qr_url,
+                "name": str(self.payment_qr_name or "").strip(),
+                "account_name": str(self.payment_qr_account_name or "").strip(),
+                "instructions": str(self.payment_qr_instructions or "").strip(),
+            }]
+        return []
+
     def can_accept_qr_payment(self):
         """QR is only offered when enabled *and* an actual QR image is set."""
-        return bool(self.payment_qr_enabled and self.payment_qr_url)
+        return bool(self.payment_qr_enabled and self.payment_qr_entries())
 
     def __str__(self):
         return self.business_name

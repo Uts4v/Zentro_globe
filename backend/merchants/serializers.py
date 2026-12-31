@@ -1,4 +1,5 @@
 # merchants/serializers.py 
+import uuid
 from decimal import ROUND_HALF_UP
 
 from rest_framework import serializers
@@ -655,7 +656,7 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
             # Payment recording config (merchant-scoped, owner-only reads)
             "payment_methods_configured", "accepted_payment_methods",
             "payment_method_labels",
-            "payment_qr_enabled", "payment_qr_url", "payment_qr_name",
+            "payment_qr_enabled", "payment_qrs", "payment_qr_url", "payment_qr_name",
             "payment_qr_instructions", "payment_qr_account_name",
             "menu_items", "created_at", "updated_at",
         ]
@@ -703,6 +704,46 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
         self._validate_payment_settings(attrs)
         return attrs
 
+    def _clean_payment_qr_url(self, value):
+        value = (value or "").strip()
+        if not value:
+            return ""
+        lowered = value.lower()
+        if not (lowered.startswith("http://") or lowered.startswith("https://")):
+            raise serializers.ValidationError("Payment QR must be an http(s) image URL.")
+        return value
+
+    def validate_payment_qrs(self, value):
+        if value in (None, ""):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Payment QRs must be a list.")
+        if len(value) > 10:
+            raise serializers.ValidationError("You can add up to 10 payment QRs.")
+        cleaned = []
+        seen_ids = set()
+        for index, item in enumerate(value):
+            if not isinstance(item, dict):
+                raise serializers.ValidationError(f"Payment QR {index + 1} is invalid.")
+            try:
+                url = self._clean_payment_qr_url(item.get("url"))
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError(f"Payment QR {index + 1}: {exc.detail[0]}")
+            if not url:
+                raise serializers.ValidationError(f"Payment QR {index + 1}: image URL is required.")
+            qr_id = str(item.get("id") or "").strip()[:64]
+            if not qr_id or qr_id in seen_ids:
+                qr_id = uuid.uuid4().hex
+            seen_ids.add(qr_id)
+            cleaned.append({
+                "id": qr_id,
+                "url": url,
+                "name": str(item.get("name") or "").strip()[:80],
+                "account_name": str(item.get("account_name") or "").strip()[:120],
+                "instructions": str(item.get("instructions") or "").strip()[:255],
+            })
+        return cleaned
+
     def _validate_payment_settings(self, attrs):
         """
         Reject an enabled QR method with no QR image, and drop method keys that
@@ -727,16 +768,83 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
             attrs["accepted_payment_methods"] = cleaned
             attrs["payment_methods_configured"] = True
 
-        qr_url = attrs.get("payment_qr_url", self.instance.payment_qr_url if self.instance else "")
+        legacy_map = {
+            "payment_qr_url": "url",
+            "payment_qr_name": "name",
+            "payment_qr_instructions": "instructions",
+            "payment_qr_account_name": "account_name",
+        }
+        if "payment_qrs" in attrs:
+            entries = attrs["payment_qrs"]
+        elif any(field in attrs for field in legacy_map):
+            current = self.instance.payment_qr_entries() if self.instance else []
+            if "payment_qr_url" in attrs:
+                url = attrs["payment_qr_url"]
+                if not url:
+                    entries = []
+                else:
+                    first = current[0] if current else {}
+                    entries = [{
+                        "id": first.get("id") or uuid.uuid4().hex,
+                        "url": url,
+                        "name": str(
+                            attrs.get(
+                                "payment_qr_name",
+                                first.get("name")
+                                or (self.instance.payment_qr_name if self.instance else ""),
+                            )
+                            or ""
+                        ).strip()[:80],
+                        "account_name": str(
+                            attrs.get(
+                                "payment_qr_account_name",
+                                first.get("account_name")
+                                or (
+                                    self.instance.payment_qr_account_name
+                                    if self.instance else ""
+                                ),
+                            )
+                            or ""
+                        ).strip()[:120],
+                        "instructions": str(
+                            attrs.get(
+                                "payment_qr_instructions",
+                                first.get("instructions")
+                                or (self.instance.payment_qr_instructions if self.instance else ""),
+                            )
+                            or ""
+                        ).strip()[:255],
+                    }]
+            elif current:
+                first = dict(current[0])
+                for field, key in legacy_map.items():
+                    if field in attrs:
+                        limit = 255 if key == "instructions" else 120 if key == "account_name" else 80
+                        first[key] = str(attrs[field] or "").strip()[:limit]
+                entries = [first, *current[1:]]
+            else:
+                entries = []
+            attrs["payment_qrs"] = entries
+        else:
+            entries = self.instance.payment_qr_entries() if self.instance else []
+
+        if "payment_qrs" in attrs or any(field in attrs for field in legacy_map):
+            first = entries[0] if entries else {}
+            attrs["payment_qrs"] = entries
+            attrs["payment_qr_url"] = first.get("url", "")
+            attrs["payment_qr_name"] = first.get("name", "")
+            attrs["payment_qr_instructions"] = first.get("instructions", "")
+            attrs["payment_qr_account_name"] = first.get("account_name", "")
+
         qr_enabled = attrs.get(
             "payment_qr_enabled", self.instance.payment_qr_enabled if self.instance else False
         )
         if PosPayment.METHOD_BANK_QR in (attrs.get("accepted_payment_methods") or []) \
-                and not qr_url:
+                and not entries:
             raise serializers.ValidationError({
                 "accepted_payment_methods": "Add a payment QR image before enabling QR payment."
             })
-        if qr_enabled and not qr_url:
+        if qr_enabled and not entries:
             raise serializers.ValidationError({
                 "payment_qr_enabled": "Upload a payment QR image before enabling QR payment."
             })
@@ -751,13 +859,7 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
         references to the same re-encoded rasters that
         `POST /api/media/upload/` produces.
         """
-        value = (value or "").strip()
-        if not value:
-            return ""
-        lowered = value.lower()
-        if not (lowered.startswith("http://") or lowered.startswith("https://")):
-            raise serializers.ValidationError("Payment QR must be an http(s) image URL.")
-        return value
+        return self._clean_payment_qr_url(value)
 
     def validate_payment_method_labels(self, value):
         if value in (None, ""):

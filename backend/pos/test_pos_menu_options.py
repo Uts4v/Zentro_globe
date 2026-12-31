@@ -252,6 +252,8 @@ class PosBootstrapMenuOptionTests(TestCase):
         self.assertIn("bank_qr", settings["accepted_payment_methods"])
         self.assertIsNotNone(settings["payment_qr"])
         self.assertEqual(settings["payment_qr"]["url"], "https://cdn.example.com/qr.png")
+        self.assertEqual(len(settings["payment_qrs"]), 1)
+        self.assertEqual(settings["payment_qrs"][0]["url"], "https://cdn.example.com/qr.png")
         labels = {m["key"]: m["label"] for m in settings["payment_methods"]}
         self.assertEqual(labels["bank_qr"], "Fonepay QR")
         # `tax_enabled` was missing from the old hand-rolled copy.

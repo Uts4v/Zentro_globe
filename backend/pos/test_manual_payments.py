@@ -454,6 +454,150 @@ class MerchantPaymentSettingsTests(PaymentTestBase):
         self.assertEqual(self.merchant.payment_qr_name, "eSewa")
         self.assertTrue(self.merchant.can_accept_qr_payment())
 
+    def test_multiple_payment_qrs_are_exposed_to_pos(self):
+        res = self.client.patch(
+            "/api/merchants/me/update/",
+            {
+                "payment_qrs": [
+                    {
+                        "id": "esewa",
+                        "url": "https://cdn.test.com/uploads/esewa.png",
+                        "name": "eSewa",
+                        "account_name": "Payment Cafe",
+                        "instructions": "Scan with eSewa.",
+                    },
+                    {
+                        "url": "https://cdn.test.com/uploads/khalti.png",
+                        "name": "Khalti",
+                        "account_name": "Payment Cafe",
+                        "instructions": "Scan with Khalti.",
+                    },
+                ],
+                "payment_qr_enabled": True,
+                "accepted_payment_methods": ["cash", "bank_qr"],
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual([qr["name"] for qr in res.data["payment_qrs"]], ["eSewa", "Khalti"])
+        self.assertEqual(res.data["payment_qrs"][0]["id"], "esewa")
+        self.assertTrue(res.data["payment_qrs"][1]["id"])
+        self.assertEqual(
+            res.data["payment_qr_url"], "https://cdn.test.com/uploads/esewa.png"
+        )
+        self.assertEqual(res.data["payment_qr_name"], "eSewa")
+
+        settings = self.client.get("/api/pos/settings/").data
+        self.assertEqual([qr["name"] for qr in settings["payment_qrs"]], ["eSewa", "Khalti"])
+        self.assertEqual(
+            [qr["url"] for qr in settings["payment_qrs"]],
+            [
+                "https://cdn.test.com/uploads/esewa.png",
+                "https://cdn.test.com/uploads/khalti.png",
+            ],
+        )
+        self.assertEqual(settings["payment_qr"]["name"], "eSewa")
+        self.assertEqual(settings["payment_qr"]["id"], "esewa")
+
+    def test_legacy_single_qr_is_returned_in_the_qr_list(self):
+        self._enable_qr()
+        res = self.client.get("/api/pos/settings/")
+        self.assertEqual(len(res.data["payment_qrs"]), 1)
+        self.assertEqual(
+            res.data["payment_qrs"][0]["url"],
+            "https://cdn.test.com/uploads/merchant-qr.png",
+        )
+        self.assertEqual(res.data["payment_qrs"][0]["name"], "Fonepay QR")
+
+    def test_legacy_pos_qr_update_keeps_additional_qrs(self):
+        self.client.patch(
+            "/api/merchants/me/update/",
+            {
+                "payment_qrs": [
+                    {
+                        "id": "esewa",
+                        "url": "https://cdn.test.com/uploads/esewa.png",
+                        "name": "eSewa",
+                    },
+                    {
+                        "id": "khalti",
+                        "url": "https://cdn.test.com/uploads/khalti.png",
+                        "name": "Khalti",
+                    },
+                ],
+                "payment_qr_enabled": True,
+                "accepted_payment_methods": ["cash", "bank_qr"],
+            },
+            format="json",
+        )
+        res = self.client.patch(
+            "/api/pos/settings/update/",
+            {"payment_qr_url": "https://cdn.test.com/uploads/new-esewa.png"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(
+            [qr["url"] for qr in res.data["payment_qrs"]],
+            [
+                "https://cdn.test.com/uploads/new-esewa.png",
+                "https://cdn.test.com/uploads/khalti.png",
+            ],
+        )
+        self.assertEqual(res.data["payment_qrs"][0]["name"], "eSewa")
+        self.assertEqual(res.data["payment_qr_url"], "https://cdn.test.com/uploads/new-esewa.png")
+
+    def test_payment_qr_entries_are_validated(self):
+        bad_list = self.client.patch(
+            "/api/merchants/me/update/",
+            {"payment_qrs": [{"url": "javascript:alert(1)", "name": "Bad"}]},
+            format="json",
+        )
+        self.assertEqual(bad_list.status_code, 400, bad_list.data)
+
+        missing_url = self.client.patch(
+            "/api/merchants/me/update/",
+            {"payment_qrs": [{"name": "No image"}]},
+            format="json",
+        )
+        self.assertEqual(missing_url.status_code, 400, missing_url.data)
+
+        too_many = self.client.patch(
+            "/api/merchants/me/update/",
+            {
+                "payment_qrs": [
+                    {
+                        "url": f"https://cdn.test.com/uploads/qr-{index}.png",
+                        "name": f"QR {index}",
+                    }
+                    for index in range(11)
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(too_many.status_code, 400, too_many.data)
+
+    def test_removing_all_qrs_clears_legacy_fields(self):
+        self._enable_qr()
+        res = self.client.patch(
+            "/api/merchants/me/update/",
+            {
+                "payment_qrs": [],
+                "payment_qr_enabled": False,
+                "accepted_payment_methods": ["cash"],
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["payment_qrs"], [])
+        self.assertEqual(res.data["payment_qr_url"], "")
+        settings = self.client.get("/api/pos/settings/").data
+        self.assertEqual(settings["payment_qrs"], [])
+        self.assertIsNone(settings["payment_qr"])
+        self.assertNotIn(
+            PosPayment.METHOD_BANK_QR,
+            [m["key"] for m in settings["payment_methods"]],
+        )
+
     def test_merchant_can_replace_the_qr(self):
         self._enable_qr()
         first = self.merchant.payment_qr_url

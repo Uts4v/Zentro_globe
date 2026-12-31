@@ -914,6 +914,7 @@ export interface PosPaymentMethodOption {
 }
 
 export interface PosPaymentQr {
+  id?: string;
   url: string;
   name: string;
   instructions: string;
@@ -953,6 +954,9 @@ export interface PosSettings {
   accepted_payment_methods: string[];
   /** Only the tenders this merchant actually offers, already QR-filtered. */
   payment_methods: PosPaymentMethodOption[];
+  /** All configured QRs; staff choose which one to show on the payment sheet. */
+  payment_qrs?: PosPaymentQr[];
+  /** First configured QR, kept for older cached POS data and clients. */
   payment_qr: PosPaymentQr | null;
 }
 

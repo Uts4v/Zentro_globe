@@ -16,6 +16,7 @@ import {
 import Receipt from "../printing/Receipt";
 import { tableLabel } from "../printing/table-label";
 import PaymentQrBlock from "./PaymentQrBlock";
+import PaymentQrPicker from "./PaymentQrPicker";
 import { paymentMethodOptions } from "./payment-method-options";
 import SplitPaymentEditor from "./SplitPaymentEditor";
 import {
@@ -100,6 +101,7 @@ export default function CollectPaymentSheet({
   const [selectedDebitAccount, setSelectedDebitAccount] = useState<string>("");
   const [reference, setReference] = useState("");
   const [qrConfirmed, setQrConfirmed] = useState(false);
+  const [selectedQrId, setSelectedQrId] = useState("");
   // One id for this payment however it is sent, so a payment that reached
   // the server just before the connection dropped is not recorded twice
   // when it is queued and sent again.
@@ -123,10 +125,11 @@ export default function CollectPaymentSheet({
     }
   }, [method, queued]);
 
-  const { methodOptions, qrMethod, qr } = useMemo(
+  const { methodOptions, qrMethod, qrs } = useMemo(
     () => paymentMethodOptions(posSettings, queued),
     [posSettings, queued],
   );
+  const qr = qrs.find((item) => item.id === selectedQrId) ?? qrs[0] ?? null;
   const activeMethod = methodOptions.find((m) => m.key === method);
   // A discount can still be given after the order is sent and the bill
   // printed, right up until the payment is taken.
@@ -146,6 +149,12 @@ export default function CollectPaymentSheet({
     setReference("");
     setSplitState(emptySplitPaymentState());
   }, [method]);
+
+  useEffect(() => {
+    setQrConfirmed(false);
+    setReference("");
+    setSplitState((state) => ({ ...state, qrConfirmed: false, reference: "" }));
+  }, [qr?.id]);
 
   const [receiptData, setReceiptData] = useState<PosReceiptData | null>(null);
   const [loadingReceipt, setLoadingReceipt] = useState(false);
@@ -794,6 +803,10 @@ export default function CollectPaymentSheet({
                 );
               })}
             </div>
+          )}
+
+          {(activeMethod?.isQr || activeMethod?.key === "split") && qr && (
+            <PaymentQrPicker qrs={qrs} selectedId={qr.id} onSelect={setSelectedQrId} />
           )}
 
           {activeMethod?.key === "split" && qr && (
