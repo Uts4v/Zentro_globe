@@ -61,8 +61,8 @@ export function StoreMenuList({ items, categories, cart, addedId, handleAdd }: S
                         justAdded
                           ? "bg-emerald-500 text-white scale-110"
                           : inCart
-                            ? "bg-ink text-primary-foreground"
-                            : "glass hover:bg-ink hover:text-primary-foreground"
+                            ? "bg-ink-contrast text-primary-foreground"
+                            : "glass hover:bg-ink-contrast hover:text-primary-foreground"
                       }`}
                     >
                       {justAdded ? (

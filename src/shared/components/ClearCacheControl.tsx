@@ -126,7 +126,7 @@ export function ClearCacheDialog({
           type="button"
           onClick={handleClear}
           disabled={busy}
-          className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-ink-contrast text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
           Clear cache

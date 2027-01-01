@@ -68,7 +68,7 @@ export function MapPage() {
               onClick={refresh}
               disabled={refreshing}
               aria-label="Update my location"
-              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-primary-foreground disabled:opacity-50"
+              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ink-contrast text-primary-foreground disabled:opacity-50"
             >
               {refreshing ? (
                 <Loader2 className="size-4 motion-safe:animate-spin" />

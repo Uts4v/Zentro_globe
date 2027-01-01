@@ -155,7 +155,7 @@ export default function OfferRedeemTab({ onDone }: { onDone: () => void }) {
           <button
             type="submit"
             disabled={busy || !code.trim()}
-            className="h-11 rounded-xl bg-ink px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
+            className="h-11 rounded-xl bg-ink-contrast px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check"}
           </button>
@@ -235,7 +235,7 @@ export default function OfferRedeemTab({ onDone }: { onDone: () => void }) {
               <button
                 onClick={apply}
                 disabled={!eligible}
-                className="h-11 flex-1 rounded-xl bg-ink text-sm font-bold text-primary-foreground disabled:opacity-40"
+                className="h-11 flex-1 rounded-xl bg-ink-contrast text-sm font-bold text-primary-foreground disabled:opacity-40"
               >
                 Apply to this order
               </button>
@@ -243,7 +243,7 @@ export default function OfferRedeemTab({ onDone }: { onDone: () => void }) {
               <button
                 onClick={confirmInStore}
                 disabled={!eligible || busy || !currentWorker}
-                className="h-11 flex-1 rounded-xl bg-ink text-sm font-bold text-primary-foreground disabled:opacity-40"
+                className="h-11 flex-1 rounded-xl bg-ink-contrast text-sm font-bold text-primary-foreground disabled:opacity-40"
               >
                 Confirm use (no order)
               </button>

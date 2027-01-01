@@ -47,7 +47,7 @@ export function ConfirmRewardSection() {
         <button
           onClick={handleConfirm}
           disabled={loading || code.trim().length < 4}
-          className="inline-flex h-12 items-center gap-2 rounded-xl bg-ink px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          className="inline-flex h-12 items-center gap-2 rounded-xl bg-ink-contrast px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
           Confirm
@@ -131,7 +131,7 @@ export function ConfirmPunchCardSection() {
         <button
           onClick={handleConfirm}
           disabled={loading || code.trim().length < 4}
-          className="inline-flex h-12 items-center gap-2 rounded-xl bg-ink px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          className="inline-flex h-12 items-center gap-2 rounded-xl bg-ink-contrast px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
           Confirm

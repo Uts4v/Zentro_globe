@@ -258,7 +258,7 @@ function SpecialCard({
           {hasCTA && (
             <button
               onClick={onCTA}
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-ink py-3 text-sm font-medium text-primary-foreground"
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-ink-contrast py-3 text-sm font-medium text-primary-foreground"
             >
               {ctaLabel} <ArrowRight className="h-4 w-4" />
             </button>

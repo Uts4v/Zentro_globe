@@ -79,7 +79,7 @@ function StoreSheetBody({
         <button
           type="button"
           onClick={() => onViewStore(store.slug)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-ink/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-ink-contrast px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-ink-contrast/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           View store <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>

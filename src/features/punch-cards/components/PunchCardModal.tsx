@@ -329,7 +329,7 @@ export function PunchCardModal({
               })
             }
             disabled={saving || !name.trim() || !rewardText.trim()}
-            className="h-10 flex-1 rounded-2xl bg-ink text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="h-10 flex-1 rounded-2xl bg-ink-contrast text-sm font-medium text-primary-foreground disabled:opacity-50"
           >
             {saving ? "Saving..." : initial ? "Save changes" : "Create"}
           </button>

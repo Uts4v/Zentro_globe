@@ -74,7 +74,7 @@ export function CartLine({
             type="button"
             onClick={() => onQuantity(line.qty + 1)}
             aria-label={`Increase quantity of ${name}`}
-            className="grid size-7 place-items-center rounded-full bg-ink text-primary-foreground"
+            className="grid size-7 place-items-center rounded-full bg-ink-contrast text-primary-foreground"
           >
             <Plus className="size-3" aria-hidden="true" />
           </button>

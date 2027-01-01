@@ -45,7 +45,7 @@ function PhotoTile({
           loading="lazy"
         />
         {index === 0 && (
-          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-ink/85 px-2 py-1 text-[10px] font-semibold text-primary-foreground backdrop-blur">
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-ink-contrast/85 px-2 py-1 text-[10px] font-semibold text-primary-foreground backdrop-blur">
             <Star className="h-3 w-3 fill-current" /> Cover
           </span>
         )}

@@ -64,7 +64,7 @@ export function RewardRedemptionModal({ redemption, onClose }: Props) {
         className="w-full max-w-sm overflow-hidden rounded-t-[2rem] bg-background pb-8 shadow-2xl sm:rounded-[2rem]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative bg-ink px-6 pb-8 pt-6 text-center text-primary-foreground">
+        <div className="relative bg-ink-contrast px-6 pb-8 pt-6 text-center text-primary-foreground">
           <button
             onClick={onClose}
             aria-label="Close"
@@ -136,7 +136,7 @@ export function RewardRedemptionModal({ redemption, onClose }: Props) {
           </p>
           <button
             onClick={onClose}
-            className="mt-6 w-full rounded-2xl bg-ink py-3 text-sm font-medium text-primary-foreground"
+            className="mt-6 w-full rounded-2xl bg-ink-contrast py-3 text-sm font-medium text-primary-foreground"
           >
             Done
           </button>

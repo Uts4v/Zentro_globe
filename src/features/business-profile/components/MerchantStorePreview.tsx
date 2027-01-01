@@ -38,7 +38,7 @@ export function MerchantStorePreview({ form }: MerchantStorePreviewProps) {
       <div className="relative px-5 pb-5">
         <div className="-mt-8 flex items-end gap-3">
           <div
-            className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-ink text-3xl text-primary-foreground shadow-soft"
+            className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-ink-contrast text-3xl text-primary-foreground shadow-soft"
             style={
               form.logo_url
                 ? {

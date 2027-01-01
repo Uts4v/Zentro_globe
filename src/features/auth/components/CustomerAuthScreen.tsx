@@ -68,7 +68,7 @@ export function CustomerAuthSubmit({
       disabled={busy}
       aria-busy={busy}
       aria-label={children}
-      className="mt-6 grid h-14 w-full place-items-center rounded-2xl bg-ink text-sm font-medium text-primary-foreground shadow-ember transition-all hover:opacity-90 disabled:opacity-50"
+      className="mt-6 grid h-14 w-full place-items-center rounded-2xl bg-ink-contrast text-sm font-medium text-primary-foreground shadow-ember transition-all hover:opacity-90 disabled:opacity-50"
     >
       {busy ? (
         <Loader2 aria-hidden="true" className="h-5 w-5 motion-safe:animate-spin" />
@@ -111,7 +111,7 @@ export function CustomerAuthSuccess({
       </div>
       <Link
         to={appRoutes.auth}
-        className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground"
+        className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-ink-contrast px-5 text-xs font-medium text-primary-foreground"
       >
         {linkLabel}
       </Link>

@@ -43,7 +43,7 @@ export function GuestMenuOffers({ offers }: GuestMenuOffersProps) {
               <Link
                 to="/auth/signup"
                 search={{ redirect: "/offers" }}
-                className="inline-flex items-center rounded-xl bg-ink px-2.5 py-1 text-[11px] font-medium text-primary-foreground transition-transform active:scale-95"
+                className="inline-flex items-center rounded-xl bg-ink-contrast px-2.5 py-1 text-[11px] font-medium text-primary-foreground transition-transform active:scale-95"
               >
                 Claim
               </Link>

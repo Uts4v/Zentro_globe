@@ -66,7 +66,7 @@ export function MenuItemCard({
               Sold out
             </span>
           ) : (
-            <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-primary-foreground">
+            <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-contrast text-primary-foreground">
               {hasOptions ? (
                 <Sparkles className="h-4 w-4" strokeWidth={2.2} />
               ) : (

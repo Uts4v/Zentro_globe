@@ -21,7 +21,7 @@ export function LeaderboardRankings({ leaders, profile }: LeaderboardRankingsPro
           return (
             <div
               key={entry.customer_id}
-              className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${isMe ? "bg-ink text-primary-foreground shadow-ember" : "glass"}`}
+              className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${isMe ? "bg-ink-contrast text-primary-foreground shadow-ember" : "glass"}`}
             >
               <RankBadge rank={entry.rank} />
               <div className="min-w-0 flex-1">
@@ -29,17 +29,17 @@ export function LeaderboardRankings({ leaders, profile }: LeaderboardRankingsPro
                   className={`truncate text-sm font-medium ${isMe ? "text-white" : "text-foreground"}`}
                 >
                   {entry.full_name ?? "Customer"}
-                  {isMe && <span className="ml-2 text-[10px] text-white/60">· You</span>}
+                  {isMe && <span className="ml-2 text-[10px] text-white/75">· You</span>}
                 </p>
                 <div className="flex items-center gap-2 mt-0.5">
                   <span
-                    className={`text-[10px] ${isMe ? "text-white/60" : "text-muted-foreground"}`}
+                    className={`text-[10px] ${isMe ? "text-white/75" : "text-muted-foreground"}`}
                   >
                     {eTier.name}
                   </span>
                   {entry.streak_days > 0 && (
                     <span
-                      className={`flex items-center gap-0.5 text-[10px] ${isMe ? "text-white/60" : "text-muted-foreground"}`}
+                      className={`flex items-center gap-0.5 text-[10px] ${isMe ? "text-white/75" : "text-muted-foreground"}`}
                     >
                       <Flame className="h-2.5 w-2.5 text-ember" />
                       {entry.streak_days}d
@@ -51,7 +51,7 @@ export function LeaderboardRankings({ leaders, profile }: LeaderboardRankingsPro
                 <p className={`font-display text-lg ${isMe ? "text-white" : "text-foreground"}`}>
                   {entry.loyalty_points.toLocaleString()}
                 </p>
-                <p className={`text-[10px] ${isMe ? "text-white/60" : "text-muted-foreground"}`}>
+                <p className={`text-[10px] ${isMe ? "text-white/75" : "text-muted-foreground"}`}>
                   pts
                 </p>
               </div>

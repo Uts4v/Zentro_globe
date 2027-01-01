@@ -101,7 +101,7 @@ export function CartCheckoutSummary({
           type="button"
           onClick={handlePlaceOrder}
           disabled={placing || !!error}
-          className="shadow-ember mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink text-base font-medium text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-60"
+          className="shadow-ember mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink-contrast text-base font-medium text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           {placing ? (
             <>

@@ -94,7 +94,7 @@ export function OrderRow({
                     <div
                       className={`h-6 w-6 rounded-full text-[10px] font-bold grid place-items-center transition-colors ${
                         i <= step
-                          ? "bg-ink text-primary-foreground"
+                          ? "bg-ink-contrast text-primary-foreground"
                           : "bg-mist text-muted-foreground"
                       }`}
                     >

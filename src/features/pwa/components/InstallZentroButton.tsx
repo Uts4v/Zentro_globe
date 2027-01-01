@@ -102,7 +102,7 @@ export function InstallBanner() {
               <button
                 onClick={handleInstall}
                 disabled={loading}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-primary-foreground shadow-ember transition-all active:scale-[0.98] disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink-contrast px-4 text-xs font-medium text-primary-foreground shadow-ember transition-all active:scale-[0.98] disabled:opacity-50"
               >
                 <Download className="h-3.5 w-3.5" />
                 {loading ? "Installing…" : "Install"}
@@ -147,7 +147,7 @@ export function UpdateBanner() {
         <div className="flex gap-2">
           <button
             onClick={applyUpdate}
-            className="inline-flex h-9 items-center rounded-full bg-ink px-4 text-xs font-medium text-primary-foreground"
+            className="inline-flex h-9 items-center rounded-full bg-ink-contrast px-4 text-xs font-medium text-primary-foreground"
           >
             Update
           </button>

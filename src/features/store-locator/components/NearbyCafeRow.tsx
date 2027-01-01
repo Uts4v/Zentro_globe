@@ -45,7 +45,7 @@ export function CafeRow({
         </span>
         <span
           aria-hidden="true"
-          className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-ink text-[10px] font-semibold text-primary-foreground"
+          className="absolute -left-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-ink-contrast text-[10px] font-semibold text-primary-foreground"
         >
           {index + 1}
         </span>

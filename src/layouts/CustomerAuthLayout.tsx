@@ -58,7 +58,7 @@ export function CustomerAuthLayout() {
           <Link
             to={appRoutes.merchantLogin}
             search={{ redirect: undefined }}
-            className="rounded-2xl bg-ink px-5 py-3 text-sm font-medium text-primary-foreground transition hover:opacity-90"
+            className="rounded-2xl bg-ink-contrast px-5 py-3 text-sm font-medium text-primary-foreground transition hover:opacity-90"
           >
             Merchant sign in
           </Link>

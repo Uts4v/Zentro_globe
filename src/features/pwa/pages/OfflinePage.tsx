@@ -18,7 +18,7 @@ export function OfflinePage() {
       </div>
       <button
         onClick={() => window.location.reload()}
-        className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-sm font-medium text-primary-foreground shadow-ember transition-all active:scale-[0.98]"
+        className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-ink-contrast px-7 text-sm font-medium text-primary-foreground shadow-ember transition-all active:scale-[0.98]"
       >
         <RefreshCw className="h-4 w-4" />
         Try again

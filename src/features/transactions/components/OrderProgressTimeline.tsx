@@ -18,7 +18,9 @@ export function OrderProgressTimeline({ currentIdx, isCompleted }: OrderProgress
               <li key={s.key} className="flex items-center gap-4">
                 <div
                   className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg transition-all duration-500 ${
-                    done ? "bg-ink text-primary-foreground" : "bg-mist text-muted-foreground"
+                    done
+                      ? "bg-ink-contrast text-primary-foreground"
+                      : "bg-mist text-muted-foreground"
                   } ${active ? "ring-4 ring-ember/30 scale-110" : ""}`}
                 >
                   {done && !active ? <Check className="h-4 w-4" /> : s.emoji}

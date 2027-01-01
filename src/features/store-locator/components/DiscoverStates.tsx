@@ -59,7 +59,7 @@ export function LocationPrompt({
         <button
           onClick={onRetry}
           disabled={refreshing}
-          className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-ink-contrast px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {refreshing ? (
             <Loader2 className="h-4 w-4 animate-spin" />

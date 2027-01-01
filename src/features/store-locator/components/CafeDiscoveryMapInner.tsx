@@ -212,7 +212,7 @@ function ClusterMarkers({
                 }}
                 aria-label={`${count} stores here. Zoom in to see them.`}
                 title={`${count} stores here`}
-                className="grid h-12 min-w-12 cursor-pointer place-items-center rounded-full border-2 border-white bg-ink px-2.5 text-sm font-bold text-primary-foreground shadow-[0_3px_10px_rgba(0,0,0,0.3)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-95"
+                className="grid h-12 min-w-12 cursor-pointer place-items-center rounded-full border-2 border-white bg-ink-contrast px-2.5 text-sm font-bold text-primary-foreground shadow-[0_3px_10px_rgba(0,0,0,0.3)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-95"
               >
                 {count > 99 ? "99+" : count}
               </button>

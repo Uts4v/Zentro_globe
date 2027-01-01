@@ -175,7 +175,7 @@ export function ChangePasswordDialog({
           <button
             type="submit"
             disabled={busy || noUsablePassword}
-            className="h-12 flex-1 rounded-2xl bg-ink text-sm font-medium text-primary-foreground shadow-ember transition-all hover:opacity-90 disabled:opacity-50"
+            className="h-12 flex-1 rounded-2xl bg-ink-contrast text-sm font-medium text-primary-foreground shadow-ember transition-all hover:opacity-90 disabled:opacity-50"
           >
             {busy ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Update password"}
           </button>

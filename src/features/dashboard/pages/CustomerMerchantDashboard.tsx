@@ -270,7 +270,7 @@ export function CustomerMerchantDashboard() {
                   href={directionsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-primary-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-ink-contrast px-3.5 py-1.5 text-xs font-semibold text-primary-foreground"
                 >
                   Directions
                 </a>

@@ -57,7 +57,7 @@ function MerchantCard({ merchant }: { merchant: JoinedMerchant }) {
       <Link
         to="/customer/merchant/$slug"
         params={{ slug: merchant.merchant_slug }}
-        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-ink px-4 text-xs font-medium text-primary-foreground"
+        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-ink-contrast px-4 text-xs font-medium text-primary-foreground"
       >
         Open <ChevronRight className="h-3 w-3" />
       </Link>
@@ -89,7 +89,7 @@ export function JoinedMerchantsSection() {
           <p className="mt-2 text-sm text-muted-foreground">You haven't joined any cafés yet.</p>
           <Link
             to="/stores" search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
-            className="mt-4 inline-flex h-10 items-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground"
+            className="mt-4 inline-flex h-10 items-center rounded-full bg-ink-contrast px-5 text-xs font-medium text-primary-foreground"
           >
             Discover cafés
           </Link>

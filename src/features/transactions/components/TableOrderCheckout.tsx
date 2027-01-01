@@ -155,7 +155,7 @@ export function TableOrderCheckout({
                   </span>
                   <button
                     onClick={() => setQty(c.key, c.qty + 1)}
-                    className="grid h-7 w-7 place-items-center rounded-full bg-ink text-primary-foreground"
+                    className="grid h-7 w-7 place-items-center rounded-full bg-ink-contrast text-primary-foreground"
                     aria-label="Increase quantity"
                   >
                     <Plus className="h-3.5 w-3.5" />

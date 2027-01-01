@@ -114,7 +114,7 @@ export function CafeSelectorSheet({
           <Link
             to="/map"
             onClick={() => setShowStoreSwitcher(false)}
-            className="inline-flex h-9 items-center justify-center rounded-full bg-ink px-4 text-xs font-medium text-primary-foreground active:scale-95"
+            className="inline-flex h-9 items-center justify-center rounded-full bg-ink-contrast px-4 text-xs font-medium text-primary-foreground active:scale-95"
           >
             Explore on Map
           </Link>

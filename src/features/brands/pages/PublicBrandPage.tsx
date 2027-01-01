@@ -167,7 +167,7 @@ export function PublicBrandPage() {
           </div>
           <Link
             to="/"
-            className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-5 text-sm font-semibold text-primary-foreground"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-ink-contrast px-5 text-sm font-semibold text-primary-foreground"
           >
             Back to home
           </Link>

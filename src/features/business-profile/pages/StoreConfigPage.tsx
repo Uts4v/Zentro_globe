@@ -277,7 +277,7 @@ export function StoreConfigPage() {
         <p className="text-sm text-destructive">{error}</p>
         <button
           onClick={fetchProfile}
-          className="h-10 rounded-full bg-ink px-5 text-sm font-medium text-primary-foreground"
+          className="h-10 rounded-full bg-ink-contrast px-5 text-sm font-medium text-primary-foreground"
         >
           Retry
         </button>
@@ -413,7 +413,7 @@ export function StoreConfigPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-sm font-medium text-primary-foreground shadow-ember transition-all disabled:opacity-50"
+          className="inline-flex h-12 items-center gap-2 rounded-full bg-ink-contrast px-7 text-sm font-medium text-primary-foreground shadow-ember transition-all disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {saving ? "Saving…" : "Save changes"}

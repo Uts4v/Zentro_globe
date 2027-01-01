@@ -12,7 +12,7 @@ export function NotFound() {
         </p>
         <Link
           to={appRoutes.home}
-          className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-ink px-6 text-sm font-medium text-primary-foreground"
+          className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-ink-contrast px-6 text-sm font-medium text-primary-foreground"
         >
           Back home
         </Link>

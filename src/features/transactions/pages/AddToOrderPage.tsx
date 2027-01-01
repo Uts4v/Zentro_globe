@@ -302,7 +302,7 @@ export function AddToOrderPage() {
         {/* Cart button */}
         <button
           onClick={() => setCartOpen(true)}
-          className="relative inline-flex h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-medium text-primary-foreground"
+          className="relative inline-flex h-11 items-center gap-2 rounded-2xl bg-ink-contrast px-5 text-sm font-medium text-primary-foreground"
         >
           <ShoppingCart className="h-4 w-4" />
           Cart
@@ -361,7 +361,7 @@ export function AddToOrderPage() {
               onClick={() => setFilterCat(cat)}
               className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
                 filterCat === cat
-                  ? "bg-ink text-primary-foreground"
+                  ? "bg-ink-contrast text-primary-foreground"
                   : "bg-mist text-foreground hover:bg-ink/10"
               }`}
             >

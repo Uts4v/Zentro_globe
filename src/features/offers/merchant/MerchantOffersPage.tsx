@@ -362,7 +362,7 @@ function SmallButton({
       onClick={onClick}
       disabled={busy}
       className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
-        primary ? "bg-ink text-primary-foreground" : "bg-mist text-foreground"
+        primary ? "bg-ink-contrast text-primary-foreground" : "bg-mist text-foreground"
       }`}
     >
       {Icon && <Icon className="h-3.5 w-3.5" />}

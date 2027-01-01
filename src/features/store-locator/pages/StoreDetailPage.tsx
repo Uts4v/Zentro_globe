@@ -192,7 +192,7 @@ export function StoreDetailPage() {
         <div className="fixed inset-x-0 bottom-20 z-50 mx-auto max-w-[440px] px-5">
           <button
             onClick={() => nav({ to: "/cart" })}
-            className="flex w-full items-center justify-between rounded-2xl bg-ink px-5 py-4 text-primary-foreground shadow-ember transition-transform active:scale-[0.98]"
+            className="flex w-full items-center justify-between rounded-2xl bg-ink-contrast px-5 py-4 text-primary-foreground shadow-ember transition-transform active:scale-[0.98]"
           >
             <div className="flex items-center gap-3">
               <ShoppingCart className="h-5 w-5" />

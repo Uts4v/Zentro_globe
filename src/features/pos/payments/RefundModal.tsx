@@ -107,7 +107,7 @@ export default function RefundModal({ order, onClose, onRefunded }: RefundModalP
                 onClick={() => setRefundType("full")}
                 className={`min-h-[44px] flex-1 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                   refundType === "full"
-                    ? "bg-ink text-primary-foreground"
+                    ? "bg-ink-contrast text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >
@@ -117,7 +117,7 @@ export default function RefundModal({ order, onClose, onRefunded }: RefundModalP
                 onClick={() => setRefundType("partial")}
                 className={`min-h-[44px] flex-1 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                   refundType === "partial"
-                    ? "bg-ink text-primary-foreground"
+                    ? "bg-ink-contrast text-primary-foreground"
                     : "bg-muted text-muted-foreground hover:bg-muted/80"
                 }`}
               >
@@ -161,7 +161,7 @@ export default function RefundModal({ order, onClose, onRefunded }: RefundModalP
                   onClick={() => setRefundMethod(method)}
                   className={`min-h-[44px] flex-1 rounded-xl px-3 py-2.5 text-xs font-medium capitalize transition-colors ${
                     refundMethod === method
-                      ? "bg-ink text-primary-foreground"
+                      ? "bg-ink-contrast text-primary-foreground"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
                 >

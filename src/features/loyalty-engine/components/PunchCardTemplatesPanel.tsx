@@ -36,7 +36,7 @@ export function PunchCardTemplatesPanel({
           </div>
           <button
             onClick={() => setPunchCardModal("new")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-primary-foreground"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink-contrast px-4 text-xs font-medium text-primary-foreground"
           >
             <Plus className="h-3.5 w-3.5" /> New
           </button>

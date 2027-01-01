@@ -247,7 +247,7 @@ export function CafeGridCard({
         />
         <div className="absolute left-3 top-3 flex items-center gap-1.5">
           {typeof rank === "number" && (
-            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink/85 px-1.5 text-[11px] font-semibold text-primary-foreground backdrop-blur">
+            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink-contrast/85 px-1.5 text-[11px] font-semibold text-primary-foreground backdrop-blur">
               {rank}
             </span>
           )}

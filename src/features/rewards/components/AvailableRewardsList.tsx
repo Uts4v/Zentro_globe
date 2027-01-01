@@ -35,7 +35,7 @@ export function AvailableRewardsList({
               >
                 <span className="brightness-0 grayscale">{r.emoji || "🎁"}</span>
                 {!affordable && (
-                  <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-ink/80 text-primary-foreground">
+                  <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-ink-contrast/80 text-primary-foreground">
                     <Lock className="size-2.5" />
                   </span>
                 )}

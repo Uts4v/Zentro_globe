@@ -17,7 +17,7 @@ type CartOfferPickerProps = {
 };
 
 const offerOption =
-  "max-w-full wrap-break-word rounded-full bg-mist px-3.5 py-1.5 text-xs font-bold text-foreground aria-pressed:bg-ink aria-pressed:text-primary-foreground";
+  "max-w-full wrap-break-word rounded-full bg-mist px-3.5 py-1.5 text-xs font-bold text-foreground aria-pressed:bg-ink-contrast aria-pressed:text-primary-foreground";
 
 export function CartOfferPicker({
   setClaimId,

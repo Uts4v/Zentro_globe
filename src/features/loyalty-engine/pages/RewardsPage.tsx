@@ -109,7 +109,7 @@ export function RewardsPage() {
                         {r.emoji || "🎁"}
                       </span>
                       {!affordable && (
-                        <div className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-ink/80 text-primary-foreground">
+                        <div className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-ink-contrast/80 text-primary-foreground">
                           <Lock className="h-2.5 w-2.5" />
                         </div>
                       )}
@@ -155,7 +155,7 @@ export function RewardsPage() {
             className="w-full max-w-sm overflow-hidden rounded-t-[2rem] bg-background pb-8 shadow-2xl sm:rounded-[2rem]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative bg-ink px-6 pb-8 pt-6 text-center text-primary-foreground">
+            <div className="relative bg-ink-contrast px-6 pb-8 pt-6 text-center text-primary-foreground">
               <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
                 Show this to your merchant
               </p>
@@ -183,7 +183,7 @@ export function RewardsPage() {
               )}
               <button
                 onClick={() => setRedemptionCode(null)}
-                className="mt-6 w-full rounded-2xl bg-ink py-3 text-sm font-medium text-primary-foreground"
+                className="mt-6 w-full rounded-2xl bg-ink-contrast py-3 text-sm font-medium text-primary-foreground"
               >
                 Done
               </button>

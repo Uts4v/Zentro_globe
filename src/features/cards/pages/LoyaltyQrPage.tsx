@@ -86,7 +86,7 @@ export function LoyaltyQrPage() {
           <Link
             to="/m/$slug"
             params={{ slug: data.merchant.slug }}
-            className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-ink text-sm font-medium text-primary-foreground transition-transform hover:scale-[1.02] active:scale-95"
+            className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-ink-contrast text-sm font-medium text-primary-foreground transition-transform hover:scale-[1.02] active:scale-95"
           >
             <Store className="h-4 w-4" /> Visit store
           </Link>

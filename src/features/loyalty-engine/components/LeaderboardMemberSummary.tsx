@@ -22,16 +22,16 @@ export function LeaderboardMemberSummary({
 }: LeaderboardMemberSummaryProps) {
   return (
     <section className="mt-6 px-5">
-      <div className="relative overflow-hidden rounded-3xl bg-ink p-6 text-primary-foreground shadow-ember">
+      <div className="relative overflow-hidden rounded-3xl bg-ink-contrast p-6 text-primary-foreground shadow-ember">
         <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full gradient-ember opacity-30 blur-3xl" />
         <div className="relative flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
               <Trophy className="h-4 w-4 text-ember" />
-              <p className="text-[11px] uppercase tracking-widest text-white/60">Your Rank</p>
+              <p className="text-[11px] uppercase tracking-widest text-white/75">Your Rank</p>
             </div>
             <p className="font-display mt-1 text-6xl leading-none">#{myRank ?? "—"}</p>
-            <p className="mt-1 text-sm text-white/70">
+            <p className="mt-1 text-sm text-white/80">
               {profile.full_name ?? "You"} · {tier.name}
             </p>
           </div>
@@ -55,7 +55,7 @@ export function LeaderboardMemberSummary({
                 {icon}
                 <p className="font-display text-2xl">{val}</p>
               </div>
-              <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/60">{label}</p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/75">{label}</p>
             </div>
           ))}
         </div>

@@ -53,7 +53,7 @@ export function PunchCardProofModal({ card, onClose, onRedeemed }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="relative bg-ink px-6 pb-8 pt-6 text-center text-primary-foreground">
+        <div className="relative bg-ink-contrast px-6 pb-8 pt-6 text-center text-primary-foreground">
           <button
             onClick={onClose}
             className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
@@ -113,7 +113,7 @@ export function PunchCardProofModal({ card, onClose, onRedeemed }: Props) {
               <button
                 type="button"
                 onClick={onRedeemed}
-                className="mt-4 w-full rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-primary-foreground"
+                className="mt-4 w-full rounded-full bg-ink-contrast px-4 py-2.5 text-sm font-medium text-primary-foreground"
               >
                 Merchant confirmed? Refresh my cards
               </button>

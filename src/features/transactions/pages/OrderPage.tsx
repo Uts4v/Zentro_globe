@@ -228,7 +228,7 @@ export function OrderPage() {
             )}
             <Link
               to="/"
-              className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-ink-contrast px-5 text-xs font-medium text-primary-foreground"
             >
               Order again
             </Link>

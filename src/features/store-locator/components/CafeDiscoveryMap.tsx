@@ -56,7 +56,7 @@ function MapFallback({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-ink/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-ink-contrast px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-ink-contrast/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
             Try again

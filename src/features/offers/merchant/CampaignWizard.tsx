@@ -375,7 +375,7 @@ export function CampaignWizard({
                       type="button"
                       key={s}
                       onClick={() => set({ scope: s })}
-                      className={`flex-1 rounded-xl py-2 text-sm font-semibold ${draft.scope === s ? "bg-ink text-primary-foreground" : "bg-mist text-foreground"}`}
+                      className={`flex-1 rounded-xl py-2 text-sm font-semibold ${draft.scope === s ? "bg-ink-contrast text-primary-foreground" : "bg-mist text-foreground"}`}
                     >
                       {s === "order" ? "Whole order" : "Selected products"}
                     </button>
@@ -713,7 +713,7 @@ export function CampaignWizard({
         {step < STEPS.length - 1 ? (
           <button
             onClick={next}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-primary-foreground"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-ink-contrast px-5 py-2.5 text-sm font-bold text-primary-foreground"
           >
             Next <ArrowRight className="h-4 w-4" />
           </button>
@@ -730,7 +730,7 @@ export function CampaignWizard({
               <button
                 onClick={() => save(true)}
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-primary-foreground"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink-contrast px-5 py-2.5 text-sm font-bold text-primary-foreground"
               >
                 {saving && <Loader2 className="h-4 w-4 animate-spin" />} Publish
               </button>

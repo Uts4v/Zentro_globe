@@ -126,7 +126,7 @@ export function MerchantRedeemPage() {
           )}
           <button
             onClick={reset}
-            className="mt-5 h-11 w-full rounded-xl bg-ink text-sm font-bold text-primary-foreground"
+            className="mt-5 h-11 w-full rounded-xl bg-ink-contrast text-sm font-bold text-primary-foreground"
           >
             Redeem another
           </button>
@@ -151,7 +151,7 @@ export function MerchantRedeemPage() {
                   setError(null);
                   setScanning(true);
                 }}
-                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink text-base font-bold text-primary-foreground"
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink-contrast text-base font-bold text-primary-foreground"
               >
                 <Camera className="h-5 w-5" /> Scan customer QR
               </button>
@@ -366,7 +366,7 @@ function StorePinCard() {
             <button
               onClick={save}
               disabled={busy || pin.length < 4}
-              className="h-10 flex-1 rounded-xl bg-ink text-sm font-bold text-primary-foreground disabled:opacity-50"
+              className="h-10 flex-1 rounded-xl bg-ink-contrast text-sm font-bold text-primary-foreground disabled:opacity-50"
             >
               Save PIN
             </button>
@@ -376,7 +376,7 @@ function StorePinCard() {
         <div className="mt-4 flex gap-2">
           <button
             onClick={() => setEditing(true)}
-            className="h-10 flex-1 rounded-xl bg-ink text-sm font-bold text-primary-foreground"
+            className="h-10 flex-1 rounded-xl bg-ink-contrast text-sm font-bold text-primary-foreground"
           >
             {enabled ? "Change PIN" : "Set a PIN"}
           </button>

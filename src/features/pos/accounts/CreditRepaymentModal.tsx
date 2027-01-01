@@ -145,7 +145,7 @@ export default function CreditRepaymentModal({ open, account, onDone, onClose }:
                     onClick={() => setPaymentMethod(m)}
                     className={`min-h-[44px] flex-1 rounded-xl px-3 py-2.5 text-xs font-medium capitalize transition-colors ${
                       paymentMethod === m
-                        ? "bg-ink text-primary-foreground"
+                        ? "bg-ink-contrast text-primary-foreground"
                         : "bg-muted text-muted-foreground hover:bg-muted/80"
                     }`}
                   >

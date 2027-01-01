@@ -97,7 +97,7 @@ export function MembershipCardDesignFields({
               onClick={() => setCardDesign((p) => ({ ...p, text_mode: mode }))}
               className={`flex h-10 items-center gap-2 rounded-full px-5 text-xs font-medium transition-all ${
                 cardDesign.text_mode === mode
-                  ? "bg-ink text-primary-foreground"
+                  ? "bg-ink-contrast text-primary-foreground"
                   : "border border-border text-muted-foreground hover:border-ink hover:text-ink"
               }`}
             >
@@ -178,7 +178,7 @@ export function MembershipCardDesignFields({
               onClick={() => setCardDesign((p) => ({ ...p, background_pattern: pat }))}
               className={`flex h-9 items-center rounded-full px-4 text-xs font-medium capitalize transition-all ${
                 cardDesign.background_pattern === pat
-                  ? "bg-ink text-primary-foreground"
+                  ? "bg-ink-contrast text-primary-foreground"
                   : "border border-border text-muted-foreground hover:border-ink hover:text-ink"
               }`}
             >
@@ -234,7 +234,7 @@ export function MembershipCardDesignFields({
         <button
           onClick={() => handleSaveCardDesign(true)}
           disabled={cardDesignSaving}
-          className="inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-sm font-medium text-primary-foreground shadow-ember transition-all disabled:opacity-50"
+          className="inline-flex h-12 items-center gap-2 rounded-full bg-ink-contrast px-7 text-sm font-medium text-primary-foreground shadow-ember transition-all disabled:opacity-50"
         >
           {cardDesignSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" />

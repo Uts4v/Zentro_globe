@@ -66,7 +66,7 @@ export default function RewardRedeemTab() {
         <button
           type="submit"
           disabled={busy || code.trim().length < 4 || !currentWorker}
-          className="h-11 rounded-xl bg-ink px-4 text-sm font-bold text-primary-foreground disabled:opacity-40"
+          className="h-11 rounded-xl bg-ink-contrast px-4 text-sm font-bold text-primary-foreground disabled:opacity-40"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
         </button>

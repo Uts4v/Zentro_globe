@@ -81,7 +81,7 @@ export function CustomerProfilePage() {
           <Link
             to="/transfers"
             search={{ code: undefined }}
-            className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-primary-foreground"
+            className="inline-flex items-center gap-2 rounded-full bg-ink-contrast px-4 py-2 text-xs font-medium text-primary-foreground"
           >
             <ArrowLeftRight className="h-3.5 w-3.5" /> Transfer points
           </Link>

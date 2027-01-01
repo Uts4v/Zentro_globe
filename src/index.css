@@ -38,6 +38,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ink: var(--ink);
+  --color-ink-contrast: var(--ink-contrast);
   --color-ember: var(--ember);
   --color-ember-soft: var(--ember-soft);
   --color-mist: var(--mist);
@@ -118,6 +119,7 @@
   --background: #f8faf9;
   --foreground: #17231c;
   --ink: var(--foreground);
+  --ink-contrast: #17231c;
   --mist: #eef5f1;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
@@ -222,6 +224,7 @@
   --background: #101a16;
   --foreground: #edf7f1;
   --ink: var(--foreground);
+  --ink-contrast: #1d2f27;
   --mist: #1a2a23;
   --surface: #16231d;
   --surface-elevated: #1d2f27;

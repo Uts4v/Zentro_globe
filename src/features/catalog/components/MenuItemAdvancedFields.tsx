@@ -316,7 +316,7 @@ export function MenuItemAdvancedFields({
               }
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
                 form.requires_preparation
-                  ? "border-ink bg-ink text-primary-foreground"
+                  ? "border-ink bg-ink-contrast text-primary-foreground"
                   : "border-border bg-muted text-muted-foreground"
               }`}
             >
@@ -353,7 +353,7 @@ export function MenuItemAdvancedFields({
                 onClick={() => setForm((f) => ({ ...f, [key]: !f[key] }))}
                 className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-medium transition-colors ${
                   on
-                    ? "border-ink bg-ink text-primary-foreground"
+                    ? "border-ink bg-ink-contrast text-primary-foreground"
                     : "border-border bg-muted text-muted-foreground"
                 }`}
               >

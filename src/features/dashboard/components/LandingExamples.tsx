@@ -171,7 +171,7 @@ export function LandingOffers() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               to="/offers"
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-sm font-semibold text-white shadow-soft transition-transform active:scale-95"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-ink-contrast px-6 text-sm font-semibold text-white shadow-soft transition-transform active:scale-95"
             >
               <Gift className="h-4 w-4" /> Browse special offers
             </Link>

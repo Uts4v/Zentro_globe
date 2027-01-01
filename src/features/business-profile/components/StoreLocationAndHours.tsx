@@ -123,7 +123,7 @@ export function StoreLocationAndHours({
                   type="button"
                   onClick={() => saveLocation(pin)}
                   disabled={savingLocation}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-ink text-sm font-medium text-primary-foreground disabled:opacity-50"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-ink-contrast text-sm font-medium text-primary-foreground disabled:opacity-50"
                 >
                   {savingLocation ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -198,7 +198,7 @@ export function StoreLocationAndHours({
             <button
               type="button"
               onClick={() => updateField("opening_hours", DEFAULT_WEEK)}
-              className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-primary-foreground"
+              className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-ink-contrast px-5 text-sm font-medium text-primary-foreground"
             >
               <Clock className="h-4 w-4" /> Set weekly hours
             </button>

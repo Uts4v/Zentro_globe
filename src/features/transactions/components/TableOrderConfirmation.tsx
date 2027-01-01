@@ -138,7 +138,7 @@ export function TableOrderConfirmation({
                 <Link
                   to="/auth/signup"
                   search={{ redirect: "/offers" }}
-                  className="shrink-0 rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold text-primary-foreground active:scale-95 transition-transform"
+                  className="shrink-0 rounded-xl bg-ink-contrast px-3 py-1.5 text-xs font-semibold text-primary-foreground active:scale-95 transition-transform"
                 >
                   Claim Offer
                 </Link>

@@ -517,7 +517,7 @@ export function StoresPage() {
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                   view === "list"
-                    ? "bg-ink text-primary-foreground"
+                    ? "bg-ink-contrast text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -530,7 +530,7 @@ export function StoresPage() {
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
                   view === "map"
-                    ? "bg-ink text-primary-foreground"
+                    ? "bg-ink-contrast text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -607,7 +607,7 @@ export function StoresPage() {
                 className={cn(
                   "inline-flex h-12 items-center gap-1.5 rounded-2xl border px-4 text-sm font-medium transition-colors",
                   branchesFilterActive
-                    ? "border-ink bg-ink text-primary-foreground"
+                    ? "border-ink bg-ink-contrast text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -621,7 +621,7 @@ export function StoresPage() {
                 className={cn(
                   "grid h-12 w-12 place-items-center rounded-2xl border transition-colors sm:hidden",
                   filtersOpen
-                    ? "border-ink bg-ink text-primary-foreground"
+                    ? "border-ink bg-ink-contrast text-primary-foreground"
                     : "border-border bg-card text-foreground",
                 )}
               >
@@ -648,7 +648,7 @@ export function StoresPage() {
                   className={cn(
                     "inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
                     on
-                      ? "border-ink bg-ink text-primary-foreground"
+                      ? "border-ink bg-ink-contrast text-primary-foreground"
                       : "border-border bg-card text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -694,7 +694,7 @@ export function StoresPage() {
                   className={cn(
                     "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
                     radiusKm === km
-                      ? "bg-ink text-primary-foreground"
+                      ? "bg-ink-contrast text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -886,7 +886,7 @@ export function StoresPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-primary-foreground"
+                  className="rounded-full bg-ink-contrast px-4 py-2 text-sm font-medium text-primary-foreground"
                 >
                   Clear filters
                 </button>

@@ -40,7 +40,7 @@ export function GuestMenuItemCard({
           {qty === 0 ? (
             <button
               onClick={onAdd}
-              className="grid h-9 w-9 place-items-center rounded-full bg-ink text-primary-foreground transition-transform active:scale-90"
+              className="grid h-9 w-9 place-items-center rounded-full bg-ink-contrast text-primary-foreground transition-transform active:scale-90"
               aria-label={`Add ${item.name}`}
             >
               <Plus className="h-4 w-4" strokeWidth={2.4} />
@@ -58,7 +58,7 @@ export function GuestMenuItemCard({
               </span>
               <button
                 onClick={onAdd}
-                className="grid h-8 w-8 place-items-center rounded-full bg-ink text-primary-foreground transition-transform active:scale-90"
+                className="grid h-8 w-8 place-items-center rounded-full bg-ink-contrast text-primary-foreground transition-transform active:scale-90"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
               </button>
