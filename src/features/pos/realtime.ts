@@ -1,4 +1,4 @@
-import { DJANGO_BASE } from "@/lib/django-api-base";
+import { DJANGO_BASE } from "@/shared/lib/django-api-base";
 
 import { posWsToken } from "./api";
 
@@ -18,11 +18,23 @@ export interface PosRealtimeEvent {
 }
 
 type PosRealtimeListener = (event: PosRealtimeEvent) => void;
+type PosRealtimeStatusListener = (connected: boolean) => void;
 
 const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
 
 const listeners = new Set<PosRealtimeListener>();
+const statusListeners = new Set<PosRealtimeStatusListener>();
+
+function emitStatus(connected: boolean): void {
+  for (const listener of statusListeners) {
+    try {
+      listener(connected);
+    } catch {
+      continue;
+    }
+  }
+}
 
 let merchantId: number | null = null;
 let socket: WebSocket | null = null;
@@ -91,6 +103,7 @@ async function connect(): Promise<void> {
 
     ws.onopen = () => {
       retryAttempt = 0;
+      emitStatus(true);
     };
 
     ws.onmessage = (message) => {
@@ -108,7 +121,10 @@ async function connect(): Promise<void> {
     ws.onerror = () => {};
 
     ws.onclose = () => {
-      if (socket === ws) socket = null;
+      if (socket === ws) {
+        socket = null;
+        emitStatus(false);
+      }
       scheduleReconnect();
     };
   } catch {
@@ -129,6 +145,7 @@ function handleOffline(): void {
   clearReconnectTimer();
   const ws = socket;
   socket = null;
+  if (ws) emitStatus(false);
   ws?.close();
 }
 
@@ -175,7 +192,19 @@ export function stopPosRealtime(): void {
 
   const ws = socket;
   socket = null;
+  if (ws) emitStatus(false);
   ws?.close();
+}
+
+export function isPosRealtimeConnected(): boolean {
+  return socket !== null && socket.readyState === WebSocket.OPEN;
+}
+
+export function subscribePosRealtimeStatus(listener: PosRealtimeStatusListener): () => void {
+  statusListeners.add(listener);
+  return () => {
+    statusListeners.delete(listener);
+  };
 }
 
 export function subscribePosRealtime(listener: PosRealtimeListener): () => void {

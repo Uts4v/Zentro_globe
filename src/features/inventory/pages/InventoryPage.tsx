@@ -1,7 +1,7 @@
 // src/features/inventory/pages/InventoryPage.tsx
 // Task-based Inventory. Navigation shows only what the acting role may use;
 // the backend enforces the same rules on every request.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
@@ -15,18 +15,13 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { useAuth } from "@/shared/lib/auth";
+
+
 import { ErrorBlock, ListSkeleton, errorMessage } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
-import {
-  InventoryProvider,
-  P,
-  useRootQuery,
-  type NavParams,
-  type View,
-} from "@/features/inventory/context";
+import { InventoryProvider, P, type NavParams, type View, useStaffToken } from "@/features/inventory/context";
+import { useInventoryRoot } from "@/features/inventory/hooks/useInventoryQueries";
 import { HomeScreen } from "@/features/inventory/screens/HomeScreen";
 import { StockScreen } from "@/features/inventory/screens/StockScreen";
 import { CountScreen } from "@/features/inventory/screens/CountScreen";
@@ -42,6 +37,7 @@ import { ReportsScreen } from "@/features/inventory/screens/ReportsScreen";
 import { ImportExportScreen } from "@/features/inventory/screens/ImportExportScreen";
 import { SettingsScreen } from "@/features/inventory/screens/SettingsScreen";
 import { SuppliersTab } from "@/features/inventory/screens/SuppliersScreen";
+import { InventoryNavigation } from "../components/InventoryNavigation";
 
 const VIEWS: View[] = [
   "home",
@@ -105,7 +101,7 @@ export function InventoryPage() {
   const sym = merchantProfile?.currency_symbol || "Rs";
   const search = useSearch({ strict: false }) as Search;
   const navigate = useNavigate();
-  const rootQuery = useRootQuery();
+  const rootQuery = useInventoryRoot(useStaffToken());
 
   const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "home";
   const params: NavParams = {
@@ -153,40 +149,17 @@ export function InventoryPage() {
   return (
     <InventoryProvider root={root} sym={sym} view={view} params={params} go={go}>
       <div className="space-y-6 pb-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <header className="workspace-heading">
           <div>
-            <p className="text-sm text-muted-foreground">{root.business_name}</p>
-            <h1 className="font-display text-3xl font-semibold text-foreground sm:text-4xl">
-              {copy.nav.title}
-            </h1>
+            <p className="workspace-kicker">Stock & purchasing</p>
+            <h1 className="workspace-title">{copy.nav.title}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Track stock, record changes, and manage suppliers.
+            </p>
           </div>
-        </div>
+        </header>
 
-        <nav aria-label={copy.nav.title} className="-mx-1 overflow-x-auto px-1">
-          <ul className="flex min-w-max gap-1.5 rounded-2xl border border-border bg-card p-1.5">
-            {nav.map((n) => {
-              const isActive = n.view === active;
-              return (
-                <li key={n.view}>
-                  <button
-                    type="button"
-                    aria-current={isActive ? "page" : undefined}
-                    onClick={() => go(n.view)}
-                    className={cn(
-                      "flex h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isActive
-                        ? "bg-primary text-primary-foreground shadow"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <n.icon className="h-4 w-4" aria-hidden="true" />
-                    {n.label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <InventoryNavigation nav={nav} active={active} go={go} />
 
         <div>
           {view === "home" && <HomeScreen />}

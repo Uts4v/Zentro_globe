@@ -28,6 +28,16 @@ Key facts (verified, `docker-compose.yml` + Dockerfiles):
 - **Celery → NOT currently daemonized in compose** — no `worker`/`beat` service. The compose
   file starts backend (HTTP/WS) + frontend + db + redis only. See `background.md`.
 
+## Dev Docker workflows (`docker-compose.dev.yml`)
+
+Separate dev compose with profiles for team workflows:
+
+- `--profile backend`: db + redis + backend dev target (`runserver` reload, bind-mounted `backend/`). Frontend dev runs on host at `:8080`.
+- `--profile frontend-host`: frontend dev target (Vite HMR, bind-mounted `src/`/`public/`) for backend developers running Django on host. Uses `host.docker.internal:8000` for SSR API access.
+- `--profile full`: db + redis + backend + frontend dev containers.
+
+Dev compose sets `DEBUG=True`, `SECURE_SSL_REDIRECT=False`, `CELERY_TASK_ALWAYS_EAGER=True`, localhost 8080 CORS/CSRF, and backend `/healthz/` healthcheck for frontend dependency ordering.
+
 ## Storage / media
 
 - `MEDIA_ROOT` + `useS3` toggle; `DEFAULT_FILE_STORAGE` s3 when `USE_S3_STORAGE=true`.

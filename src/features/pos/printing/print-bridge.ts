@@ -151,23 +151,60 @@ export async function bridgeInstallPrinter(target: {
   return body.queue?.name || target.name;
 }
 
+function toBase64(data: Uint8Array): string {
+  const bytes = new Uint8Array(data);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function makeJobId(doc: PrintDocType, printerId: string, explicit?: string): string {
+  if (explicit) return explicit;
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `zentro:${doc}:printer:${printerId}:${Date.now()}:${rand}`;
+}
+
+export type BridgePrintErrorCode =
+  | "PRINTER_NOT_FOUND"
+  | "PRINTER_UNREACHABLE"
+  | "PERMISSION_DENIED"
+  | "UNKNOWN_RESULT"
+  | "DUPLICATE_JOB"
+  | "INVALID_REQUEST"
+  | "PRINT_FAILED";
+
+export class BridgePrintError extends Error {
+  code?: BridgePrintErrorCode;
+  constructor(message: string, code?: BridgePrintErrorCode) {
+    super(message);
+    this.name = "BridgePrintError";
+    this.code = code;
+  }
+}
+
+function friendlyBridgeError(code?: string, fallback?: string): string {
+  switch (code) {
+    case "PRINTER_NOT_FOUND":
+      return "Printer not found. Check that it is powered on and connected, then search again.";
+    case "PRINTER_UNREACHABLE":
+      return "Could not reach network printer. Check power, Wi-Fi/LAN cable, and IP address.";
+    case "PERMISSION_DENIED":
+      return "OS refused printer access. Check printer permissions in System Settings.";
+    case "UNKNOWN_RESULT":
+      return "That ticket may have already printed (printer timed out). Check the printer before reprinting.";
+    default:
+      return fallback || "Print failed";
+  }
+}
+
 /** Send one encoded job to one printer through the bridge. */
 export async function bridgePrintJob(
   printer: PrinterConfig,
   data: Uint8Array,
   copies = 1,
+  jobId?: string,
 ): Promise<void> {
-  let base64: string;
-  const bytes = new Uint8Array(data);
-  if (typeof Buffer !== "undefined") {
-    // Node/SSR environments never reach here (printing is browser-only),
-    // but btoa rejects bytes > 255, so this is the safe general path.
-    base64 = Buffer.from(bytes).toString("base64");
-  } else {
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-    base64 = btoa(binary);
-  }
+  const base64 = toBase64(data);
 
   const res = await fetchWithTimeout(
     `${PRINT_BRIDGE_URL}/print`,
@@ -175,6 +212,7 @@ export async function bridgePrintJob(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        job_id: jobId,
         connection: printer.connection,
         address: printer.address,
         copies,
@@ -183,9 +221,17 @@ export async function bridgePrintJob(
     },
     20_000,
   );
-  const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  const body = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    duplicate?: boolean;
+    error_code?: BridgePrintErrorCode;
+    error?: string;
+  } | null;
   if (!res.ok || !body?.ok) {
-    throw new Error(body?.error || `bridge returned ${res.status}`);
+    throw new BridgePrintError(
+      friendlyBridgeError(body?.error_code, body?.error || `bridge returned ${res.status}`),
+      body?.error_code,
+    );
   }
 }
 
@@ -205,13 +251,13 @@ export interface DispatchResult {
 export interface PrintBackend {
   id: string;
   isAvailable(): Promise<boolean>;
-  print(printer: PrinterConfig, data: Uint8Array, copies?: number): Promise<void>;
+  print(printer: PrinterConfig, data: Uint8Array, copies?: number, jobId?: string): Promise<void>;
 }
 
 export const bridgeBackend: PrintBackend = {
   id: "bridge",
   isAvailable: () => bridgeStatus(),
-  print: (printer, data, copies) => bridgePrintJob(printer, data, copies),
+  print: (printer, data, copies, jobId) => bridgePrintJob(printer, data, copies, jobId),
 };
 
 /** Registered backends, tried in order. Add qzBackend here when needed. */
@@ -233,6 +279,7 @@ async function resolveBackend(): Promise<PrintBackend | null> {
 export async function dispatchPrint(
   doc: PrintDocType,
   encode: (paper: TicketPaper) => Uint8Array,
+  options?: { jobIdBase?: string },
 ): Promise<DispatchResult> {
   const settings = loadPrinterSettings();
   const targets = printersForDoc(settings, doc);
@@ -243,25 +290,33 @@ export async function dispatchPrint(
 
   const backend = await resolveBackend();
   if (!backend) {
-    toast.warning("Print bridge is offline — using the browser print dialog instead.");
+    toast.warning("Zentro Print Helper is not running — using browser print dialog.");
     return empty;
   }
 
   const sent: string[] = [];
-  const failed: Array<{ printer: string; error: string }> = [];
+  const failed: Array<{ printer: string; error: string; code?: BridgePrintErrorCode }> = [];
   for (const printer of targets) {
     try {
-      await backend.print(printer, encode(printer.paper));
+      const jobId = makeJobId(doc, printer.id, options?.jobIdBase ? `${options.jobIdBase}:printer:${printer.id}` : undefined);
+      await backend.print(printer, encode(printer.paper), 1, jobId);
       sent.push(printer.name);
     } catch (err) {
-      failed.push({ printer: printer.name, error: (err as Error).message });
+      const code = err instanceof BridgePrintError ? err.code : undefined;
+      failed.push({ printer: printer.name, error: (err as Error).message, code });
     }
   }
 
   if (failed.length > 0) {
     toast.error(
-      `Could not print on: ${failed.map((f) => f.printer).join(", ")} — ${failed[0].error}`,
+      `Could not print on: ${failed.map((f) => f.printer).join(", ")}. ${failed[0].error}`,
     );
+  }
+
+  // If the printer timed out mid-print (UNKNOWN_RESULT), do NOT auto-open the
+  // browser print dialog — the ticket may already be on paper.
+  if (sent.length === 0 && failed.some((f) => f.code === "UNKNOWN_RESULT")) {
+    return { mode: "bridge", sent, failed };
   }
 
   // Nothing made it to paper — let the caller's dialog path rescue the print.

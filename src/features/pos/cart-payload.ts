@@ -2,7 +2,7 @@
  * Pure cart → request payload mapping, kept free of runtime imports so it can
  * be unit-tested outside the browser. `store.ts` re-exports these.
  */
-import type { MenuSelection } from "@/lib/api/types";
+import type { MenuSelection } from "@/shared/types/api.types";
 import type { PosOrderItemPayload } from "./api";
 
 /**

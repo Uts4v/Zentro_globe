@@ -99,19 +99,7 @@ def db_browser(request):
     with connection.cursor() as cur:
         raw = connection.introspection.get_table_list(cur)
     for t in sorted(raw, key=lambda x: x.name.lower()):
-        try:
-            with connection.cursor() as cur:
-                cur.execute(f'SELECT COUNT(*) FROM "{t.name}"')
-                count = cur.fetchone()[0]
-        except Exception:
-            count = None
-        tables.append(
-            {
-                "name": t.name,
-                "type": t.type,
-                "count": count,
-            }
-        )
+        tables.append({"name": t.name, "type": t.type, "count": None})
     valid = {t["name"] for t in tables}
 
     current = request.GET.get("table", "")
@@ -121,23 +109,32 @@ def db_browser(request):
     columns, col_names, rows = [], [], []
     total, page = 0, 1
     pages = 1
+    table_error = None
     if current:
         try:
             columns = _table_columns(current)
             with connection.cursor() as cur:
-                cur.execute(
-                    f'SELECT COUNT(*) FROM "{current}"'
-                )
+                cur.execute(f'SELECT COUNT(*) FROM "{current}"')
                 total = cur.fetchone()[0]
+            # show count only for selected table (keeps page fast on large DBs)
+            for t in tables:
+                if t["name"] == current:
+                    t["count"] = total
+                    break
             pages = max(1, math.ceil(total / PER_PAGE))
-            page = max(1, min(int(request.GET.get("page", 1)), pages))
+            try:
+                page = int(request.GET.get("page", 1))
+            except (TypeError, ValueError):
+                page = 1
+            page = max(1, min(page, pages))
             offset = (page - 1) * PER_PAGE
             col_names, rows = _fetch_rows(
                 f'SELECT * FROM "{current}" LIMIT %s OFFSET %s',
                 [PER_PAGE, offset],
             )
         except Exception as exc:
-            columns, rows = [], []
+            table_error = f"{type(exc).__name__}: {exc}"
+            columns, col_names, rows = [], [], []
 
     sql = ""
     sql_cols, sql_rows, sql_error = [], [], None
@@ -159,7 +156,8 @@ def db_browser(request):
             "page": page,
             "pages": pages,
             "per_page": PER_PAGE,
-            "page_start": (page - 1) * PER_PAGE + 1,
+            "page_start": (page - 1) * PER_PAGE + 1 if total else 0,
+            "table_error": table_error,
             "sql": sql,
             "sql_cols": sql_cols,
             "sql_rows": sql_rows,

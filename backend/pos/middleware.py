@@ -55,6 +55,11 @@ RULES = [
     ("/api/pos/device", "pos.access", "settings.manage"),
     ("/api/pos/order", "pos.access", "orders.create"),
     ("/api/pos/staff-shift", ("pos.access", "kds.access"), ("pos.access", "kds.access")),
+    ("/api/pos/customers/", ("pos.access", "loyalty.access", "customers.manage"), ("pos.access", "loyalty.access", "customers.manage")),
+    ("/api/pos/loyalty/customers/", "loyalty.access", "loyalty.access"),
+    ("/api/pos/loyalty/punch-cards/punch/", "loyalty.access", "loyalty.access"),
+    ("/api/pos/loyalty/transactions/", ("pos.access", "loyalty.access", "rewards.manage"), "rewards.manage"),
+    ("/api/pos/loyalty/", ("pos.access", "loyalty.access", "rewards.manage"), ("pos.access", "loyalty.access", "rewards.manage")),
     ("/api/pos/", ("pos.access", "kds.access"), "pos.access"),
 
     # Orders & kitchen (marking items is kitchen work; setting areas up is not)
@@ -76,20 +81,29 @@ RULES = [
     # Business
     ("/api/merchants/analytics/", "reports.view", "reports.view"),
     ("/api/merchants/", ALLOW, "settings.manage"),
+    ("/api/subscriptions/catalog/", ALLOW, ALLOW),
+    ("/api/subscriptions/me/", ALLOW, "settings.manage"),
+    ("/api/subscriptions/", "settings.manage", "settings.manage"),
 
     # Customers, loyalty, offers
     ("/api/offers/pos/", "pos.access", "pos.access"),
     ("/api/offers/merchant/redeem/", ("pos.access", "customers.manage"), ("pos.access", "customers.manage")),
-    ("/api/offers/", "customers.manage", "customers.manage"),
-    ("/api/loyalty/punch-cards/confirm-proof/", ("pos.access", "customers.manage"), ("pos.access", "customers.manage")),
-    ("/api/loyalty/redemptions/", ("pos.access", "customers.manage"), ("pos.access", "customers.manage")),
-    ("/api/loyalty/", "customers.manage", "customers.manage"),
+    ("/api/offers/", ("customers.manage", "rewards.manage"), ("customers.manage", "rewards.manage")),
+    ("/api/loyalty/punch-cards/confirm-proof/", ("pos.access", "customers.manage", "rewards.manage"), ("pos.access", "customers.manage", "rewards.manage")),
+    ("/api/loyalty/redemptions/", ("pos.access", "customers.manage", "rewards.manage"), ("pos.access", "customers.manage", "rewards.manage")),
+    ("/api/loyalty/", ("loyalty.access", "rewards.manage", "customers.manage"), ("rewards.manage", "customers.manage")),
 
     ("/api/ai/", "reports.view", "reports.view"),
 ]
 
 # Reachable even with an expired token, so a stuck device can recover.
-_NO_TOKEN_CHECK = ("/api/auth/", "/api/pos/staff/", "/api/inventory/staff/")
+_NO_TOKEN_CHECK = (
+    "/api/auth/",
+    "/api/pos/auth/login/",
+    "/api/pos/auth/staff-login/",
+    "/api/pos/staff/",
+    "/api/inventory/staff/",
+)
 
 
 def required_permission(path: str, method: str):

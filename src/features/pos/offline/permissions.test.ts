@@ -23,6 +23,7 @@ test("every other POS screen is blocked", () => {
   const blocked = [
     "/pos/preparation",
     "/pos/preparation/3",
+    "/pos/loyalty",
     "/pos/conflicts",
     "/pos/tables",
     "/pos/accounts",

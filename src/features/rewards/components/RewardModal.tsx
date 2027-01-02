@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { Reward, MenuItem } from "@/lib/api";
-import { Modal, FL, inputCls } from "@/components/LoyaltyShared";
+import { Reward, MenuItem } from "@/shared/types/api.types";
+import { FL, inputCls } from "@/shared/components/LoyaltyShared";
+import { MerchantModal } from "@/shared/components/MerchantModal";
 
 const STICKERS = ["🥤", "🍰", "🎂", "☕", "🧋", "🍩", "🍦", "🧁", "🍪", "🍫", "🍕", "🎁"];
 
@@ -25,7 +26,12 @@ export function RewardModal({
   const [linkedItem, setLinkedItem] = useState(String(initial?.linked_menu_item ?? ""));
   const stickerOptions = STICKERS.includes(emoji) ? STICKERS : [...STICKERS, emoji];
   return (
-    <Modal title={initial ? "Edit reward" : "New reward"} onClose={onClose}>
+    <MerchantModal
+      isOpen
+      title={initial ? "Edit reward" : "New reward"}
+      size="max-w-md"
+      onClose={onClose}
+    >
       <div className="space-y-3">
         <FL label="Reward name">
           <input
@@ -123,12 +129,12 @@ export function RewardModal({
               })
             }
             disabled={saving || !name.trim()}
-            className="h-10 flex-1 rounded-2xl bg-ink text-sm font-medium text-primary-foreground disabled:opacity-50"
+            className="h-10 flex-1 rounded-2xl bg-ink-contrast text-sm font-medium text-primary-foreground disabled:opacity-50"
           >
             {saving ? "Saving…" : initial ? "Save changes" : "Create"}
           </button>
         </div>
       </div>
-    </Modal>
+    </MerchantModal>
   );
 }

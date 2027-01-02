@@ -228,6 +228,7 @@ class MissionViewSerializer(serializers.Serializer):
     is_completed = serializers.BooleanField()
     mission_type = serializers.CharField()
     merchant_name = serializers.CharField(default="")
+    currency_symbol = serializers.CharField(default="Rs")
 
 
 class RewardSerializer(serializers.ModelSerializer):

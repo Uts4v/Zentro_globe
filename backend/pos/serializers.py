@@ -241,6 +241,7 @@ class PosPaymentSerializer(serializers.ModelSerializer):
 
 class CreatePaymentSerializer(serializers.Serializer):
     order_id = serializers.UUIDField()
+    expected_order_version = serializers.IntegerField(required=False, min_value=0)
     shift_id = serializers.UUIDField()
     worker_id = serializers.UUIDField()
     device_id = serializers.UUIDField()
@@ -268,6 +269,7 @@ class SplitPaymentItemSerializer(serializers.Serializer):
 
 class CreateSplitPaymentSerializer(serializers.Serializer):
     order_id = serializers.UUIDField()
+    expected_order_version = serializers.IntegerField(required=False, min_value=0)
     shift_id = serializers.UUIDField()
     worker_id = serializers.UUIDField()
     device_id = serializers.UUIDField()
@@ -511,6 +513,10 @@ class PosSettingsSerializer(serializers.Serializer):
     payment_method_labels = serializers.DictField(
         required=False,
         help_text='Display overrides, e.g. {"bank_qr": "Fonepay QR"}.',
+    )
+    payment_qrs = serializers.ListField(
+        child=serializers.DictField(), required=False,
+        help_text='Resolved list of enabled merchant payment QRs.',
     )
     payment_qr = serializers.DictField(required=False, allow_null=True)
 

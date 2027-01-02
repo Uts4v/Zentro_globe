@@ -1,11 +1,14 @@
 // src/features/inventory/screens/SettingsScreen.tsx
 // Keep settings simple: three safety switches, places, categories, audit.
 import { useState } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check, Loader2, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
-import { inventoryApi, type InventorySettings } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import {
+  inventoryApi,
+  type InventorySettings,
+} from "@/features/inventory/api/inventory";
+import { Button } from "@/shared/components/ui/button";
 import {
   ConfirmDialog,
   ErrorBlock,
@@ -17,7 +20,10 @@ import {
   inputCls,
 } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
-import { P, QK, useCategories, useInventory, useLocations } from "@/features/inventory/context";
+import { P, useInventory } from "@/features/inventory/context";
+import { useCategories, useLocations } from "@/features/inventory/hooks/useInventoryQueries";
+import { QK } from "@/features/inventory/hooks/query-keys";
+import { useInventorySettings, useInventoryAudit } from "../hooks/useInventoryQueries";
 
 const s = copy.settings;
 
@@ -237,22 +243,12 @@ function NameList({
 export function SettingsScreen() {
   const { can, go, refresh } = useInventory();
   const qc = useQueryClient();
-  const settings = useQuery({
-    queryKey: ["inventory", "settings"],
-    queryFn: inventoryApi.settings,
-    enabled: can(P.MANAGE_SETTINGS),
-  });
+  const settings = useInventorySettings(can(P.MANAGE_SETTINGS));
   const locations = useLocations();
   const categories = useCategories();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const audit = useInfiniteQuery({
-    queryKey: ["inventory", "audit"],
-    queryFn: ({ pageParam }) => inventoryApi.audit({ page: pageParam, page_size: 20 }),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next ?? undefined,
-    enabled: can(P.MANAGE_SETTINGS),
-  });
+  const audit = useInventoryAudit(can(P.MANAGE_SETTINGS));
 
   async function update(patch: Partial<InventorySettings>) {
     setSaving(true);

@@ -1,7 +1,6 @@
-import "./lib/error-capture";
-
-import { consumeLastCapturedError } from "./lib/error-capture";
-import { renderErrorPage } from "./lib/error-page";
+import "./shared/lib/error-capture";
+import { consumeLastCapturedError } from "./shared/lib/error-capture";
+import { renderErrorPage } from "./shared/lib/error-page";
 import { rewriteManifestLink } from "./features/pwa/pos-manifest";
 
 type ServerEntry = {
@@ -49,11 +48,18 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
     (typeof process !== "undefined" &&
       (process.env.DJANGO_API_BASE_URL || process.env.VITE_DJANGO_API_BASE_URL)) ||
     "";
-  const googleClientId =
+  const rawGoogleClientId =
     (typeof process !== "undefined" &&
       (process.env.VITE_GOOGLE_CLIENT_ID ||
         process.env.GOOGLE_CLIENT_ID ||
+        process.env.GOOGLE_OAUTH_CLIENT_ID ||
         process.env.GOOGLE_OAUTH_CLIENT_IDS)) ||
+    "";
+  // Backend accepts a comma-separated list; the frontend needs a single client ID.
+  const googleClientId = rawGoogleClientId.split(",")[0]?.trim() || "";
+  const web3FormsKey =
+    (typeof process !== "undefined" &&
+      (process.env.VITE_WEB3FORMS_ACCESS_KEY || process.env.WEB3FORMS_ACCESS_KEY)) ||
     "";
 
   const headers = new Headers(response.headers);
@@ -67,6 +73,9 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
   }
   if (googleClientId) {
     scripts += `<script>window.__GOOGLE_CLIENT_ID__=${JSON.stringify(googleClientId.trim())};</script>`;
+  }
+  if (web3FormsKey.trim()) {
+    scripts += `<script>window.__WEB3FORMS_ACCESS_KEY__=${JSON.stringify(web3FormsKey.trim())};</script>`;
   }
 
   // A staff member installs the terminal from /pos, which serves its own
@@ -82,12 +91,26 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
   });
 }
 
+function withServiceWorkerHeaders(request: Request, response: Response): Response {
+  const { pathname } = new URL(request.url);
+  if (pathname !== "/service-worker.js") return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+  headers.set("Service-Worker-Allowed", "/");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       let response = await handler.fetch(request, env, ctx);
       response = await injectRuntimeConfig(response, request);
+      response = withServiceWorkerHeaders(request, response);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);

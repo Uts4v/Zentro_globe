@@ -133,7 +133,7 @@ All customer screens live under the logged-in app (`/`, `/customer/*`, `/loyalty
 
 - Home dashboard (route `src/routes/index.tsx`)
 - `/customer/merchants` (joined merchants)
-- `/stores` and `/map` (public discovery; map uses Leaflet + `react-leaflet`)
+- `/stores` and `/map` (public discovery; map uses MapLibre GL JS via `react-map-gl`)
 
 **How it works:** public endpoints list approved merchants, searchable, with nearby-search by lat/long (`/api/merchants/nearby/`).
 

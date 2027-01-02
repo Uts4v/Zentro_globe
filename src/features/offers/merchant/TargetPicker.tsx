@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Search } from "lucide-react";
-import type { MenuCategory, MenuItem } from "@/lib/api";
+import type { MenuCategory, MenuItem } from "@/shared/types/api.types";
 
 export interface TargetRef {
   menu_item?: number;
@@ -56,7 +56,7 @@ export function TargetPicker({
               type="button"
               key={c.id}
               onClick={() => toggle(t)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? "bg-ink text-primary-foreground" : "bg-mist text-foreground"}`}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? "bg-ink-contrast text-primary-foreground" : "bg-mist text-foreground"}`}
             >
               {on && <Check className="mr-1 inline h-3 w-3" />}
               {c.emoji} {c.name} <span className="opacity-60">(whole category)</span>

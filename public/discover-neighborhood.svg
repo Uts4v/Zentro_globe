@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" fill="none">
+  <defs>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#82bdb0"/><stop offset="1" stop-color="#c5e4cb"/>
+    </linearGradient>
+    <linearGradient id="pin" x2=".65" y2="1">
+      <stop stop-color="#22935a"/><stop offset="1" stop-color="#005039"/>
+    </linearGradient>
+    <pattern id="windows" width="15" height="19" patternUnits="userSpaceOnUse">
+      <path fill="#397f70" d="M0 0h7v11H0z"/>
+    </pattern>
+    <pattern id="awning" width="24" height="28" patternUnits="userSpaceOnUse">
+      <path fill="#f7f1db" d="M0 0h24v19H0z"/>
+      <path fill="#e6724c" d="M0 0h12v19a6 6 0 0 1-12 0z"/>
+      <path fill="#fff5de" d="M12 0h12v19a6 6 0 0 1-12 0z"/>
+    </pattern>
+    <g id="tree">
+      <path fill="#52966b" d="M0 0c-20 0-20-18-13-31C-9-39-10-60 0-60s10 21 14 31C20-14 20 0 0 0"/>
+      <path fill="#32805e" d="M0-60C10-60 10-39 14-29 20-14 20 0 0 0Z"/>
+      <path stroke="#185742" stroke-width="2" d="M0-39v54M0-10l9-12M0-18l-6-9"/>
+    </g>
+    <g id="shrub">
+      <path fill="#185744" d="M0 0c-3-13 9-24 21-19 4-24 37-24 40 1 9-13 31-5 31 18Z"/>
+      <path stroke="#68a878" stroke-width="1.7" stroke-linecap="round" d="m23-4-4-8m12 7 1-13m13 11 6-8M8-5l-2-3m54 3 5-4"/>
+    </g>
+    <g id="roof">
+      <path fill="#184e43" d="M0 0Q32-4 49-21h12Q78-4 110 0l-8 6H8Z"/>
+      <path stroke="#4e9072" stroke-width="2" d="M0 0q55 7 110 0"/>
+      <path fill="#113d38" d="M12 6h86l-8 5H21z"/>
+    </g>
+  </defs>
+
+  <!-- Distant valley -->
+  <circle cx="329" cy="78" r="46" fill="#ffd383"/>
+  <path fill="#fffdf1" d="M141 70q4-12 21-10 12-31 34-5 13-5 17 7 18-2 22 8Zm320-21q5-10 20-8 19-33 37-3 16-4 25 11Z"/>
+  <path fill="url(#ridge)" d="m22 170 101-57 21 3 24-23 21 7 49-48 16 15 11-2 25 25 12-7 19 16 45-49 24 16 36-39 32 35 13-10 72 56 34-27 63 34v105H22Z"/>
+  <path fill="#fffff0" d="m201 88 37-36 16 15 11-2 25 25-31-14-6 7-18-14-10 13-5-3zm179-29 10 7 36-39 32 35 13-10 24 19-24-8-9 12-24-17-3 11-12-23-24 29zm-33 12 19-21 17 12-17-4Z"/>
+  <path fill="#79b49b" d="M50 170q67-2 113-42 17-14 43-13 75-4 125-22 41 34 80 23 99-24 129-15 47-19 100-46v165H50Z"/>
+  <path fill="#549880" d="M0 220q50-10 109-54 71-53 169-23 34 2 78-12 104-41 199 2l85-33v120Z"/>
+  <g stroke="#215b4d" stroke-width="2" stroke-linecap="round">
+    <path d="M253 36q7-1 10 5 2-8 9-9m8-8q5 0 7 4 1-5 7-6m199 52q6-1 9 4 2-6 7-6"/>
+  </g>
+
+  <!-- Pagoda and buildings along the street -->
+  <path fill="#f4ae68" d="M177 123h43v84h-43zm4-21h34v25h-34zm6-17h22v19h-22z"/>
+  <path stroke="#a75a39" stroke-width="5" d="M187 122v86m10-86v86m11-86v86m-16-104v25m11-25v25"/>
+  <use href="#roof" transform="translate(166 87) scale(.58)"/>
+  <use href="#roof" transform="translate(154 109) scale(.8)"/>
+  <use href="#roof" x="143" y="135"/>
+  <path fill="#174a40" d="m193 76 5-19 5 19z"/>
+  <circle cx="198" cy="62" r="3" fill="#f7ba56"/>
+  <path fill="#f5d599" d="M239 146h51v74h-51zm38-25h63v99h-63z"/>
+  <path fill="#f4b174" d="M315 138h50v82h-50z"/>
+  <path fill="url(#windows)" d="M249 152h41v49h-41zm36-23h24v70h-24zm38 16h33v60h-33z"/>
+  <path fill="#256656" d="M273 118h72v6h-72zm-38 25h45v5h-45zm76-8h57v5h-57z"/>
+  <use href="#tree" transform="translate(129 207) scale(1.2)"/>
+  <use href="#tree" transform="translate(161 217) scale(1.55)"/>
+  <use href="#tree" transform="translate(252 206) scale(.85)"/>
+  <use href="#shrub" x="76" y="223"/>
+  <use href="#shrub" transform="translate(153 223) scale(1.45)"/>
+  <path fill="#eec581" d="M242 221q72-31 164-28h144v28Z"/>
+  <path fill="#fff1c4" d="M281 221q47-22 142-25-62 8-88 25Z"/>
+
+  <!-- Corner coffee shop -->
+  <path fill="#e8a15d" d="M395 104h164v99H395z"/>
+  <path fill="#ffdda1" d="M396 103h134v100H396z"/>
+  <path fill="#11493e" d="M402 79h121v39H402z"/>
+  <path fill="#0b3934" d="M523 79h26v38h-26z"/>
+  <path fill="#27725a" d="M392 75h164v7H392z"/>
+  <g stroke="#fff1ce" stroke-width="2.6" stroke-linecap="round">
+    <path d="M451 95h19c0 12-19 12-19 0Zm20 0h2a3 3 0 0 1-3 6m-20 6h22"/>
+    <path d="M457 90q-3-2 0-5m6 5q-3-2 0-5" stroke-width="1.5"/>
+  </g>
+  <path fill="#165349" d="M406 132h64v60h-64zm73 0h39v71h-39zm55 0h19v59h-19z"/>
+  <path fill="#529281" d="M410 137h26v45h-26zm30 0h26v45h-26zm43 0h31v58h-31z"/>
+  <path fill="#80b8a0" d="M410 137h26l-26 33zm30 0h26l-26 33zm43 0h31l-31 38z"/>
+  <path stroke="#154738" stroke-width="2" d="M421 132v17m31-17v17"/>
+  <path fill="#ffe3a2" d="M414 152a7 7 0 0 1 14 0Zm31 0a7 7 0 0 1 14 0Z"/>
+  <circle cx="508" cy="167" r="2" fill="#ffde87"/>
+  <path fill="#ba563e" d="m523 112 20 19v6h24l-14-25Z"/>
+  <path fill="url(#awning)" transform="translate(384 112)" d="M13 0h126l17 19v9H0v-9Z"/>
+  <path fill="#114639" d="M393 200h169v6H393z"/>
+  <use href="#tree" transform="translate(377 189) scale(1.2)"/>
+  <use href="#tree" transform="translate(588 188) scale(1.95)"/>
+  <use href="#tree" transform="translate(629 196) scale(1.42)"/>
+  <use href="#shrub" transform="translate(338 202) scale(.85)"/>
+  <use href="#shrub" transform="translate(521 207) scale(1.36)"/>
+  <use href="#shrub" transform="translate(431 243) scale(1.35)"/>
+  <path fill="#347957" d="M514 220c14-21 39-28 62-17 2-28 55-31 65-10v27Z"/>
+
+  <!-- Location marker -->
+  <ellipse cx="330" cy="116" rx="19" ry="4" fill="#1b5a43" opacity=".28"/>
+  <path fill="url(#pin)" stroke="#f4ffed" stroke-width="3" d="M330 111c-4-4-32-34-32-55a32 32 0 0 1 64 0c0 21-28 51-32 55Z"/>
+  <circle cx="330" cy="56" r="13" fill="#f3fae8"/>
+</svg>

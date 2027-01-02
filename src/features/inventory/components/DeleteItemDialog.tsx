@@ -4,7 +4,10 @@
 // kept. Remaining stock is removed with a recorded fix, never silently.
 import { useState } from "react";
 import { toast } from "sonner";
-import { inventoryApi, type InventoryItem } from "@/lib/api";
+import {
+  inventoryApi,
+  type InventoryItem,
+} from "@/features/inventory/api/inventory";
 import { ConfirmDialog, errorMessage, formatQty } from "@/features/inventory/components/bits";
 import { copy } from "@/features/inventory/copy";
 import { P, useInventory } from "@/features/inventory/context";
@@ -57,17 +60,19 @@ export function DeleteItemDialog({
       onConfirm={confirm}
       body={
         <>
-          <p>{c.withHistory}</p>
+          <span className="block">{c.withHistory}</span>
           {hasStock && item && (
-            <p className="font-medium text-foreground">
+            <span className="block font-medium text-foreground">
               {c.stockLeft(formatQty(stock), item.base_unit_code)}
-            </p>
+            </span>
           )}
-          {blocked && <p className="font-medium text-danger">{copy.common.noPermission}</p>}
+          {blocked && (
+            <span className="block font-medium text-danger">{copy.common.noPermission}</span>
+          )}
           {error && (
-            <p role="alert" className="font-medium text-danger">
+            <span role="alert" className="block font-medium text-danger">
               {error}
-            </p>
+            </span>
           )}
         </>
       }

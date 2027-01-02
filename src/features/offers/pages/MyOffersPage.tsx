@@ -1,35 +1,18 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "@tanstack/react-router";
-import { CircleCheck, Clock3, Compass, Ticket, TicketCheck, WifiOff } from "lucide-react";
-import { MobileShell, TopBar } from "@/components/MobileShell";
-import { cn } from "@/lib/utils";
-import type { OfferClaim } from "@/lib/api/offers";
+
+import { TicketCheck } from "lucide-react";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
+import { cn } from "@/shared/lib/utils";
+import type { OfferClaim } from "@/features/offers/api/offers";
 import { VoucherModal } from "../components/VoucherModal";
-import { WalletCard } from "../components/WalletCard";
-import { OfferEmptyState, WalletCardSkeleton } from "../components/OfferStates";
+
+
 import { isEndingSoon } from "../lib/format";
-import { useMyOffers, type WalletTab } from "../lib/hooks";
-import { btnPrimary, microLabel } from "../lib/ui";
-
-const TABS: Array<{ key: WalletTab; label: string }> = [
-  { key: "available", label: "Available" },
-  { key: "used", label: "Used" },
-  { key: "expired", label: "Expired" },
-];
-
-const EMPTY: Record<WalletTab, { icon: typeof Ticket; title: string; body: string }> = {
-  available: {
-    icon: Ticket,
-    title: "No saved offers yet.",
-    body: "Discover nearby deals and save your favorites.",
-  },
-  used: {
-    icon: CircleCheck,
-    title: "No offers used yet.",
-    body: "Vouchers you redeem show up here.",
-  },
-  expired: { icon: Clock3, title: "No expired offers.", body: "Nice, nothing has slipped away." },
-};
+import { useMyOffers, type WalletTab } from "../hooks/useOffers";
+import { microLabel } from "../lib/ui";
+import { VoucherTabList } from "../components/VoucherTabList";
+import { VoucherResults } from "../components/VoucherResults";
+import { TABS } from "../components/MyOffersPresentation";
 
 export function MyOffersPage() {
   const [tab, setTab] = useState<WalletTab>("available");
@@ -90,97 +73,16 @@ export function MyOffersPage() {
         </div>
 
         {/* Segmented tabs */}
-        <div
-          role="tablist"
-          aria-label="Voucher status"
-          className="mt-5 grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1 sm:max-w-md"
-        >
-          {TABS.map((t, i) => {
-            const selected = tab === t.key;
-            const count = queries[t.key].data?.length;
-            return (
-              <button
-                key={t.key}
-                ref={(el) => {
-                  tabRefs.current[i] = el;
-                }}
-                id={`wallet-tab-${t.key}`}
-                role="tab"
-                type="button"
-                aria-selected={selected}
-                aria-controls="wallet-panel"
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setTab(t.key)}
-                onKeyDown={(e) => onTabKey(e, i)}
-                className={cn(
-                  "flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t.label}
-                {count !== undefined && (
-                  <span className={cn("tabular-nums", selected ? "opacity-90" : "opacity-70")}>
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <VoucherTabList
+          tab={tab}
+          queries={queries}
+          tabRefs={tabRefs}
+          setTab={setTab}
+          onTabKey={onTabKey}
+        />
       </div>
 
-      <section
-        id="wallet-panel"
-        role="tabpanel"
-        aria-labelledby={`wallet-tab-${tab}`}
-        className="mt-5 px-5 pb-10 sm:px-6 lg:max-w-5xl lg:px-8"
-      >
-        {current.isLoading && (
-          <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-            {Array.from({ length: 3 }, (_, i) => (
-              <WalletCardSkeleton key={i} />
-            ))}
-          </div>
-        )}
-
-        {current.isError && (
-          <OfferEmptyState
-            icon={WifiOff}
-            title="We couldn't load your offers."
-            body="Check your connection and try again."
-            action={
-              <button type="button" onClick={() => current.refetch()} className={btnPrimary}>
-                Try again
-              </button>
-            }
-          />
-        )}
-
-        {current.data?.length === 0 && (
-          <OfferEmptyState
-            icon={EMPTY[tab].icon}
-            title={EMPTY[tab].title}
-            body={EMPTY[tab].body}
-            action={
-              tab === "available" ? (
-                <Link to="/offers" className={btnPrimary}>
-                  <Compass className="h-4 w-4" aria-hidden="true" /> Explore offers
-                </Link>
-              ) : undefined
-            }
-          />
-        )}
-
-        {current.data && current.data.length > 0 && (
-          <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-            {current.data.map((claim) => (
-              <WalletCard key={claim.id} claim={claim} onOpen={() => setOpen(claim)} />
-            ))}
-          </div>
-        )}
-      </section>
+      <VoucherResults tab={tab} current={current} setOpen={setOpen} />
 
       {open && <VoucherModal claim={open} onClose={() => setOpen(null)} />}
     </MobileShell>

@@ -2,8 +2,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { toast } from "sonner";
 import { usePosStore } from "@/features/pos/store";
-import { playOrderChime } from "@/lib/audio";
-import { getWsToken } from "@/lib/ws";
+import { playOrderChime } from "@/shared/lib/audio";
+import { DJANGO_BASE } from "@/shared/lib/django-api-base";
+import { getWsToken } from "@/shared/lib/ws";
 import {
   useAreaOrders,
   usePreparationAreas,
@@ -11,26 +12,11 @@ import {
   useActiveStaffShift,
   useOpenStaffShift,
   useCloseStaffShift,
-} from "../hooks";
-import type { PreparationOrder } from "../types";
+} from "../hooks/usePreparation";
+import { PreparationOrderCard } from "../components/PreparationOrderCard";
 
 interface Props {
   areaId: number;
-}
-
-function formatElapsed(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  if (m < 60) return `${m}m ${s}s`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
-}
-
-function getElapsedClass(seconds: number): string {
-  if (seconds > 600) return "text-destructive font-bold"; // >10 min
-  if (seconds > 300) return "text-destructive font-semibold"; // >5 min
-  return "text-muted-foreground";
 }
 
 function formatShiftTime(iso: string): string {
@@ -38,195 +24,17 @@ function formatShiftTime(iso: string): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function OrderCard({
-  order,
-  areaId,
-  onAction,
-  isPending,
-}: {
-  order: PreparationOrder;
-  areaId: number;
-  onAction: (action: "start" | "ready" | "cancel", orderId: number) => void;
-  isPending: boolean;
-}) {
-  const statusColor = {
-    pending: "border-l-4 border-yellow-400",
-    preparing: "border-l-4 border-blue-500",
-    ready: "border-l-4 border-green-500",
-    cancelled: "border-l-4 border-red-400 opacity-50",
-  };
-
-  return (
-    <div
-      className={`bg-card rounded-2xl border border-border p-4 ${statusColor[order.area_status] ?? ""} ${
-        order.area_status === "ready" ? "bg-success/10" : ""
-      }`}
-    >
-      {/* Header */}
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <div className="numeric text-2xl font-bold tracking-tight">
-            Order {order.order_number}
-          </div>
-          <div className="mt-0.5 text-base font-semibold text-foreground">
-            {order.table_name
-              ? order.table_name
-              : order.fulfillment_type === "pickup"
-                ? "Pickup"
-                : "Dine-in"}
-            {order.customer_name && (
-              <span className="ml-2 font-medium text-muted-foreground">
-                · {order.customer_name}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="text-right">
-          <div className={`numeric text-base ${getElapsedClass(order.elapsed_seconds)}`}>
-            {formatElapsed(order.elapsed_seconds)}
-          </div>
-          {order.payment_status !== "paid" && order.payment_status !== "unpaid" && (
-            <div className="text-[13px] font-semibold capitalize text-destructive">
-              {order.payment_status}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Items */}
-      <div className="space-y-1 mb-3">
-        {order.items.map((item) => {
-          const modifiers = item.modifiers ?? [];
-          const instructions = item.special_instructions || item.notes;
-          return (
-            <div
-              key={item.id}
-              className={`py-1 ${
-                item.preparation_status === "ready"
-                  ? "line-through text-gray-400"
-                  : item.preparation_status === "preparing"
-                    ? "text-blue-700"
-                    : ""
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-lg">
-                  <span className="font-bold">{item.quantity}×</span>{" "}
-                  <span className="font-semibold">{item.name}</span>
-                  {item.variant_name && (
-                    <span className="ml-1 font-medium text-gray-500">({item.variant_name})</span>
-                  )}
-                </span>
-                <span className="text-xs text-gray-400">
-                  {item.preparation_status === "preparing" ? (
-                    item.started_by ? (
-                      <span className="text-blue-500">Prep: {item.started_by}</span>
-                    ) : (
-                      "Prep..."
-                    )
-                  ) : item.preparation_status === "ready" ? (
-                    item.ready_by ? (
-                      <span className="text-green-600">✓ {item.ready_by}</span>
-                    ) : (
-                      "✓"
-                    )
-                  ) : (
-                    ""
-                  )}
-                </span>
-              </div>
-
-              {/* Add-ons: the kitchen needs these, the price does not. */}
-              {modifiers.length > 0 && (
-                <ul className="ml-6 mt-0.5 space-y-0.5">
-                  {modifiers.map((mod, idx) => (
-                    <li key={`${item.id}-mod-${idx}`} className="text-sm text-gray-600">
-                      + {mod.option_name}
-                      {mod.group_name ? (
-                        <span className="text-gray-400"> ({mod.group_name})</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {instructions && (
-                <p className="ml-6 mt-0.5 text-sm font-medium italic text-amber-700">
-                  {instructions}
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Notes */}
-      {order.notes && (
-        <div className="text-xs text-muted-foreground italic mb-3 bg-warning/10 p-2 rounded">
-          {order.notes}
-        </div>
-      )}
-
-      {/* Actions */}
-      <div className="flex gap-2">
-        {order.area_status === "pending" && (
-          <>
-            <button
-              onClick={() => onAction("start", order.id)}
-              disabled={isPending}
-              className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-            >
-              Start Preparing
-            </button>
-            <button
-              onClick={() => onAction("cancel", order.id)}
-              disabled={isPending}
-              aria-label="Cancel item"
-              className="flex h-10 w-10 items-center justify-center border border-destructive/40 text-destructive rounded-lg text-sm hover:bg-destructive/10 disabled:opacity-50"
-            >
-              ✕
-            </button>
-          </>
-        )}
-        {order.area_status === "preparing" && (
-          <>
-            <button
-              onClick={() => onAction("ready", order.id)}
-              disabled={isPending}
-              className="flex-1 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50"
-            >
-              Mark Ready
-            </button>
-            <button
-              onClick={() => onAction("cancel", order.id)}
-              disabled={isPending}
-              aria-label="Cancel item"
-              className="flex h-10 w-10 items-center justify-center border border-destructive/40 text-destructive rounded-lg text-sm hover:bg-destructive/10 disabled:opacity-50"
-            >
-              ✕
-            </button>
-          </>
-        )}
-        {order.area_status === "ready" && (
-          <div className="flex-1 h-10 flex items-center justify-center bg-success/15 text-success rounded-lg text-sm font-medium text-center">
-            Ready ✓
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function PreparationAreaScreen({ areaId }: Props) {
   const worker = usePosStore((s) => s.currentWorker);
   const device = usePosStore((s) => s.device);
   const { data: areas = [] } = usePreparationAreas();
   const [viewStatus, setViewStatus] = useState<"active" | "ready" | "all">("active");
+  const [wsConnected, setWsConnected] = useState(false);
 
   const { data: activeShiftData } = useActiveStaffShift(worker?.id ?? null);
   const activeShift = activeShiftData?.shift ?? null;
 
-  const { data, isLoading, refetch } = useAreaOrders(areaId, viewStatus, worker?.id);
+  const { data, isLoading, refetch } = useAreaOrders(areaId, viewStatus, worker?.id, wsConnected);
   const actionMutation = usePreparationAction();
   const openShiftMutation = useOpenStaffShift();
   const closeShiftMutation = useCloseStaffShift();
@@ -248,32 +56,100 @@ export default function PreparationAreaScreen({ areaId }: Props) {
     prevOrderCount.current = data.orders.length;
   }, [data]);
 
-  // WebSocket connection
+  // WebSocket connection (derives wss:// from DJANGO_BASE in production, with auto-reconnect)
   useEffect(() => {
-    const wsBase = (import.meta.env.VITE_WS_URL as string | undefined) || "ws://127.0.0.1:8000";
     const merchant = usePosStore.getState().merchant;
     if (!merchant) return;
 
+    const configuredWsBase = import.meta.env.VITE_WS_URL as string | undefined;
+    const buildWsUrl = (token: string) => {
+      if (configuredWsBase) {
+        const url = new URL(`/ws/preparation/${merchant.id}/${areaId}/`, configuredWsBase);
+        url.searchParams.set("token", token);
+        return url.toString();
+      }
+      const apiBase = new URL(DJANGO_BASE, window.location.href);
+      const url = new URL(`/ws/preparation/${merchant.id}/${areaId}/`, apiBase);
+      url.protocol = apiBase.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("token", token);
+      return url.toString();
+    };
+
     let ws: WebSocket | undefined;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryAttempt = 0;
     let cancelled = false;
 
-    getWsToken()
-      .then((token) => {
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer !== null) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const delay = Math.min(30_000, 1_000 * 2 ** retryAttempt);
+      retryAttempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, delay);
+    };
+
+    const connect = async () => {
+      if (cancelled) return;
+      try {
+        const token = await getWsToken();
         if (cancelled) return;
-        ws = new WebSocket(`${wsBase}/ws/preparation/${merchant.id}/${areaId}/?token=${token}`);
-        ws.onmessage = () => {
-          refetch();
+        const socket = new WebSocket(buildWsUrl(token));
+        ws = socket;
+        socket.onopen = () => {
+          if (cancelled) return;
+          retryAttempt = 0;
+          setWsConnected(true);
+          void refetch();
         };
-        ws.onerror = () => {
+        socket.onmessage = () => {
+          void refetch();
+        };
+        socket.onerror = () => {
           // Fall back to polling (already configured in useAreaOrders)
         };
-      })
-      .catch(() => {
-        // Fall back to polling (already configured in useAreaOrders)
-      });
+        socket.onclose = () => {
+          if (ws === socket) ws = undefined;
+          if (!cancelled) {
+            setWsConnected(false);
+            scheduleReconnect();
+          }
+        };
+      } catch {
+        if (!cancelled) {
+          setWsConnected(false);
+          scheduleReconnect();
+        }
+      }
+    };
+
+    const onOnlineOrVisible = () => {
+      if (cancelled || !navigator.onLine) return;
+      if (document.visibilityState !== "visible") return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        retryAttempt = 0;
+        if (reconnectTimer !== null) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        void connect();
+      } else {
+        void refetch();
+      }
+    };
+
+    void connect();
+    window.addEventListener("online", onOnlineOrVisible);
+    document.addEventListener("visibilitychange", onOnlineOrVisible);
 
     return () => {
       cancelled = true;
+      setWsConnected(false);
+      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+      window.removeEventListener("online", onOnlineOrVisible);
+      document.removeEventListener("visibilitychange", onOnlineOrVisible);
       ws?.close();
     };
   }, [areaId, refetch]);
@@ -421,7 +297,7 @@ export default function PreparationAreaScreen({ areaId }: Props) {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {orders.map((order) => (
-              <OrderCard
+              <PreparationOrderCard
                 key={order.id}
                 order={order}
                 areaId={areaId}

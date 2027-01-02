@@ -2,7 +2,11 @@
 //
 // Location status + empty states shared by both Discover screens (/map, /stores).
 import { Loader2, LocateFixed, MapPin, MapPinOff } from "lucide-react";
-import type { LocationStatus, UserLocation } from "../hooks/useUserLocation";
+import {
+  COARSE_ACCURACY_M,
+  type LocationStatus,
+  type UserLocation,
+} from "../hooks/useUserLocation";
 import { DISCOVERY_WIDE_RADIUS_KM, formatAccuracy } from "../lib/geo";
 
 const PROMPT_COPY: Record<Exclude<LocationStatus, "ready">, { title: string; body: string }> = {
@@ -40,11 +44,14 @@ export function LocationPrompt({
   const { title, body } = PROMPT_COPY[status];
   const canRetry = status === "denied" || status === "unavailable";
   return (
-    <div className="glass flex flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center">
+    <div
+      role="status"
+      className="glass flex flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center"
+    >
       {status === "locating" ? (
-        <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" />
+        <Loader2 className="size-7 text-muted-foreground motion-safe:animate-spin" />
       ) : (
-        <MapPinOff className="h-7 w-7 text-muted-foreground" />
+        <MapPinOff className="size-7 text-muted-foreground" />
       )}
       <p className="font-medium text-foreground">{title}</p>
       <p className="max-w-xs text-sm text-muted-foreground">{body}</p>
@@ -52,7 +59,7 @@ export function LocationPrompt({
         <button
           onClick={onRetry}
           disabled={refreshing}
-          className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-ink-contrast px-5 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {refreshing ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -69,11 +76,14 @@ export function LocationPrompt({
 export function LocationChip({
   status,
   location,
+  manual = false,
 }: {
   status: LocationStatus;
   location: UserLocation | null;
+  manual?: boolean;
 }) {
   const on = status === "ready" && location;
+  const coarse = Boolean(on && !manual && location.accuracy > COARSE_ACCURACY_M);
   return (
     <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground">
       {status === "locating" ? (
@@ -82,12 +92,18 @@ export function LocationChip({
         <MapPin className="h-3.5 w-3.5" />
       )}
       {on
-        ? `Near you · ${formatAccuracy(location.accuracy)}`
+        ? manual
+          ? "Pinned location"
+          : coarse
+            ? `Approximate · ${formatAccuracy(location.accuracy)}`
+            : `Near you · ${formatAccuracy(location.accuracy)}`
         : status === "locating"
           ? "Locating…"
           : "Location off"}
       <span
-        className={`h-1.5 w-1.5 rounded-full ${on ? "bg-emerald-500" : "bg-muted-foreground"}`}
+        className={`h-1.5 w-1.5 rounded-full ${
+          on ? (coarse ? "bg-amber-500" : "bg-emerald-500") : "bg-muted-foreground"
+        }`}
       />
     </span>
   );
@@ -96,7 +112,9 @@ export function LocationChip({
 export function NoCafesNearby({ radiusKm, onWiden }: { radiusKm: number; onWiden: () => void }) {
   return (
     <div className="glass rounded-3xl px-6 py-12 text-center">
-      <p className="text-4xl">☕</p>
+      <p className="text-4xl" aria-hidden="true">
+        ☕
+      </p>
       <p className="mt-3 font-medium text-foreground">No cafés within {radiusKm} km of you yet</p>
       <p className="mt-1 text-sm text-muted-foreground">
         Zentro cafés appear here once they're near your current location.

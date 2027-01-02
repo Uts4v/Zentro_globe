@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { posListTableStatuses, type PosTableStatus } from "../api";
-import { subscribePosRealtime } from "../realtime";
+import { isPosRealtimeConnected, subscribePosRealtime, subscribePosRealtimeStatus } from "../realtime";
 
-const POLL_INTERVAL_MS = 5_000;
+const WS_CONNECTED_FALLBACK_MS = 45_000;
+const WS_DISCONNECTED_POLL_MS = 15_000;
 const REALTIME_DEBOUNCE_MS = 300;
 
 export interface LiveTableStatuses {
@@ -48,20 +49,43 @@ export function useLiveTableStatuses(): LiveTableStatuses {
   }, []);
 
   useEffect(() => {
-    void load(false);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
 
-    const timer = setInterval(() => {
-      if (navigator.onLine) void load(true);
-    }, POLL_INTERVAL_MS);
+    const schedule = () => {
+      if (timer !== null) clearTimeout(timer);
+      if (cancelled) return;
+      const delay = isPosRealtimeConnected() ? WS_CONNECTED_FALLBACK_MS : WS_DISCONNECTED_POLL_MS;
+      timer = setTimeout(() => {
+        timer = null;
+        if (cancelled) return;
+        if (navigator.onLine && document.visibilityState === "visible") {
+          void load(true).finally(schedule);
+        } else {
+          schedule();
+        }
+      }, delay);
+    };
+
+    void load(false).finally(schedule);
+
     const onOnline = () => void load(true);
     const onVisible = () => {
       if (document.visibilityState === "visible" && navigator.onLine) void load(true);
     };
+    const unsubscribeStatus = subscribePosRealtimeStatus((connected) => {
+      if (connected && document.visibilityState === "visible" && navigator.onLine) {
+        void load(true);
+      }
+      schedule();
+    });
 
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearInterval(timer);
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      unsubscribeStatus();
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
     };

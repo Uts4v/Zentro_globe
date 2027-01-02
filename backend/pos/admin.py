@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from .models import (
     PosDevice, ShiftWorker, CashShift, PosPayment,
@@ -8,12 +8,15 @@ from .models import (
     StaffSchedule,
     PosCashMovement,
 )
-from config.admin import FastAdminMixin
+from config.admin import FastAdminMixin, activate_selected, deactivate_selected
 
 
 @admin.register(PosDevice)
 class PosDeviceAdmin(FastAdminMixin, UnfoldModelAdmin):
+    actions = [activate_selected, deactivate_selected]
     list_display = ["id", "name", "merchant", "platform", "is_active", "last_seen_at", "created_at"]
+    list_display_links = ["id", "name"]
+    list_editable = ["is_active"]
     list_filter = ["is_active", "platform"]
     search_fields = ["name", "merchant__business_name"]
     readonly_fields = ["device_token_hash", "last_seen_at", "last_sync_at", "created_at", "updated_at"]
@@ -21,9 +24,12 @@ class PosDeviceAdmin(FastAdminMixin, UnfoldModelAdmin):
 
 @admin.register(ShiftWorker)
 class ShiftWorkerAdmin(FastAdminMixin, UnfoldModelAdmin):
+    actions = [activate_selected, deactivate_selected]
     list_display = ["id", "display_name", "merchant", "role", "is_active",
                     "can_apply_discount", "can_process_refund", "can_close_shift",
                     "failed_pin_attempts", "created_at"]
+    list_display_links = ["id", "display_name"]
+    list_editable = ["is_active"]
     list_filter = ["role", "is_active", "can_apply_discount", "can_close_shift"]
     search_fields = ["display_name", "merchant__business_name"]
     readonly_fields = ["pin_hash", "failed_pin_attempts", "locked_until", "created_at", "updated_at"]
@@ -77,8 +83,11 @@ class ProcessedClientMutationAdmin(FastAdminMixin, UnfoldModelAdmin):
 
 @admin.register(CreditAccount)
 class CreditAccountAdmin(FastAdminMixin, UnfoldModelAdmin):
+    actions = [activate_selected, deactivate_selected]
     list_display = ["id", "merchant", "customer", "contact_name",
                     "credit_limit", "current_balance", "is_active", "created_at"]
+    list_display_links = ["id", "contact_name"]
+    list_editable = ["is_active"]
     list_filter = ["is_active"]
     search_fields = ["contact_name", "merchant__business_name"]
     readonly_fields = ["current_balance", "created_at", "updated_at"]
@@ -95,8 +104,11 @@ class CreditTransactionAdmin(FastAdminMixin, UnfoldModelAdmin):
 
 @admin.register(DebitAccount)
 class DebitAccountAdmin(FastAdminMixin, UnfoldModelAdmin):
+    actions = [activate_selected, deactivate_selected]
     list_display = ["id", "merchant", "customer", "contact_name",
                     "balance", "is_active", "created_at"]
+    list_display_links = ["id", "contact_name"]
+    list_editable = ["is_active"]
     list_filter = ["is_active"]
     search_fields = ["contact_name", "contact_phone", "merchant__business_name"]
     readonly_fields = ["balance", "created_at", "updated_at"]

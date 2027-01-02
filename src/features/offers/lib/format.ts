@@ -1,4 +1,7 @@
-import type { OfferClaim, PublicOffer } from "@/lib/api/offers";
+import type { OfferClaim, PublicOffer } from "@/features/offers/api/offers";
+import { formatDistance } from "@/features/store-locator/lib/geo";
+
+export { formatDistance };
 
 const DAY = 86_400_000;
 
@@ -36,11 +39,6 @@ export function isEndingSoon(iso: string | null | undefined, withinDays = 3): bo
   if (!iso) return false;
   const days = daysUntil(iso);
   return days > 0 && days <= withinDays;
-}
-
-export function formatDistance(km: number | null | undefined): string | null {
-  if (km === null || km === undefined) return null;
-  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
 }
 
 function sentence(text: string): string {

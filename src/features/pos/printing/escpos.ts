@@ -11,8 +11,8 @@
  * 48 — the same trade the HTML type scale in ticket-style.ts makes for fonts.
  */
 
-import { formatCurrency } from "@/lib/currency";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { formatCurrency } from "@/shared/lib/currency";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import type { PosReceiptData, PosZReportData } from "../api";
 import type { KOTTicketData } from "./kot-markup";
 import type { PrinterConfig } from "./printers";

@@ -1,4 +1,4 @@
-import { useAuth } from "@/lib/auth";
+import { useAuth } from "@/shared/lib/auth";
 import { QRCodeCanvas } from "qrcode.react";
 import { Copy, Check, RefreshCw } from "lucide-react";
 import { useState } from "react";

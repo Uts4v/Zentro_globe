@@ -2,11 +2,11 @@
 // Who is acting (the owner or an employee in staff mode) and what they may
 // do. This only tailors what the UI shows — the server enforces every rule.
 import { useSyncExternalStore } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
-import { teamApi, type Access } from "@/lib/api";
-import { staffSession } from "@/lib/staff-session";
+import { type Access } from "@/features/team/api/team";
+import { staffSession } from "@/shared/lib/staff-session";
+import { useTeamAccessQuery } from "./hooks/useTeamQueries";
 
 export function useStaffToken(): string {
   return useSyncExternalStore(
@@ -20,14 +20,7 @@ export type Perm = string | string[];
 
 export function useAccess() {
   const token = useStaffToken();
-  const query = useQuery({
-    queryKey: ["access", token],
-    queryFn: teamApi.me,
-    // Role changes should show up promptly without a new sign-in.
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    refetchInterval: token ? 60_000 : false,
-  });
+  const query = useTeamAccessQuery(token);
   const access: Access | undefined = query.data;
   const can = (perm: Perm | undefined) => {
     if (!perm) return true;

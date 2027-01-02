@@ -157,10 +157,6 @@ class MerchantProfile(models.Model):
         default=False,
         help_text="Allow credit sales while offline",
     )
-    payment_qr_url = models.URLField(
-        blank=True, default="",
-        help_text="Merchant's own payment QR image, shown at POS for QR payments",
-    )
     debit_accounts_enabled = models.BooleanField(
         default=False,
         help_text="Enable prepaid debit accounts (customer wallet / stored value)",
@@ -197,7 +193,7 @@ class MerchantProfile(models.Model):
             ("exclusive", "Tax added at checkout; discounts reduce the taxable value"),
             ("inclusive", "Prices include tax; discounts reduce the taxable value"),
         ],
-        default="legacy",
+        default="exclusive",
     )
     service_charge_percent = models.DecimalField(
         max_digits=5, decimal_places=2, default=0,
@@ -285,11 +281,21 @@ class MerchantProfile(models.Model):
         ),
     )
 
-    # Merchant-specific payment QR shown at POS / on the customer menu when the
-    # QR method is selected. Single QR per merchant, image-only, no HTML.
+    # Merchant-specific payment QRs shown at POS when the QR method is selected.
+    # `payment_qrs` holds up to 10 entries; staff pick which one to show. The
+    # legacy single-QR fields mirror the first entry for older clients.
     payment_qr_enabled = models.BooleanField(
         default=False,
         help_text="Show this merchant's payment QR when a QR payment is selected",
+    )
+    payment_qrs = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Payment QR entries, e.g. "
+            '[{"id":"...","url":"https://...","name":"eSewa","account_name":"",'
+            '"instructions":""}]. Up to 10 entries.'
+        ),
     )
     payment_qr_url = models.URLField(
         blank=True,
@@ -313,6 +319,30 @@ class MerchantProfile(models.Model):
         blank=True,
         default="",
         help_text="Account or display name printed under the QR",
+    )
+
+    # ── Discover / storefront ─────────────────────────────────────────────────
+    opening_hours = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Weekly opening hours, one entry per day: "
+            '[{"day": 0, "closed": false, "open": "09:00", "close": "18:00"}]. '
+            "Day 0 is Monday. Empty means hours are not configured."
+        ),
+    )
+    is_featured = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="Curated merchant shown in the Featured merchants section of Discover.",
+    )
+    brand = models.ForeignKey(
+        "Brand",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="branches",
+        help_text="Optional brand this storefront belongs to as a branch.",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -349,11 +379,11 @@ class MerchantProfile(models.Model):
         from pos.models import PosPayment
 
         selectable = [k for k, _ in PosPayment.METHOD_CHOICES if k != PosPayment.METHOD_SPLIT]
-        if not self.payment_methods_configured:
-            return selectable
-
         stored = self.accepted_payment_methods
-        if not isinstance(stored, (list, tuple)):
+        # Older merchant settings saved the selection without setting the flag.
+        if not isinstance(stored, (list, tuple)) or (
+            not self.payment_methods_configured and not stored
+        ):
             return selectable
         chosen = [k for k in stored if k in selectable]
         # Preserve METHOD_CHOICES order so the UI never reorders itself based on
@@ -390,12 +420,148 @@ class MerchantProfile(models.Model):
             return True
         return bool(raw_pin) and check_password(str(raw_pin), self.free_item_pin_hash)
 
+    def payment_qr_entries(self):
+        """Return the configured payment QR entries, falling back to legacy fields."""
+        raw = self.payment_qrs if isinstance(self.payment_qrs, list) else []
+        entries = []
+        for index, item in enumerate(raw):
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "").strip()
+            if not url:
+                continue
+            entries.append({
+                "id": str(item.get("id") or f"qr-{index + 1}"),
+                "url": url,
+                "name": str(item.get("name") or "").strip(),
+                "account_name": str(item.get("account_name") or "").strip(),
+                "instructions": str(item.get("instructions") or "").strip(),
+            })
+        if entries:
+            return entries
+        if self.payment_qr_url:
+            return [{
+                "id": "legacy",
+                "url": self.payment_qr_url,
+                "name": str(self.payment_qr_name or "").strip(),
+                "account_name": str(self.payment_qr_account_name or "").strip(),
+                "instructions": str(self.payment_qr_instructions or "").strip(),
+            }]
+        return []
+
     def can_accept_qr_payment(self):
         """QR is only offered when enabled *and* an actual QR image is set."""
-        return bool(self.payment_qr_enabled and self.payment_qr_url)
+        return bool(self.payment_qr_enabled and self.payment_qr_entries())
 
     def __str__(self):
         return self.business_name
+
+
+class Brand(models.Model):
+    """A merchant-owned brand that groups multiple storefront branches."""
+
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=140, unique=True)
+    description = models.TextField(blank=True, default="")
+    logo_url = models.URLField(blank=True, default="")
+    banner_url = models.URLField(blank=True, default="")
+    theme_color = models.CharField(
+        max_length=7,
+        blank=True,
+        default="",
+        help_text="Optional hex accent color for the public brand page, e.g. #1e293b.",
+    )
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="owned_brand",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "brands"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class BrandInvitation(models.Model):
+    """Invitation from a brand owner to link an existing branch storefront."""
+
+    STATUS_PENDING = "pending"
+    STATUS_ACCEPTED = "accepted"
+    STATUS_DECLINED = "declined"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_ACCEPTED, "Accepted"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    brand = models.ForeignKey(Brand, on_delete=models.CASCADE, related_name="invitations")
+    merchant = models.ForeignKey(
+        MerchantProfile,
+        on_delete=models.CASCADE,
+        related_name="brand_invitations",
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_brand_invitations",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+    )
+    responded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "brand_invitations"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["merchant"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_brand_invitation_per_merchant",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["brand", "status"], name="brand_invit_brand_stat_idx"),
+            models.Index(fields=["merchant", "status"], name="brand_invit_merch_stat_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.brand.name} → {self.merchant.business_name} ({self.status})"
+
+
+class MerchantPhoto(models.Model):
+    """A real store photo shown in the customer store gallery and Discover cards."""
+
+    merchant = models.ForeignKey(
+        MerchantProfile, on_delete=models.CASCADE, related_name="photos",
+    )
+    image_url = models.URLField(max_length=500)
+    caption = models.CharField(max_length=120, blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "merchant_photos"
+        ordering = ["display_order", "id"]
+        indexes = [
+            models.Index(fields=["merchant", "display_order"], name="merchant_photo_order_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.merchant.business_name} photo #{self.pk or 'new'}"
 
 
 class MenuCategory(models.Model):

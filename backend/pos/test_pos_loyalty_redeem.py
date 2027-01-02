@@ -1,4 +1,4 @@
-﻿"""
+"""
 Tests for the POS loyalty redemption routes.
 
 Staff working a terminal must be able to hand over a punch card reward and a
@@ -345,3 +345,208 @@ class PosLoyaltyRedeemTestCase(APITestCase):
         self.assertEqual(self.client.get(
             "/api/pos/loyalty/transactions/",
         ).status_code, 401)
+
+    # ── POS loyalty cards lookup & manual punching (loyalty.access) ──────────
+
+    def _active_template(self, name="Coffee Club", stamps_required=3):
+        return MerchantPunchCard.objects.create(
+            merchant=self.merchant,
+            name=name,
+            mode="per_order",
+            stamps_required=stamps_required,
+            reward_text="Free coffee",
+            is_active=True,
+        )
+
+    def test_cashier_can_check_customer_cards_and_give_punches(self):
+        from loyalty.models import PunchCardEvent
+
+        tpl = self._active_template(stamps_required=3)
+        cashier_client = staff_client_for(self.cashier)
+
+        # Look up customer's cards before any punches exist
+        lookup = cashier_client.get(
+            f"/api/pos/loyalty/customers/{self.customer.id}/cards/",
+        )
+        self.assertEqual(lookup.status_code, 200, lookup.data)
+        self.assertEqual(lookup.data["customer"]["id"], self.customer.id)
+        self.assertEqual(len(lookup.data["templates"]), 1)
+        self.assertEqual(lookup.data["active_cards"], [])
+
+        # Give 2 punches with a note
+        first = cashier_client.post(
+            "/api/pos/loyalty/punch-cards/punch/",
+            {
+                "customer_id": self.customer.id,
+                "punch_card_id": tpl.id,
+                "count": 2,
+                "note": "Walk-in espresso",
+                "worker_id": str(self.cashier.id),
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data["punches_added"], 2)
+        self.assertEqual(first.data["current_stamps"], 2)
+        self.assertFalse(first.data["is_completed"])
+        self.assertEqual(first.data["awarded_by"], "Cashier")
+
+        # Give final punch -> completes the card
+        second = cashier_client.post(
+            "/api/pos/loyalty/punch-cards/punch/",
+            {
+                "customer_id": self.customer.id,
+                "punch_card_id": tpl.id,
+                "count": 1,
+                "worker_id": str(self.cashier.id),
+            },
+            format="json",
+        )
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertTrue(second.data["is_completed"])
+        self.assertEqual(second.data["current_stamps"], 3)
+
+        # Audit log & punch card events recorded
+        self.assertEqual(
+            PosAuditLog.objects.filter(
+                merchant=self.merchant,
+                action=PosAuditLog.ACTION_PUNCH_CARD_STAMP,
+                worker=self.cashier,
+            ).count(),
+            2,
+        )
+        self.assertEqual(
+            PunchCardEvent.objects.filter(
+                merchant=self.merchant,
+                customer=self.customer,
+                event_type=PunchCardEvent.EVENT_PUNCHED,
+            ).count(),
+            3,
+        )
+        self.assertEqual(
+            PunchCardEvent.objects.filter(
+                merchant=self.merchant,
+                customer=self.customer,
+                event_type=PunchCardEvent.EVENT_COMPLETED,
+            ).count(),
+            1,
+        )
+
+        # Lookup now shows completed card waiting to claim
+        after = cashier_client.get(
+            f"/api/pos/loyalty/customers/{self.customer.id}/cards/",
+        )
+        self.assertEqual(after.status_code, 200)
+        self.assertEqual(len(after.data["completed_cards"]), 1)
+        self.assertEqual(after.data["completed_cards"][0]["current_stamps"], 3)
+
+    def test_revoking_loyalty_access_blocks_card_check_and_punch(self):
+        tpl = self._active_template()
+        cashier_role = self.cashier.staff_role
+        perms_without_loyalty = [
+            p for p in rbac.role_permissions(cashier_role) if p != "loyalty.access"
+        ]
+        rbac.set_role_permissions(cashier_role, perms_without_loyalty)
+
+        cashier_client = staff_client_for(self.cashier)
+        self.assertEqual(
+            cashier_client.get(
+                f"/api/pos/loyalty/customers/{self.customer.id}/cards/",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            cashier_client.post(
+                "/api/pos/loyalty/punch-cards/punch/",
+                {
+                    "customer_id": self.customer.id,
+                    "punch_card_id": tpl.id,
+                    "worker_id": str(self.cashier.id),
+                },
+                format="json",
+            ).status_code,
+            403,
+        )
+
+    def test_loyalty_access_reads_merchant_loyalty_but_cannot_edit_templates(self):
+        tpl = self._active_template()
+        cashier_client = staff_client_for(self.cashier)
+        # Can read templates & missions & history on POS Loyalty page
+        self.assertEqual(cashier_client.get("/api/loyalty/merchant/punch-cards/").status_code, 200)
+        self.assertEqual(cashier_client.get("/api/loyalty/missions/merchant/").status_code, 200)
+        self.assertEqual(cashier_client.get("/api/loyalty/rewards/merchant/").status_code, 200)
+        # Cannot create/edit templates without rewards.manage
+        self.assertEqual(
+            cashier_client.post(
+                "/api/loyalty/merchant/punch-cards/create/",
+                {"name": "Hack", "stamps_required": 2, "reward_text": "Free"},
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            cashier_client.patch(
+                f"/api/loyalty/merchant/punch-cards/{tpl.id}/",
+                {"is_active": False},
+                format="json",
+            ).status_code,
+            403,
+        )
+        # Manager (has rewards.manage) CAN edit templates
+        manager_client = staff_client_for(self.manager)
+        self.assertEqual(
+            manager_client.patch(
+                f"/api/loyalty/merchant/punch-cards/{tpl.id}/",
+                {"is_active": False},
+                format="json",
+            ).status_code,
+            200,
+        )
+
+    def test_manual_punch_is_merchant_isolated_and_validated(self):
+        tpl = self._active_template()
+        # Bad punch counts rejected
+        cashier_client = staff_client_for(self.cashier)
+        self.assertEqual(
+            cashier_client.post(
+                "/api/pos/loyalty/punch-cards/punch/",
+                {"customer_id": self.customer.id, "punch_card_id": tpl.id, "count": 0},
+                format="json",
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            cashier_client.post(
+                "/api/pos/loyalty/punch-cards/punch/",
+                {"customer_id": self.customer.id, "punch_card_id": tpl.id, "count": 11},
+                format="json",
+            ).status_code,
+            400,
+        )
+
+        # Worker from another merchant cannot punch our template
+        _, other_merchant, _ = make_merchant(
+            "lr-iso", "lr-iso@test.com", "Iso Cafe", "iso-cafe",
+        )
+        other_worker = ShiftWorker.objects.create(
+            merchant=other_merchant, display_name="Iso Cashier",
+            staff_code="4200", pin_hash="", role="cashier", is_active=True,
+        )
+        other_worker.set_pin("1234")
+        other_worker.save()
+        rbac.assign_role(
+            other_worker,
+            StaffRole.objects.get(merchant=other_merchant, system_key="cashier"),
+        )
+        self.assertEqual(
+            staff_client_for(other_worker).post(
+                "/api/pos/loyalty/punch-cards/punch/",
+                {
+                    "customer_id": self.customer.id,
+                    "punch_card_id": tpl.id,
+                    "worker_id": str(other_worker.id),
+                },
+                format="json",
+            ).status_code,
+            404,
+        )

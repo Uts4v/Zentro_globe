@@ -4,15 +4,47 @@ export default defineConfig({
   nitro: {
     preset: "node-server",
     publicAssets: [{ dir: "dist" }],
+    routeRules: {
+      "/service-worker.js": {
+        headers: {
+          "cache-control": "no-cache, no-store, must-revalidate",
+          "service-worker-allowed": "/",
+        },
+      },
+    },
   } as any,
   tanstackStart: {
+    router: {
+      entry: "router/index",
+      routesDirectory: "router/routes",
+      generatedRouteTree: "router/routeTree.gen.ts",
+    },
     server: {
       entry: "server",
     },
   },
   vite: {
+    resolve: {
+      dedupe: ["react", "react-dom"],
+    },
+    optimizeDeps: {
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "zustand",
+      ],
+    },
     server: {
       allowedHosts: [".devtunnels.ms"],
+      headers: {
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+      },
+      watch: {
+        ignored: ["**/backend/**", "**/.output/**", "**/dist/**", "**/.git/**"],
+      },
     },
     build: {
       rollupOptions: {
@@ -34,6 +66,7 @@ export default defineConfig({
       VitePWA({
         strategies: "injectManifest",
         srcDir: "src",
+        outDir: ".output/public",
         filename: "service-worker.ts",
         registerType: "prompt",
         injectRegister: false,
@@ -103,6 +136,16 @@ export default defineConfig({
             },
           ],
           screenshots: [],
+        },
+
+        injectManifest: {
+          globPatterns: [
+            "assets/index-*.{js,css}",
+            "assets/vendor-react*.js",
+            "assets/vendor-tanstack*.js",
+            "assets/vendor-radix*.js",
+          ],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
 
         workbox: {

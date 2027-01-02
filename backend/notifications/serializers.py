@@ -11,4 +11,4 @@ class NotificationSerializer(serializers.ModelSerializer):
             "order_id", "merchant_id", "reward_id",
             "is_read", "created_at",
         ]
-        read_only_fields = fields
+        read_only_fields = fields   

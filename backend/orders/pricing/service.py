@@ -153,7 +153,7 @@ def context_for_merchant(merchant, lines, *, charges=(), adjustments=()) -> Pric
     components = resolve_components(merchant)
     return PricingContext(
         currency_code=merchant.currency_code or "NPR",
-        policy_code=getattr(merchant, "tax_policy", None) or "legacy",
+        policy_code=getattr(merchant, "tax_policy", None) or "exclusive",
         tax_enabled=bool(components),
         tax_components=components,
         lines=tuple(lines),
@@ -206,7 +206,7 @@ def context_for_order(order, items) -> PricingContext:
         currency = order.currency_code_snapshot or merchant.currency_code
     else:
         components = resolve_components(merchant)
-        policy_code = getattr(merchant, "tax_policy", None) or "legacy"
+        policy_code = getattr(merchant, "tax_policy", None) or "exclusive"
         currency = merchant.currency_code
 
     _legacy_discount_adjustment(order)

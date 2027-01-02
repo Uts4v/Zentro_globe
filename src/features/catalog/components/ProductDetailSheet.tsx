@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Minus, Plus, X, ChevronRight, AlertCircle } from "lucide-react";
-import type { MenuOptionGroup, MenuSelection, MenuItemSelectable } from "@/lib/api/types";
-import { lineUnitPrice, fromPrice, baseDiscount } from "@/lib/menu-utils";
-import { formatCurrency } from "@/lib/currency";
+import type { MenuOptionGroup, MenuSelection, MenuItemSelectable } from "@/shared/types/api.types";
+import { lineUnitPrice, baseDiscount } from "@/shared/lib/menu-utils";
+import { catalogPrice } from "./MenuPresentation";
+import { formatCurrency } from "@/shared/lib/currency";
 
 export interface ProductDraft {
   itemId: string;
@@ -15,6 +16,8 @@ export interface ProductDraft {
 
 interface Props {
   open: boolean;
+  /** Render inside an existing dialog instead of opening a sheet. */
+  embedded?: boolean;
   item: MenuItemSelectable | null;
   currencySymbol: string;
   onClose: () => void;
@@ -64,6 +67,7 @@ function mergeSelections(
 
 export default function ProductDetailSheet({
   open,
+  embedded = false,
   item,
   currencySymbol,
   onClose,
@@ -78,6 +82,14 @@ export default function ProductDetailSheet({
   const [selections, setSelections] = useState<MenuSelection[]>([]);
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
+  const [failedImage, setFailedImage] = useState<string>();
+  const opener = useRef<HTMLElement | null>(null);
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error && !embedded) alert.current?.scrollIntoView({ block: "nearest" });
+  }, [error, embedded]);
+  const priceLabel = (amount: number) =>
+    formatCurrency(amount, currencySymbol, embedded || Number.isInteger(amount) ? 0 : 2);
 
   const groups = useMemo(
     () =>
@@ -104,15 +116,6 @@ export default function ProductDetailSheet({
     }
   }, [open, item, groups, resetKey, initialQty, initialInstructions, initialSelections]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
   if (!open || !item) return null;
 
   const soldOut = !item.is_available || item.status === "draft" || item.status === "archived";
@@ -126,7 +129,7 @@ export default function ProductDetailSheet({
   const selectedVariant = groups
     .filter((group) => group.kind === "variant")
     .some((group) => selectedIn(group).length > 0);
-  const shownPrice = hasVariant && !selectedVariant ? fromPrice(item) : unit;
+  const shownPrice = hasVariant && !selectedVariant ? catalogPrice(item) : unit;
 
   function toggleOption(g: MenuOptionGroup, optionId: string) {
     setError("");
@@ -185,61 +188,72 @@ export default function ProductDetailSheet({
   const hasOptions = groups.length > 0;
 
   const sheet = (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4">
-      <div
-        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]"
-        style={{ border: "1px solid var(--border)" }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-detail-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="relative">
-          {item.image_url ? (
-            <div className="relative h-52 w-full sm:h-56">
-              <img src={item.image_url} alt={item.name} className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+    <div
+      className={
+        embedded
+          ? "contents"
+          : "flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-border bg-background shadow-2xl sm:rounded-[28px] motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
+      }
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Header */}
+      <div className={embedded ? "hidden" : "relative"}>
+        {!embedded &&
+          (item.image_url && failedImage !== item.image_url ? (
+            <div className="relative h-[min(25dvh,200px)] w-full">
+              <img
+                src={item.image_url}
+                alt=""
+                onError={() => setFailedImage(item.image_url)}
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-black/50 to-transparent" />
             </div>
           ) : (
-            <div className="relative grid h-40 w-full place-items-center bg-mist text-7xl">
+            <div className="relative grid h-[min(20dvh,144px)] w-full place-items-center bg-mist text-6xl">
               {item.emoji || "☕"}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
+              <div className="absolute inset-0 bg-linear-to-t from-black/10 to-transparent" />
             </div>
-          )}
-          <button
-            onClick={onClose}
-            className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-transform active:scale-90"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-          {soldOut && (
-            <span className="absolute left-4 top-4 rounded-full bg-black/50 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-              Sold out
-            </span>
-          )}
-        </div>
+          ))}
+        <button
+          onClick={onClose}
+          className="absolute right-4 top-4 grid size-[44px] place-items-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-transform active:scale-90"
+          aria-label="Close"
+        >
+          <X className="h-4 w-4" />
+        </button>
+        {soldOut && (
+          <span className="absolute left-4 top-4 rounded-full bg-black/50 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+            Sold out
+          </span>
+        )}
+      </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 pb-4 pt-5">
+      {/* Body */}
+      <div
+        className={
+          embedded
+            ? "min-h-0 flex-1 overflow-y-auto px-4 py-3"
+            : "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-5"
+        }
+      >
+        <div className={embedded ? "hidden" : undefined}>
           <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
             {item.category || "Menu"}
           </p>
-          <h2
-            id="product-detail-title"
-            className="font-display mt-1 text-3xl leading-tight text-foreground"
-          >
-            {item.name}
-          </h2>
-          <div className="mt-2 flex items-center gap-2">
+          {!embedded && (
+            <Dialog.Title className="mt-1 text-2xl leading-tight font-bold tracking-tight wrap-anywhere text-foreground">
+              {item.name}
+            </Dialog.Title>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="font-display text-xl text-foreground">
               {hasVariant && !selectedVariant ? "From " : ""}
-              {formatCurrency(shownPrice, currencySymbol, 0)}
+              {priceLabel(shownPrice)}
             </span>
             {discount && (
               <span className="text-sm text-muted-foreground line-through">
-                {formatCurrency(discount.original, currencySymbol, 0)}
+                {priceLabel(discount.original)}
               </span>
             )}
             {discount?.percentLabel && (
@@ -278,201 +292,234 @@ export default function ProductDetailSheet({
               )}
             </div>
           ) : null}
+        </div>
+        {embedded && soldOut && <p className="mb-3 text-sm text-muted-foreground">Sold out</p>}
 
-          <div className="mt-5 space-y-5">
-            {groups.some((g) => g.kind === "variant") && (
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                Variants
-              </p>
-            )}
-            {groups.map((g, index) => {
-              const previous = groups[index - 1];
-              const startsAddOns = g.kind === "modifier" && previous?.kind !== "modifier";
-              const chosen = selectedIn(g);
-              return (
-                <div key={g.id}>
-                  {startsAddOns && (
-                    <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                      Add-ons
-                    </p>
-                  )}
-                  <fieldset className="min-w-0">
-                    <legend className="mb-1 text-sm font-semibold text-foreground">{g.name}</legend>
-                    <p className="mb-2 text-xs text-muted-foreground">
-                      {g.required || g.min_select > 0 ? "Required" : "Optional"}
-                      {" · "}
-                      {g.max_select === 1
-                        ? "Choose one"
-                        : g.min_select > 0
-                          ? `Choose ${g.min_select}-${g.max_select}`
-                          : `Choose up to ${g.max_select}`}
-                    </p>
+        <div className={embedded ? "space-y-4" : "mt-5 space-y-5"}>
+          {groups.some((g) => g.kind === "variant") && (
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              Variants
+            </p>
+          )}
+          {groups.map((g, index) => {
+            const previous = groups[index - 1];
+            const startsAddOns = g.kind === "modifier" && previous?.kind !== "modifier";
+            const chosen = selectedIn(g);
+            return (
+              <div key={g.id}>
+                {startsAddOns && (
+                  <p className="mb-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    Add-ons
+                  </p>
+                )}
+                <fieldset className="min-w-0">
+                  <legend className="mb-1 text-sm font-semibold text-foreground">{g.name}</legend>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {g.required || g.min_select > 0 ? "Required" : "Optional"}
+                    {" · "}
+                    {g.max_select === 1
+                      ? "Choose one"
+                      : g.min_select > 0
+                        ? `Choose ${g.min_select}-${g.max_select}`
+                        : `Choose up to ${g.max_select}`}
+                  </p>
 
-                    {g.kind === "variant" ? (
-                      <div className="space-y-2">
-                        {g.options.map((o) => {
-                          const active = chosen.some((s) => String(s.option_id) === String(o.id));
-                          const disabled = !o.is_available;
-                          const optionPrice = o.price == null ? null : Number(o.price);
-                          return (
-                            <label
-                              key={o.id}
-                              className={`relative flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
-                                active
-                                  ? "border-[#0F3D3A] bg-[#EAF2EF] text-[#172A2B]"
-                                  : "border-border bg-card text-foreground"
-                              } ${disabled ? "cursor-not-allowed opacity-45" : ""}`}
-                            >
-                              <input
-                                className="peer sr-only"
-                                type="radio"
-                                name={`variant-${g.id}`}
-                                checked={active}
-                                disabled={disabled}
-                                onChange={() => toggleOption(g, o.id)}
-                              />
-                              <span className="flex items-center gap-3">
-                                <span
-                                  className={`grid h-5 w-5 place-items-center rounded-full border ${active ? "border-[#0F3D3A]" : "border-muted-foreground"}`}
-                                  aria-hidden="true"
-                                >
-                                  {active && (
-                                    <span className="h-2.5 w-2.5 rounded-full bg-[#0F3D3A]" />
-                                  )}
-                                </span>
-                                <span className="text-sm font-semibold">{o.name}</span>
-                              </span>
-                              <span className="flex items-center gap-2">
-                                {optionPrice != null && Number.isFinite(optionPrice) && (
-                                  <span className="text-sm font-semibold">
-                                    {formatCurrency(optionPrice, currencySymbol, 0)}
-                                  </span>
+                  {g.kind === "variant" ? (
+                    <div className="space-y-2">
+                      {g.options.map((o) => {
+                        const active = chosen.some((s) => String(s.option_id) === String(o.id));
+                        const disabled = !o.is_available;
+                        const optionPrice = o.price == null ? null : Number(o.price);
+                        return (
+                          <label
+                            key={o.id}
+                            className={`relative flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                              active
+                                ? "border-[#0F3D3A] bg-[#EAF2EF] text-[#172A2B]"
+                                : "border-border bg-card text-foreground"
+                            } ${disabled ? "cursor-not-allowed opacity-45" : ""}`}
+                          >
+                            <input
+                              className="peer sr-only"
+                              type="radio"
+                              name={`variant-${g.id}`}
+                              checked={active}
+                              disabled={disabled}
+                              onChange={() => toggleOption(g, o.id)}
+                            />
+                            <span className="flex items-center gap-3">
+                              <span
+                                className={`grid h-5 w-5 place-items-center rounded-full border ${active ? "border-[#0F3D3A]" : "border-muted-foreground"}`}
+                                aria-hidden="true"
+                              >
+                                {active && (
+                                  <span className="h-2.5 w-2.5 rounded-full bg-[#0F3D3A]" />
                                 )}
                               </span>
-                              <span
-                                className="pointer-events-none absolute inset-0 rounded-xl ring-0 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0F3D3A]"
-                                aria-hidden="true"
-                              />
-                            </label>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {g.options.map((o) => {
-                          const active = chosen.some((s) => String(s.option_id) === String(o.id));
-                          const singleChoice = g.max_select === 1;
-                          const delta = Number(o.price_delta ?? 0);
-                          return (
-                            <label
-                              key={o.id}
-                              className={`relative flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
-                                active
-                                  ? "border-[#0F3D3A] bg-[#EAF2EF] text-[#172A2B]"
-                                  : "border-border bg-card text-foreground"
-                              } ${!o.is_available ? "cursor-not-allowed opacity-45" : ""}`}
-                            >
-                              <input
-                                className="peer sr-only"
-                                type={singleChoice ? "radio" : "checkbox"}
-                                name={singleChoice ? `modifier-${g.id}` : undefined}
-                                checked={active}
-                                disabled={!o.is_available}
-                                onChange={() => toggleOption(g, o.id)}
-                              />
-                              <span className="flex items-center gap-3">
-                                <span
-                                  className={`grid h-5 w-5 shrink-0 place-items-center border ${singleChoice ? "rounded-full" : "rounded"} ${active ? "border-[#0F3D3A] bg-[#0F3D3A] text-white" : "border-muted-foreground"}`}
-                                  aria-hidden="true"
-                                >
-                                  {active && <span className="text-xs leading-none">✓</span>}
-                                </span>
-                                <span className="text-sm font-medium">{o.name}</span>
-                              </span>
-                              {Number.isFinite(delta) && delta > 0 && (
-                                <span className="text-sm font-medium">
-                                  +{formatCurrency(delta, currencySymbol, 0)}
+                              <span className="text-sm font-semibold">{o.name}</span>
+                            </span>
+                            <span className="flex items-center gap-2">
+                              {optionPrice != null && Number.isFinite(optionPrice) && (
+                                <span className="text-sm font-semibold">
+                                  {priceLabel(optionPrice)}
                                 </span>
                               )}
+                            </span>
+                            <span
+                              className="pointer-events-none absolute inset-0 rounded-xl ring-0 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0F3D3A]"
+                              aria-hidden="true"
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {g.options.map((o) => {
+                        const active = chosen.some((s) => String(s.option_id) === String(o.id));
+                        const singleChoice = g.max_select === 1;
+                        const delta = Number(o.price_delta ?? 0);
+                        return (
+                          <label
+                            key={o.id}
+                            className={`relative flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                              active
+                                ? "border-[#0F3D3A] bg-[#EAF2EF] text-[#172A2B]"
+                                : "border-border bg-card text-foreground"
+                            } ${!o.is_available ? "cursor-not-allowed opacity-45" : ""}`}
+                          >
+                            <input
+                              className="peer sr-only"
+                              type={singleChoice ? "radio" : "checkbox"}
+                              name={singleChoice ? `modifier-${g.id}` : undefined}
+                              checked={active}
+                              disabled={!o.is_available}
+                              onChange={() => toggleOption(g, o.id)}
+                            />
+                            <span className="flex items-center gap-3">
                               <span
-                                className="pointer-events-none absolute inset-0 rounded-xl ring-0 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0F3D3A]"
+                                className={`grid h-5 w-5 shrink-0 place-items-center border ${singleChoice ? "rounded-full" : "rounded"} ${active ? "border-[#0F3D3A] bg-[#0F3D3A] text-white" : "border-muted-foreground"}`}
                                 aria-hidden="true"
-                              />
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </fieldset>
-                </div>
-              );
-            })}
-
-            <div>
-              <p className="mb-2 text-sm font-semibold text-foreground">Special instructions</p>
-              <textarea
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                maxLength={500}
-                rows={2}
-                placeholder="e.g. extra hot, no onions…"
-                className="w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground"
-              />
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700"
-              >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {error}
+                              >
+                                {active && <span className="text-xs leading-none">✓</span>}
+                              </span>
+                              <span className="text-sm font-medium">{o.name}</span>
+                            </span>
+                            {Number.isFinite(delta) && delta > 0 && (
+                              <span className="text-sm font-medium">+{priceLabel(delta)}</span>
+                            )}
+                            <span
+                              className="pointer-events-none absolute inset-0 rounded-xl ring-0 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0F3D3A]"
+                              aria-hidden="true"
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </fieldset>
               </div>
-            )}
-          </div>
-        </div>
+            );
+          })}
 
-        {/* Sticky add-to-cart */}
-        <div className="border-t border-border bg-card/80 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
-              <button
-                onClick={() => setQty((q) => Math.max(1, q - 1))}
-                className="grid h-9 w-9 place-items-center rounded-full bg-mist text-foreground active:scale-90"
-                aria-label="Decrease quantity"
-              >
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="w-7 text-center text-sm font-semibold text-foreground">{qty}</span>
-              <button
-                onClick={() => setQty((q) => q + 1)}
-                className="grid h-9 w-9 place-items-center rounded-full bg-foreground text-background active:scale-90"
-                aria-label="Increase quantity"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-            <button
-              onClick={handleAdd}
-              disabled={soldOut}
-              className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-foreground text-sm font-semibold text-background transition-transform active:scale-[0.98] disabled:opacity-40"
+          <div>
+            <p className="mb-2 text-sm font-semibold text-foreground">Special instructions</p>
+            <textarea
+              aria-label="Special instructions"
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              maxLength={500}
+              rows={2}
+              placeholder="e.g. extra hot, no onions…"
+              className="w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground"
+            />
+          </div>
+
+          {error && (
+            <div
+              ref={alert}
+              role="alert"
+              className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700"
             >
-              {submitLabel}
-              <ChevronRight className="h-4 w-4" />
-              <span className="font-display text-base">
-                {formatCurrency(total, currencySymbol, 0)}
-              </span>
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {error}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sticky add-to-cart */}
+      <div
+        className={
+          embedded
+            ? "shrink-0 border-t border-border p-3"
+            : "shrink-0 border-t border-border bg-card px-3 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 sm:px-5"
+        }
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
+            <button
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              className="grid h-9 w-9 place-items-center rounded-full bg-mist text-foreground active:scale-90"
+              aria-label="Decrease quantity"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+            <span className="w-7 text-center text-sm font-semibold text-foreground">{qty}</span>
+            <button
+              onClick={() => setQty((q) => q + 1)}
+              className="grid h-9 w-9 place-items-center rounded-full bg-foreground text-background active:scale-90"
+              aria-label="Increase quantity"
+            >
+              <Plus className="h-4 w-4" />
             </button>
           </div>
+          <button
+            onClick={handleAdd}
+            disabled={soldOut}
+            className={
+              embedded
+                ? "min-h-[44px] flex-1 rounded-md bg-primary px-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                : "flex min-h-12 flex-1 flex-col items-center justify-center gap-x-1.5 rounded-2xl bg-[#165c39] px-2 py-1.5 text-sm font-semibold text-white disabled:opacity-40 min-[410px]:flex-row min-[410px]:flex-wrap motion-safe:transition-transform motion-safe:active:scale-[0.98]"
+            }
+          >
+            {submitLabel}
+            {embedded ? " · " : <ChevronRight className="hidden size-4 min-[410px]:block" />}
+            <span className={embedded ? "numeric" : "font-display text-base"}>
+              {priceLabel(total)}
+            </span>
+          </button>
         </div>
       </div>
     </div>
   );
 
-  // Portal into <body>: the sheet is mounted inside MobileShell's
-  // `relative z-10` wrapper, which forms a stacking context and traps this
-  // element's z-[70] inside it. The shell's fixed bottom nav is a sibling of
-  // that wrapper at z-50, so it would paint on top of the sheet and hide the
-  // add-to-cart bar. Portalling puts both in the root stacking context, where
-  // z-[70] correctly wins.
-  return typeof document === "undefined" ? null : createPortal(sheet, document.body);
+  if (embedded) return sheet;
+
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(visible) => {
+        if (!visible) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-70 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-center sm:p-4 motion-safe:animate-in motion-safe:fade-in">
+          <Dialog.Content
+            asChild
+            aria-describedby={undefined}
+            onOpenAutoFocus={() => {
+              opener.current =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              opener.current?.focus({ preventScroll: true });
+            }}
+          >
+            {sheet}
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
 }

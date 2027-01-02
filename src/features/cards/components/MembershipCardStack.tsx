@@ -1,417 +1,338 @@
-// src/features/cards/components/MembershipCardStack.tsx
-import { useState, useEffect, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { membershipCardApi, type MembershipCard } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useRef, useState, type PointerEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { QRCodeSVG } from "qrcode.react";
-import { LoyaltyCard } from "@/components/LoyaltyCard";
-import { QrCode, ChevronRight, Sparkles, X } from "lucide-react";
+import {
+  ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Info,
+  Layers,
+  Map,
+  QrCode,
+  Sparkles,
+  Store,
+  Ticket,
+} from "lucide-react";
+import { useMembershipCards } from "@/features/customer-management/hooks/useCustomerData";
+import { useAuth } from "@/shared/lib/auth";
+import type { MembershipCard } from "@/shared/types/api.types";
+import { LoyaltyCard } from "./LoyaltyCard";
+import { MembershipProgress } from "./MembershipProgress";
 
-/* ── Card peek height constants (px) ───────────────────────────────────── */
+const action =
+  "inline-flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-border bg-card text-[13px] font-bold transition-colors hover:bg-accent motion-safe:active:scale-95";
+const arrow =
+  "grid size-[44px] place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-accent motion-safe:active:scale-95";
+const shortcut =
+  "flex min-h-[60px] items-center gap-3 px-4 text-sm font-bold transition-colors hover:bg-mist";
+const layout = "grid gap-5 md:grid-cols-2 md:gap-6 xl:gap-10";
 
-const PEEK_1 = 28;
-const PEEK_2 = 22;
-const STACK_GAP = 6;
-
-/* ── QR Modal ──────────────────────────────────────────────────────────── */
-
-function QrModal({
-  merchantSlug,
-  merchantName,
-  onClose,
+function CardSwitcher({
+  card,
+  index,
+  count,
+  onSelect,
 }: {
-  merchantSlug: string;
-  merchantName: string;
-  onClose: () => void;
+  card: MembershipCard;
+  index: number;
+  count: number;
+  onSelect: (index: number) => void;
 }) {
   const { user } = useAuth();
   const transferCode = user?.customer_profile?.transfer_code;
+  const [qrSlug, setQrSlug] = useState<string | null>(null);
+  const flipped = qrSlug === card.merchant.slug;
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const moved = useRef(false);
 
-  const overlay = (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 px-6 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="glass-strong relative w-full max-w-sm rounded-3xl p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-muted text-muted-foreground hover:bg-muted/70"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        <p className="text-center text-sm font-medium text-foreground">{merchantName}</p>
-        <p className="mt-0.5 text-center text-xs text-muted-foreground">
-          Show this to earn or redeem points
-        </p>
-
-        <div className="mt-5 flex flex-col items-center">
-          {transferCode ? (
-            <div className="rounded-2xl bg-white p-4">
-              <QRCodeSVG
-                value={`zentro-transfer:${transferCode}`}
-                size={180}
-                bgColor="#ffffff"
-                fgColor="#000000"
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 py-8">
-              <p className="text-sm text-muted-foreground">No transfer code available</p>
-              <button
-                onClick={onClose}
-                className="rounded-full bg-ember px-4 py-2 text-xs font-medium text-white active:scale-95"
-              >
-                Close
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-
-  // Portal to <body> so this escapes MobileShell's `relative z-10` stacking
-  // context, which would otherwise trap z-[100] below the fixed bottom nav.
-  return typeof document === "undefined" ? null : createPortal(overlay, document.body);
-}
-
-/* ── Skeleton ──────────────────────────────────────────────────────────── */
-
-function CardSkeletonStack() {
-  return (
-    <div className="relative" style={{ height: 250 }}>
-      <div className="absolute left-0 right-0 top-0 h-[44px] animate-pulse rounded-t-[20px] bg-muted opacity-60" />
-      <div className="absolute left-0 right-0 top-[36px] h-[44px] animate-pulse rounded-t-[20px] bg-muted opacity-40" />
-      <div className="absolute inset-x-0 top-[68px] bottom-0 animate-pulse rounded-[20px] bg-muted" />
-    </div>
-  );
-}
-
-/* ── Main Component ────────────────────────────────────────────────────── */
-
-export function MembershipCardStack() {
-  const [cards, setCards] = useState<MembershipCard[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [qrModal, setQrModal] = useState<{ slug: string; name: string } | null>(null);
-  const [dragOffset, setDragOffset] = useState(0);
-  const navigate = useNavigate();
-
-  const dragRef = useRef({ startY: 0, active: false });
-  const containerRef = useRef<HTMLDivElement>(null);
-  const wheelCooldown = useRef(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    membershipCardApi
-      .list()
-      .then((data) => {
-        if (!cancelled) setCards(data);
-      })
-      .catch((e: any) => {
-        if (!cancelled) setError(e.message || "Failed to load cards");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (activeIdx >= cards.length) setActiveIdx(Math.max(0, cards.length - 1));
-  }, [cards.length, activeIdx]);
-
-  const goTo = useCallback(
-    (idx: number) => {
-      setActiveIdx(Math.max(0, Math.min(idx, cards.length - 1)));
-    },
-    [cards.length],
-  );
-
-  const prev = useCallback(() => goTo(activeIdx - 1), [activeIdx, goTo]);
-  const next = useCallback(() => goTo(activeIdx + 1), [activeIdx, goTo]);
-
-  const openDetail = useCallback(
-    (slug: string) => {
-      navigate({ to: "/cards/$merchantSlug", params: { merchantSlug: slug } });
-    },
-    [navigate],
-  );
-
-  const openQr = useCallback((slug: string, name: string) => {
-    setQrModal({ slug, name });
-  }, []);
-
-  /* ── Touch drag ── */
-  const onTouchStart = useCallback((e: React.TouchEvent) => {
-    dragRef.current = { startY: e.touches[0].clientY, active: true };
-    setDragOffset(0);
-  }, []);
-
-  const onTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!dragRef.current.active) return;
-    const dy = e.touches[0].clientY - dragRef.current.startY;
-    setDragOffset(dy * 0.4); // dampened drag
-  }, []);
-
-  const onTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      if (!dragRef.current.active) return;
-      dragRef.current.active = false;
-      const dy = e.changedTouches[0].clientY - dragRef.current.startY;
-      setDragOffset(0);
-      if (dy < -40) next();
-      else if (dy > 40) prev();
-    },
-    [next, prev],
-  );
-
-  /* ── Mouse wheel to cycle through cards ── */
-  const onWheel = useCallback(
-    (e: React.WheelEvent) => {
-      if (wheelCooldown.current) return;
-      const absY = Math.abs(e.deltaY);
-      if (absY < 15) return;
-      wheelCooldown.current = true;
-      if (e.deltaY > 0) next();
-      else prev();
-      setTimeout(() => {
-        wheelCooldown.current = false;
-      }, 300);
-    },
-    [next, prev],
-  );
-
-  /* ── Keyboard ── */
-  const onKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        prev();
-      }
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-        e.preventDefault();
-        next();
-      }
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        const card = cards[activeIdx];
-        if (card) openQr(card.merchant.slug, card.merchant.name);
-      }
-    },
-    [prev, next, cards, activeIdx, openQr],
-  );
-
-  /* ── Stack layout ── */
-  function stackStyle(idx: number): React.CSSProperties {
-    const dist = idx - activeIdx;
-    if (dist < 0) return { display: "none" };
-    if (dist === 0) {
-      return {
-        transform: `translateY(${dragOffset}px) scale(1)`,
-        opacity: 1,
-        zIndex: 100 - dist,
-        boxShadow: "0 20px 50px -12px rgba(0,0,0,0.35), 0 4px 12px -4px rgba(0,0,0,0.15)",
-        transition:
-          dragOffset !== 0
-            ? "none"
-            : `transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease`,
-      };
-    }
-    if (dist === 1) {
-      return {
-        transform: `translateY(${PEEK_1}px) scale(0.97)`,
-        opacity: 1,
-        zIndex: 100 - dist,
-        boxShadow: "0 8px 24px -8px rgba(0,0,0,0.25)",
-        transition: `transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease`,
-      };
-    }
-    if (dist === 2) {
-      return {
-        transform: `translateY(${PEEK_1 + PEEK_2}px) scale(0.94)`,
-        opacity: 0.9,
-        zIndex: 100 - dist,
-        boxShadow: "0 4px 16px -6px rgba(0,0,0,0.2)",
-        transition: `transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease`,
-      };
-    }
-    return {
-      transform: `translateY(${PEEK_1 + PEEK_2 + STACK_GAP + 20}px) scale(0.92)`,
-      opacity: 0,
-      zIndex: 0,
-      pointerEvents: "none",
-      transition: `transform 0.4s cubic-bezier(0.16,1,0.3,1), opacity 0.3s ease`,
-    };
+  function toggle() {
+    setQrSlug(flipped ? null : card.merchant.slug);
   }
 
-  const walletHeight =
-    cards.length <= 1
-      ? 250
-      : cards.length === 2
-        ? 250 + PEEK_1 + 8
-        : 250 + PEEK_1 + PEEK_2 + STACK_GAP + 8;
+  function step(delta: number) {
+    if (count < 2) return;
+    setQrSlug(null);
+    onSelect((index + delta + count) % count);
+  }
 
-  const activeCard = cards[activeIdx];
+  function finishDrag(event: PointerEvent<HTMLButtonElement>) {
+    const from = start.current;
+    if (!from || from.id !== event.pointerId) return;
+    start.current = null;
+    delete event.currentTarget.dataset.dragging;
+    event.currentTarget.style.removeProperty("--drag");
+    const dx = event.clientX - from.x;
+    const dy = event.clientY - from.y;
+    moved.current = moved.current || Math.abs(dx) > 8 || Math.abs(dy) > 8;
+    if (event.type === "pointerup" && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy))
+      step(dx < 0 ? 1 : -1);
+  }
 
   return (
-    <section className="flex flex-col">
-      {/* Header */}
-      <div className="flex items-baseline justify-between px-1">
+    <div className="mx-auto w-full min-w-0 max-w-[510px]">
+      <p className="sr-only" role="status">
+        {card.merchant.name}, {card.wallet.points_balance} points, {card.wallet.tier}. Card{" "}
+        {index + 1} of {count}.
+        {flipped &&
+          (transferCode ? "Show the QR code at the counter." : "No transfer code available.")}
+      </p>
+      <button
+        type="button"
+        className="wallet-swipe cursor-pointer rounded-[22px] focus-visible:outline-offset-4"
+        aria-label={`${card.merchant.name} card, ${card.wallet.points_balance} points. ${flipped ? "Hide" : "Show"} QR code`}
+        aria-pressed={flipped}
+        onKeyDown={(e) => {
+          if (count > 1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+            e.preventDefault();
+            step(e.key === "ArrowLeft" ? -1 : 1);
+          }
+        }}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
+          moved.current = false;
+          start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const from = start.current;
+          if (!from || from.id !== e.pointerId) return;
+          const dx = e.clientX - from.x;
+          if (Math.abs(dx) > 8) moved.current = true;
+          if (count < 2 || !moved.current) return;
+          e.currentTarget.dataset.dragging = "";
+          e.currentTarget.style.setProperty(
+            "--drag",
+            `${Math.max(-38, Math.min(38, dx * 0.32))}px`,
+          );
+        }}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onLostPointerCapture={finishDrag}
+        onClick={(e) => {
+          if (!e.detail || !moved.current) toggle();
+        }}
+      >
+        <span
+          key={card.merchant.slug}
+          className="wallet-flip pointer-events-none"
+          data-flipped={flipped}
+          aria-hidden="true"
+        >
+          <LoyaltyCard card={card} />
+          <span className="wallet-qr">
+            {transferCode && (
+              <QRCodeSVG
+                title="Your membership QR code"
+                value={`zentro-transfer:${transferCode}`}
+                size={200}
+                marginSize={4}
+                className="h-[74%] max-h-[212px] w-auto rounded-[10px] bg-white"
+              />
+            )}
+            <span className="text-[13px] font-semibold">
+              {transferCode ? "Show at the counter" : "No transfer code available"}
+            </span>
+          </span>
+        </span>
+      </button>
+      {count > 1 && (
+        <div
+          className="mt-3 flex items-center justify-center gap-4"
+          role="group"
+          aria-label="Choose a card"
+        >
+          <button
+            type="button"
+            aria-label="Previous card"
+            className={arrow}
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <span className="text-[13px] font-semibold text-muted-foreground tabular-nums">
+            {index + 1} of {count}
+          </span>
+          <button type="button" aria-label="Next card" className={arrow} onClick={() => step(1)}>
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+      )}
+      <div className="mt-4 grid grid-cols-3 gap-2.5 md:gap-3">
+        <button
+          type="button"
+          aria-pressed={flipped}
+          onClick={toggle}
+          className="inline-flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#165c39] text-[13px] font-bold text-white transition-colors hover:bg-[#10432a] motion-safe:active:scale-95"
+        >
+          <QrCode className="size-5" aria-hidden="true" />
+          {flipped ? "Hide QR" : "Show QR"}
+        </button>
+        <Link to="/m/$slug" params={{ slug: card.merchant.slug }} className={action}>
+          <Store className="size-5" aria-hidden="true" /> Visit store
+        </Link>
+        <Link
+          to="/cards/$merchantSlug"
+          params={{ merchantSlug: card.merchant.slug }}
+          className={action}
+        >
+          <Info className="size-5" aria-hidden="true" /> Details
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function WalletLinks({ transfer }: { transfer: boolean }) {
+  return (
+    <div className="divide-y divide-border overflow-hidden rounded-[22px] border border-border bg-card card-shadow">
+      <Link to="/offers/mine" className={shortcut}>
+        <span className="grid size-9 place-items-center rounded-xl bg-[#fce8ce] text-[#975824]">
+          <Ticket className="size-5" aria-hidden="true" />
+        </span>
+        Saved offers{" "}
+        <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
+      </Link>
+      {transfer && (
+        <Link to="/transfers" search={{ code: undefined }} className={shortcut}>
+          <span className="grid size-9 place-items-center rounded-xl bg-accent text-accent-foreground">
+            <ArrowRightLeft className="size-5" aria-hidden="true" />
+          </span>
+          Send points{" "}
+          <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      )}
+      <Link to="/stores" search={{ view: "list" }} className={shortcut}>
+        <span className="grid size-9 place-items-center rounded-xl bg-accent text-accent-foreground">
+          <Map className="size-5" aria-hidden="true" />
+        </span>
+        Discover stores{" "}
+        <ChevronRight className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
+export function MembershipCardStack({
+  selected,
+  setSelected,
+}: {
+  selected: string | null;
+  setSelected: (slug: string) => void;
+}) {
+  const cardsQuery = useMembershipCards();
+  const cards = cardsQuery.data ?? [];
+  const count = cards.length;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [gallery, setGallery] = useState(false);
+  const index = Math.max(
+    0,
+    cards.findIndex((c) => c.merchant.slug === selected),
+  );
+  const active = cards[index];
+  const all = gallery && count > 1;
+  function select(next: number) {
+    setSelected(cards[next].merchant.slug);
+    if (gallery) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "nearest" });
+    }
+    setGallery(false);
+  }
+  return (
+    <section className="mx-auto max-w-[1080px]" aria-labelledby="my-cards-title">
+      <header className="mb-5 flex items-center justify-between gap-2 md:my-7">
         <div>
-          <h1 className="font-display text-[28px] leading-tight text-foreground">My Cards</h1>
-          {!loading && !error && (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {cards.length === 0 ? "No memberships yet" : `${cards.length} joined`}
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            id="my-cards-title"
+            className="text-[34px] leading-tight font-bold tracking-[-.045em] md:text-[44px]"
+          >
+            Wallet
+          </h1>
+          {count > 0 && (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {count} {count === 1 ? "membership" : "memberships"}
             </p>
           )}
         </div>
-        {cards.length > 1 && (
-          <p className="text-[11px] text-muted-foreground">
-            {activeIdx + 1} / {cards.length}
-          </p>
+        {count > 1 && (
+          <button
+            type="button"
+            aria-pressed={all}
+            onClick={() => setGallery(!all)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-bold hover:bg-mist"
+          >
+            {all ? <CreditCard className="size-4" /> : <Layers className="size-4" />}
+            {all ? "Single card" : "All cards"}
+          </button>
         )}
-      </div>
-
-      {error && (
-        <div className="mt-4 glass rounded-2xl p-5 text-center">
-          <p className="text-sm text-rose-500">{error}</p>
+      </header>
+      {cardsQuery.isPending ? (
+        <div role="status" className={layout}>
+          <span className="sr-only">Loading membership cards</span>
+          <div className="aspect-[1.6] rounded-[24px] bg-muted motion-safe:animate-pulse" />
+          <div className="h-52 rounded-[24px] bg-muted motion-safe:animate-pulse" />
         </div>
-      )}
-
-      {!loading && !error && cards.length === 0 && (
-        <div className="mt-6 glass rounded-3xl px-6 py-14 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ember-soft">
-            <Sparkles className="h-6 w-6 text-ember" />
-          </div>
-          <p className="mt-4 text-sm font-medium text-foreground">No cards yet</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Join a merchant to start collecting points.
-          </p>
-          <Link
-            to="/map"
-            className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-ink px-5 text-xs font-medium text-primary-foreground transition-transform hover:scale-[1.03] active:scale-95"
-          >
-            Discover merchants
-          </Link>
-        </div>
-      )}
-
-      {loading && (
-        <div className="mt-4">
-          <CardSkeletonStack />
-        </div>
-      )}
-
-      {/* ── Wallet Stack ────────────────────────────────────────────── */}
-      {!loading && !error && cards.length > 0 && (
-        <>
-          <div
-            ref={containerRef}
-            className="relative mt-5 w-full select-none outline-none"
-            style={{ height: walletHeight }}
-            onTouchStart={onTouchStart}
-            onTouchMove={onTouchMove}
-            onTouchEnd={onTouchEnd}
-            onWheel={onWheel}
-            onKeyDown={onKeyDown}
-            tabIndex={0}
-            role="listbox"
-            aria-label="Membership cards — swipe or use arrow keys to browse"
-            aria-activedescendant={
-              activeCard ? `wallet-card-${activeCard.merchant.slug}` : undefined
-            }
-          >
-            {cards.map((card, idx) => {
-              const dist = idx - activeIdx;
-              const s = stackStyle(idx);
-              const isActive = dist === 0;
-              const merchantName = card.merchant?.name || "Zentro";
-
-              return (
-                <div
-                  key={card.merchant.slug}
-                  id={`wallet-card-${card.merchant.slug}`}
-                  role="option"
-                  aria-label={`${merchantName} membership card — ${card.wallet?.points_balance ?? 0} points, ${card.wallet?.tier ?? "bronze"} tier`}
-                  aria-selected={isActive}
-                  className="absolute left-0 right-0 cursor-pointer overflow-hidden rounded-[20px]"
-                  style={{
-                    top: 0,
-                    aspectRatio: "1.586 / 1",
-                    ...s,
-                  }}
-                  onClick={() => {
-                    if (isActive) {
-                      navigate({ to: "/m/$slug", params: { slug: card.merchant.slug } });
-                    } else {
-                      goTo(idx);
-                    }
-                  }}
-                >
-                  <LoyaltyCard
-                    card={card}
-                    compact={false}
-                    isActive={isActive}
-                    onQrTap={isActive ? () => openQr(card.merchant.slug, merchantName) : undefined}
-                  />
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Dot indicator */}
-          {cards.length > 1 && (
+      ) : !active ? (
+        <div className={layout}>
+          {cardsQuery.error ? (
             <div
-              className="mt-3 flex items-center justify-center gap-2"
-              role="tablist"
-              aria-label="Card position"
+              role="alert"
+              className="rounded-[22px] border border-border bg-card p-8 text-center"
             >
-              {cards.map((c, i) => (
-                <button
-                  key={c.merchant.slug}
-                  onClick={() => goTo(i)}
-                  className="rounded-full"
-                  role="tab"
-                  aria-selected={i === activeIdx}
-                  aria-label={c.merchant?.name || `Card ${i + 1}`}
-                  style={{
-                    width: i === activeIdx ? 20 : 7,
-                    height: 7,
-                    background: i === activeIdx ? "var(--ember)" : "var(--muted-foreground)",
-                    opacity: i === activeIdx ? 1 : 0.35,
-                    transition:
-                      "width 0.3s cubic-bezier(0.16,1,0.3,1), background 0.3s, opacity 0.3s",
-                  }}
-                />
-              ))}
+              <p className="text-base font-bold">Couldn’t load your cards</p>
+              <button
+                type="button"
+                onClick={() => void cardsQuery.refetch()}
+                className="mt-3 min-h-[44px] rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-[24px] bg-mist px-5 py-10 text-center">
+              <Sparkles className="mx-auto size-8 text-primary" aria-hidden="true" />
+              <h2 className="mt-3 text-lg font-bold">No cards yet</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Join a store to start collecting points.
+              </p>
             </div>
           )}
-
-          {/* Hint */}
-          {activeCard && (
-            <p className="mt-3 text-center text-[11px] text-muted-foreground">
-              Tap card to visit store
-            </p>
-          )}
+          <WalletLinks transfer={false} />
+        </div>
+      ) : all ? (
+        <>
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {cards.map((card, i) => (
+              <li key={card.merchant.slug} className="min-w-0">
+                <button
+                  type="button"
+                  className="block w-full cursor-pointer rounded-[22px] focus-visible:outline-offset-4 motion-safe:transition-transform motion-safe:hover:-translate-y-1"
+                  aria-label={`Open ${card.merchant.name} card, ${card.wallet.points_balance} points`}
+                  onClick={() => select(i)}
+                >
+                  <LoyaltyCard card={card} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Link
+            to="/offers/mine"
+            className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-bold hover:bg-mist"
+          >
+            <Ticket className="size-4" aria-hidden="true" /> Saved offers
+          </Link>
         </>
-      )}
-
-      {qrModal && (
-        <QrModal
-          merchantSlug={qrModal.slug}
-          merchantName={qrModal.name}
-          onClose={() => setQrModal(null)}
-        />
+      ) : (
+        <div className={layout}>
+          <CardSwitcher card={active} index={index} count={count} onSelect={select} />
+          <div className="flex min-w-0 flex-col gap-4 md:flex-col-reverse md:justify-end">
+            <WalletLinks transfer={active.transfer_enabled} />
+            <MembershipProgress card={active} />
+          </div>
+        </div>
       )}
     </section>
   );

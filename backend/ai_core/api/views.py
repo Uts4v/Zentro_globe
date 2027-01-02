@@ -68,6 +68,15 @@ def generate_daily_insight_endpoint(request):
     if not merchant:
         return Response({"error": "Merchant access required."}, status=403)
 
+    from subscriptions.entitlements import can_use_ai
+    ai_ok, ai_msg, ai_detail = can_use_ai(merchant, check_quota=True)
+    if not ai_ok:
+        code = ai_detail.get("code")
+        return Response(
+            {"error": ai_msg, **ai_detail},
+            status=429 if code == "ai_quota_exceeded" else 403,
+        )
+
     ser = DailyInsightGenerateSerializer(data=request.data)
     if not ser.is_valid():
         return Response(ser.errors, status=400)
@@ -130,6 +139,15 @@ def chat(request):
     merchant = _get_merchant(request)
     if not merchant:
         return Response({"error": "Merchant access required."}, status=403)
+
+    from subscriptions.entitlements import can_use_ai
+    ai_ok, ai_msg, ai_detail = can_use_ai(merchant, check_quota=True)
+    if not ai_ok:
+        code = ai_detail.get("code")
+        return Response(
+            {"error": ai_msg, **ai_detail},
+            status=429 if code == "ai_quota_exceeded" else 403,
+        )
 
     ser = ChatInputSerializer(data=request.data)
     if not ser.is_valid():

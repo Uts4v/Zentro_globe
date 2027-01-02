@@ -21,6 +21,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ── Security ──────────────────────────────────────────────────────────────────
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+ENABLE_API_DOCS = DEBUG or os.getenv("ENABLE_API_DOCS", "").lower() in ("true", "1", "yes")
 
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 if not SECRET_KEY:
@@ -58,6 +59,7 @@ INSTALLED_APPS = [
     "channels",                      # ← moved up
     "django.contrib.staticfiles",
     "rest_framework",
+    "drf_spectacular",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
@@ -71,6 +73,7 @@ INSTALLED_APPS = [
     "inventory",
     "offers",
     "finance",
+    "subscriptions",
     "config",
 ]
 
@@ -131,6 +134,20 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_TRACK_STARTED = True
+CELERY_BEAT_SCHEDULE = {
+    "subscriptions-daily-lifecycle": {
+        "task": "subscriptions.tasks.run_daily_subscription_lifecycle",
+        "schedule": 60 * 60 * 6,  # Check every 6h; Redis day-lock runs once per UTC day
+    },
+}
+
+# Built-in zero-cost daily subscription lifecycle scheduler inside Daphne/ASGI.
+SUBSCRIPTIONS_AUTO_SCHEDULER_ENABLED = (
+    os.getenv("SUBSCRIPTIONS_AUTO_SCHEDULER_ENABLED", "True").lower() in ("true", "1", "yes")
+)
+SUBSCRIPTIONS_LIFECYCLE_INTERVAL_SECONDS = int(
+    os.getenv("SUBSCRIPTIONS_LIFECYCLE_INTERVAL_SECONDS", str(6 * 60 * 60))
+)
 
 # ── Slow request logging ──────────────────────────────────────────────────────
 SLOW_REQUEST_THRESHOLD_SECONDS = float(os.getenv("SLOW_REQUEST_THRESHOLD_SECONDS", "1.0"))
@@ -156,7 +173,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -349,8 +366,38 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    "DEFAULT_SCHEMA_CLASS": "config.spectacular_schema.ZentroAutoSchema",
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
+    ],
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Zentro API",
+    "DESCRIPTION": "Interactive reference for the Zentro merchant, loyalty, ordering, POS, inventory, offers, finance and AI APIs.",
+    "VERSION": "1.0.0",
+    "SCHEMA_PATH_PREFIX": "/api",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SWAGGER_UI_SETTINGS": {
+        "deepLinking": True,
+        "displayRequestDuration": True,
+        "persistAuthorization": True,
+    },
+    "TAGS": [
+        {"name": "auth", "description": "Authentication, registration and password recovery."},
+        {"name": "media", "description": "Image and payment QR uploads."},
+        {"name": "merchants", "description": "Merchant profiles, menus, tables and QR codes."},
+        {"name": "loyalty", "description": "Loyalty programmes, punch cards, rewards and missions."},
+        {"name": "customer/memberships", "description": "Customer-facing membership cards."},
+        {"name": "orders", "description": "Customer and merchant order workflows."},
+        {"name": "notifications", "description": "In-app notifications and web push subscriptions."},
+        {"name": "pos", "description": "Point-of-sale sessions, payments, staff and reporting."},
+        {"name": "inventory", "description": "Stock, suppliers, purchase orders and stock counts."},
+        {"name": "offers", "description": "Campaigns, offers and redemptions."},
+        {"name": "finance", "description": "Financial summaries, entries and suppliers."},
+        {"name": "subscriptions", "description": "Subscription plans, market pricing, trials, renewals, and payment verification."},
+        {"name": "ai", "description": "AI insights and chat assistants."},
     ],
 }
 
@@ -358,20 +405,95 @@ REST_FRAMEWORK = {
 UNFOLD = {
     "SITE_TITLE": "Zentro Admin",
     "SITE_HEADER": "Zentro Loyalty",
+    "SITE_SUBHEADER": "Platform administration",
     "SITE_SYMBOLS": True,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": False,
+    "DASHBOARD_CALLBACK": "config.dashboard.dashboard_callback",
+    "COLORS": {
+        "primary": {
+            "50": "255 247 237",
+            "100": "255 237 213",
+            "200": "254 215 170",
+            "300": "253 186 116",
+            "400": "251 146 60",
+            "500": "249 115 22",
+            "600": "234 88 12",
+            "700": "194 65 12",
+            "800": "154 52 18",
+            "900": "124 45 18",
+            "950": "67 20 7",
+        },
+    },
     "SIDEBAR": {
         "show_search": True,
-        "show_all_apps": True,
+        "show_all_applications": True,
         "navigation": [
             {
-                "title": "Tools",
+                "title": "Overview",
                 "separator": True,
                 "items": [
-                    {
-                        "title": "Database Explorer",
-                        "icon": "database",
-                        "link": "/__db__/",
-                    },
+                    {"title": "Dashboard", "icon": "dashboard", "link": "/admin/"},
+                    {"title": "Database Explorer", "icon": "database", "link": "/__db__/"},
+                ],
+            },
+            {
+                "title": "Merchants",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Merchants", "icon": "store", "link": "/admin/merchants/merchantprofile/"},
+                    {"title": "Categories", "icon": "category", "link": "/admin/merchants/merchantcategory/"},
+                    {"title": "Menu Items", "icon": "restaurant_menu", "link": "/admin/merchants/menuitem/"},
+                    {"title": "Tables", "icon": "table_restaurant", "link": "/admin/merchants/merchanttable/"},
+                ],
+            },
+            {
+                "title": "Subscriptions & Billing",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Merchant Subscriptions", "icon": "card_membership", "link": "/admin/subscriptions/merchantsubscription/"},
+                    {"title": "Payment Verification", "icon": "fact_check", "link": "/admin/subscriptions/subscriptionpayment/"},
+                    {"title": "Plans & Limits", "icon": "workspace_premium", "link": "/admin/subscriptions/subscriptionplan/"},
+                    {"title": "Market Pricing & IRD", "icon": "public", "link": "/admin/subscriptions/marketpricing/"},
+                    {"title": "Plan Prices", "icon": "sell", "link": "/admin/subscriptions/planprice/"},
+                    {"title": "Subscription Audit", "icon": "history", "link": "/admin/subscriptions/subscriptionevent/"},
+                ],
+            },
+            {
+                "title": "Orders & POS",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Orders", "icon": "receipt_long", "link": "/admin/orders/order/"},
+                    {"title": "Cash Shifts", "icon": "point_of_sale", "link": "/admin/pos/cashshift/"},
+                    {"title": "Payments", "icon": "payments", "link": "/admin/pos/pospayment/"},
+                    {"title": "Staff / Workers", "icon": "badge", "link": "/admin/pos/shiftworker/"},
+                    {"title": "Credit Accounts", "icon": "account_balance_wallet", "link": "/admin/pos/creditaccount/"},
+                ],
+            },
+            {
+                "title": "Loyalty & Offers",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Rewards", "icon": "redeem", "link": "/admin/loyalty/reward/"},
+                    {"title": "Missions", "icon": "flag", "link": "/admin/loyalty/mission/"},
+                    {"title": "Punch Cards", "icon": "loyalty", "link": "/admin/loyalty/merchantpunchcard/"},
+                    {"title": "Promotions", "icon": "campaign", "link": "/admin/offers/promotioncampaign/"},
+                    {"title": "Vouchers", "icon": "confirmation_number", "link": "/admin/offers/voucherclaim/"},
+                ],
+            },
+            {
+                "title": "People & System",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Users", "icon": "group", "link": "/admin/accounts/user/"},
+                    {"title": "Customer Profiles", "icon": "person", "link": "/admin/accounts/customerprofile/"},
+                    {"title": "Notifications", "icon": "notifications", "link": "/admin/notifications/notification/"},
+                    {"title": "Finance Settings", "icon": "account_balance", "link": "/admin/finance/financesettings/"},
                 ],
             },
         ],
@@ -428,10 +550,15 @@ EMAIL_BACKEND = os.getenv(
 )
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1", "yes")
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Zentro <noreply@zentro.app>")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Zentro <noreply@zentroloyalty.app>")
+CONTACT_RECIPIENT_EMAIL = os.getenv("CONTACT_RECIPIENT_EMAIL", "support@zentroloyalty.app")
+# Optional Resend API key; if set, Contact Us emails deliver over HTTPS via Resend.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 
 # ── Frontend URL ──────────────────────────────────────────────────────────────
 # The QR codes (tables, PDF menu) point here. Dev frontend runs on :8080.
@@ -497,6 +624,7 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
     "offer_claim": "30/hour",
     "offer_lookup": "60/min",
     "offer_preview": "240/hour",
+    "contact": "5/hour",
 }
 
 # Require a verified phone number before a customer can claim an offer (the
@@ -534,6 +662,8 @@ LOGGING = {
         "merchants.ai": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "config.middleware": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "config.contact": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
+        "subscriptions": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
         "django.channels.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
@@ -543,3 +673,5 @@ LOGGING = {
 VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:dev@zentro.local")
+
+import config.spectacular_extensions

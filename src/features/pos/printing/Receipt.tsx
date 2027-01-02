@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { PosReceiptData } from "../api";
-import { formatCurrency } from "@/lib/currency";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { formatCurrency } from "@/shared/lib/currency";
+import { paymentMethodLabel } from "@/shared/lib/payment-methods";
 import { receiptToEscPos } from "./escpos";
 import { dispatchPrint } from "./print-bridge";
 import { tableLabel } from "./table-label";
@@ -165,7 +165,7 @@ export default function Receipt({
       {showPrintButton && (
         <button
           onClick={handlePrint}
-          className="no-print mb-3 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+          className="no-print mb-3 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-[var(--primary-hover)]"
         >
           Print {data.type === "receipt" ? "Receipt" : "Bill"}
         </button>
@@ -173,7 +173,7 @@ export default function Receipt({
 
       <div
         ref={receiptRef}
-        className={`receipt-print receipt-${printSize} rounded border border-border bg-white p-4 font-mono text-sm`}
+        className={`receipt-print receipt-${printSize} rounded border border-neutral-300 bg-white p-4 font-mono text-sm text-black`}
       >
         {/* ── Header ── */}
         <div
@@ -211,7 +211,7 @@ export default function Receipt({
           </p>
           {merchantTagline ? (
             <p
-              className="receipt-tagline text-[13px] italic text-muted-foreground"
+              className="receipt-tagline text-[13px] italic text-neutral-600"
               style={{
                 textAlign: "center",
                 fontSize: "12px",
@@ -226,7 +226,7 @@ export default function Receipt({
           ) : null}
           {data.merchant?.gst_number ? (
             <p
-              className="receipt-gst text-[13px] font-semibold text-ink"
+              className="receipt-gst text-[13px] font-semibold text-black"
               style={{
                 textAlign: "center",
                 fontWeight: "600",
@@ -240,7 +240,7 @@ export default function Receipt({
           ) : null}
           {data.merchant?.address && (
             <p
-              className="receipt-address text-[13px] text-muted-foreground"
+              className="receipt-address text-[13px] text-neutral-600"
               style={{
                 textAlign: "center",
                 fontSize: "12px",
@@ -254,7 +254,7 @@ export default function Receipt({
           )}
           {data.merchant?.phone && (
             <p
-              className="receipt-phone text-[13px] text-muted-foreground"
+              className="receipt-phone text-[13px] text-neutral-600"
               style={{
                 textAlign: "center",
                 fontSize: "12px",

@@ -187,7 +187,7 @@ def create_kot_for_order(
 
 def consolidate_items_into_bill(
     bill_order: Order,
-    dining_session: DiningSession,
+    dining_session: DiningSession | None,
     priced_lines,
     customer=None,
     guest_name="",

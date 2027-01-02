@@ -11,12 +11,27 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from merchants.models import MerchantProfile
+from merchants.models import Brand, MerchantProfile
 
 # Reference points
 THAMEL = (27.7149, 85.3123)  # Kathmandu
 LAKESIDE = (28.2096, 83.9591)  # Pokhara, ~140 km west of Kathmandu
 BIRATNAGAR = (26.4525, 87.2718)  # far from every café below
+
+
+def _make_brand(name, slug, theme_color=""):
+    owner = get_user_model().objects.create_user(
+        username=f"{slug}-brand-owner",
+        email=f"{slug}-brand@test.com",
+        password="Pass123!",
+        role="merchant",
+    )
+    return Brand.objects.create(
+        name=name,
+        slug=slug,
+        theme_color=theme_color,
+        owner=owner,
+    )
 
 
 def _make_merchant(name, lat=None, lng=None, *, approved=True, is_open=True):
@@ -107,10 +122,95 @@ class NearbyDiscoveryTests(TestCase):
         self.assertEqual(
             set(item),
             {
-                "id", "business_name", "slug", "business_type", "address", "phone",
-                "logo_url", "is_open", "latitude", "longitude", "distance_km",
+                "id", "business_name", "slug", "brand", "business_type", "address", "phone",
+                "logo_url", "banner_url", "photos", "cover_url", "description",
+                "is_open", "is_open_now", "today_hours", "opening_hours", "is_featured",
+                "primary_category_detail", "city", "area",
+                "latitude", "longitude", "distance_km",
+                "active_offers_count", "top_offers",
             },
         )
+
+    def test_browse_without_coordinates_requires_a_filter(self):
+        self.assertEqual(self.client.get(self.url).status_code, 400)
+        self.assertEqual(self.client.get(self.url, {"q": "Mansara"}).status_code, 200)
+        res = self.client.get(self.url, {"q": "Mansara"})
+        self.assertEqual(self._names(res), ["Mansara Cafe"])
+        self.assertIsNone(res.data[0]["distance_km"])
+
+    def test_open_and_has_offers_filters(self):
+        self.thamel_corner.is_open = False
+        self.thamel_corner.save(update_fields=["is_open"])
+        res = self._get(*THAMEL, open="1")
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+        self.assertEqual(self._names(self._get(*THAMEL, has_offers="1")), [])
+
+    def test_brand_search_and_brand_filters(self):
+        brand = _make_brand("Himalayan Brew", "himalayan-brew", theme_color="#ea580c")
+        self.mansara.brand = brand
+        self.mansara.save(update_fields=["brand"])
+        self.omega.brand = brand
+        self.omega.save(update_fields=["brand"])
+        self.unapproved.brand = brand
+        self.unapproved.save(update_fields=["brand"])
+
+        res = self.client.get(self.url, {"q": "Himalayan"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+        self.assertEqual(
+            res.data[0]["brand"],
+            {
+                "id": brand.id,
+                "name": "Himalayan Brew",
+                "slug": "himalayan-brew",
+                "logo_url": "",
+                "theme_color": "#ea580c",
+            },
+        )
+
+        res = self.client.get(self.url, {"brand": "HIMALAYAN-BREW"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+        self.assertTrue(all(m["brand"]["slug"] == "himalayan-brew" for m in res.data))
+
+        res = self.client.get(self.url, {"has_brand": "1"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega"])
+
+        res = self._get(*THAMEL)
+        self.assertEqual(self._names(self._get(*THAMEL, has_brand="1")), ["Mansara Cafe", "Omega"])
+        self.assertEqual(
+            self._names(self._get(*THAMEL, brand="himalayan-brew")),
+            ["Mansara Cafe", "Omega"],
+        )
+        self.assertIsNone(
+            next(m for m in res.data if m["business_name"] == "Thamel Corner")["brand"]
+        )
+        self.assertEqual(self.client.get(self.url, {"brand": "missing-brand"}).data, [])
+
+    def test_sort_featured_and_name(self):
+        self.omega.is_featured = True
+        self.omega.save(update_fields=["is_featured"])
+        res = self._get(*THAMEL, sort="featured")
+        self.assertEqual(self._names(res)[0], "Omega")
+        res = self._get(*THAMEL, sort="name")
+        self.assertEqual(self._names(res), ["Mansara Cafe", "Omega", "Thamel Corner"])
+
+    def test_photos_and_hours_are_exposed(self):
+        from merchants.models import MerchantPhoto
+        MerchantPhoto.objects.create(merchant=self.mansara, image_url="https://cdn.test/a.jpg", display_order=0)
+        MerchantPhoto.objects.create(merchant=self.mansara, image_url="https://cdn.test/b.jpg", display_order=1)
+        self.mansara.opening_hours = [
+            {"day": i, "closed": False, "open": "09:00", "close": "18:00"} for i in range(7)
+        ]
+        self.mansara.timezone = "Asia/Kathmandu"
+        self.mansara.save(update_fields=["opening_hours", "timezone"])
+        res = self._get(*THAMEL)
+        mansara = next(m for m in res.data if m["business_name"] == "Mansara Cafe")
+        self.assertEqual(mansara["cover_url"], "https://cdn.test/a.jpg")
+        self.assertEqual([p["image_url"] for p in mansara["photos"]], ["https://cdn.test/a.jpg", "https://cdn.test/b.jpg"])
+        self.assertEqual(mansara["today_hours"]["open"], "09:00")
+        self.assertIsInstance(mansara["is_open_now"], bool)
 
     def test_search_across_antimeridian(self):
         fiji = _make_merchant("Suva Roast", "-18.100000", "179.990000")
@@ -196,3 +296,67 @@ class MerchantLocationSaveTests(TestCase):
         res = self.client.patch(self.update_url, {"description": "New blurb"}, format="json")
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data["latitude"], "27.715000")
+
+
+class MerchantPhotoAndHoursTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.merchant = _make_merchant("Gallery Cafe")
+        self.client.force_authenticate(user=self.merchant.user)
+        self.list_url = reverse("merchant-photos")
+        self.reorder_url = reverse("merchant-photos-reorder")
+
+    def _add(self, url, caption=""):
+        return self.client.post(self.list_url, {"image_url": url, "caption": caption}, format="json")
+
+    def test_photo_crud_limit_and_reorder(self):
+        first = self._add("https://cdn.test/1.jpg", "Front")
+        self.assertEqual(first.status_code, 201, first.data)
+        second = self._add("https://cdn.test/2.jpg")
+        third = self._add("https://cdn.test/3.jpg")
+        self.assertEqual(second.status_code, 201)
+
+        res = self.client.post(self.reorder_url, {"ids": [third.data["id"], first.data["id"], second.data["id"]]}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual([p["id"] for p in res.data], [third.data["id"], first.data["id"], second.data["id"]])
+
+        res = self.client.patch(reverse("merchant-photo-detail", args=[first.data["id"]]), {"caption": "Patio"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["caption"], "Patio")
+
+        res = self.client.delete(reverse("merchant-photo-detail", args=[first.data["id"]]))
+        self.assertEqual(res.status_code, 204)
+        self.assertEqual(len(self.client.get(self.list_url).data), 2)
+
+        # Partial/duplicate reorder payloads are rejected.
+        res = self.client.post(self.reorder_url, {"ids": [third.data["id"]]}, format="json")
+        self.assertEqual(res.status_code, 400)
+
+        for i in range(6):
+            self.assertEqual(self._add(f"https://cdn.test/extra-{i}.jpg").status_code, 201)
+        res = self._add("https://cdn.test/too-many.jpg")
+        self.assertEqual(res.status_code, 400)
+
+    def test_photo_requires_http_url(self):
+        res = self._add("javascript:alert(1)")
+        self.assertEqual(res.status_code, 400)
+
+    def test_hours_are_validated_and_normalized(self):
+        payload = {"opening_hours": [
+            {"day": 1, "closed": False, "open": "09:00", "close": "17:00"},
+            {"day": 0, "closed": True},
+        ]}
+        res = self.client.patch(reverse("merchant-update"), payload, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual([d["day"] for d in res.data["opening_hours"]], [0, 1])
+        self.assertTrue(res.data["opening_hours"][0]["closed"])
+
+        bad = [
+            {"day": 7, "closed": False, "open": "09:00", "close": "17:00"},
+            {"day": 0, "closed": False, "open": "25:00", "close": "17:00"},
+            [{"day": 0, "closed": False, "open": "09:00", "close": "17:00"},
+             {"day": 0, "closed": True}],
+        ]
+        for value in bad:
+            res = self.client.patch(reverse("merchant-update"), {"opening_hours": value}, format="json")
+            self.assertEqual(res.status_code, 400, value)

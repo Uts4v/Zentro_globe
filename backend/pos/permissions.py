@@ -37,7 +37,10 @@ class IsPosDevice(BasePermission):
             return False
         if not device.verify_token(device_token):
             return False
-        if not device.merchant.pos_enabled:
+        from subscriptions.entitlements import can_use_pos
+
+        allowed, _, _ = can_use_pos(device.merchant)
+        if not allowed:
             return False
         device.last_seen_at = __import__("django.utils.timezone", fromlist=["now"]).now()
         device.save(update_fields=["last_seen_at", "updated_at"])
@@ -47,12 +50,19 @@ class IsPosDevice(BasePermission):
 
 
 class IsPosEnabled(BasePermission):
-    """Ensure the merchant has POS enabled."""
+    """Ensure the merchant has POS enabled and entitled by their subscription."""
+
+    message = "POS is not enabled for this merchant."
 
     def has_permission(self, request, view):
         if not hasattr(request.user, "merchant_profile"):
             return False
-        return request.user.merchant_profile.pos_enabled
+        from subscriptions.entitlements import can_use_pos
+
+        allowed, _code, msg = can_use_pos(request.user.merchant_profile)
+        if not allowed and msg:
+            self.message = msg
+        return allowed
 
 
 class IsMerchantOwner(BasePermission):

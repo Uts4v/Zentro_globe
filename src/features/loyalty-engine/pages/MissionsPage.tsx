@@ -1,18 +1,13 @@
-import { missionApi, type MissionView } from "@/lib/api";
-import { MobileShell, TopBar } from "@/components/MobileShell";
-import { useEffect, useState } from "react";
+import { useMissions } from "../../missions/hooks/useMissions";
+import {
+  formatMissionGoal,
+  formatMissionProgress,
+  getMissionTypeLabel,
+} from "@/features/missions/lib/missionPresentation";
+import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 
 export function MissionsPage() {
-  const [missions, setMissions] = useState<MissionView[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    missionApi
-      .myMissions()
-      .then(setMissions)
-      .catch(() => setMissions([]))
-      .finally(() => setLoading(false));
-  }, []);
+  const { missions, loading } = useMissions();
 
   return (
     <MobileShell>
@@ -66,6 +61,14 @@ export function MissionsPage() {
                     {m.description}
                   </p>
                 )}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="shrink-0 rounded-full bg-mist px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted-foreground">
+                    {getMissionTypeLabel(m.mission_type)}
+                  </span>
+                  <span className="text-[11px] font-semibold text-foreground/80">
+                    {formatMissionGoal(m)}
+                  </span>
+                </div>
                 {m.linked_menu_item_name && (
                   <p className="mt-0.5 truncate text-[11px] font-medium text-ember">
                     Buy {m.linked_menu_item_name} {m.target_count}x
@@ -80,8 +83,8 @@ export function MissionsPage() {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <span className="shrink-0 text-[10px] font-extrabold text-muted-foreground">
-                    {m.current_count}/{m.target_count}
+                  <span className="shrink-0 whitespace-nowrap text-[10px] font-extrabold text-muted-foreground">
+                    {formatMissionProgress(m)}
                   </span>
                 </div>
               </div>

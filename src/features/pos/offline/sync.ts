@@ -3,9 +3,9 @@
  * Processes the sync queue when online, with retry logic.
  */
 
-import { djangoFetch, apiUrl } from "@/lib/django-api-base";
-import { refreshAccessToken } from "@/lib/auth-tokens";
-import { isGatewayError, isOnline, subscribeConnectivity } from "@/lib/connectivity";
+import { djangoFetch, apiUrl } from "@/shared/lib/django-api-base";
+import { refreshAccessToken } from "@/shared/lib/auth-tokens";
+import { isGatewayError, isOnline, subscribeConnectivity } from "@/shared/lib/connectivity";
 import { posAuthHeaders, posSessionState } from "./pos-auth";
 import { posListOrders } from "../api";
 import { syncQueue, offlineOrders, offlinePayments, cachedServerOrders, SyncQueueItem } from "./db";

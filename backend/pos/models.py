@@ -478,6 +478,7 @@ class PosAuditLog(models.Model):
     ACTION_TABLE_AREA_UPDATE = "table_area_update"
     ACTION_TABLE_MOVE = "table_move"
     ACTION_STAFF_MODE = "staff_mode"
+    ACTION_PUNCH_CARD_STAMP = "punch_card_stamp"
     ACTION_PUNCH_CARD_REDEEM = "punch_card_redeem"
     ACTION_REWARD_REDEEM = "reward_redeem"
     ACTION_FREE_ITEM = "free_item"
@@ -521,6 +522,7 @@ class PosAuditLog(models.Model):
         (ACTION_TABLE_AREA_UPDATE, "Table Area Update"),
         (ACTION_TABLE_MOVE, "Table Move"),
         (ACTION_STAFF_MODE, "Staff Mode"),
+        (ACTION_PUNCH_CARD_STAMP, "Punch Card Stamp"),
         (ACTION_PUNCH_CARD_REDEEM, "Punch Card Redeem"),
         (ACTION_REWARD_REDEEM, "Reward Redeem"),
         (ACTION_FREE_ITEM, "Free Item"),

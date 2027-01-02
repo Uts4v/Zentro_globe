@@ -2,7 +2,7 @@
 
 > Evidence: `backend/loyalty/*` (models/services/views/tests), `src/features/loyalty*`,
 > `src/features/missions`, `src/features/rewards`, `src/features/punch-cards`,
-> `src/features/customer-membership`, `src/lib/api/loyalty.ts` + `loyalty-engine`.
+> `src/features/cards`, `src/features/loyalty-engine/api/rewards.ts`.
 
 ## Domain model (verified)
 

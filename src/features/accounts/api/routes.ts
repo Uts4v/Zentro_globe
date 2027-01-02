@@ -1,0 +1,16 @@
+export const accountsApiRoutes = {
+  summary: (queryString: string) => `/finance/summary/?${queryString}`,
+  cash: (queryString: string) => `/finance/cash/?${queryString}`,
+  bank: (queryString: string) => `/finance/bank/?${queryString}`,
+  online: (queryString: string) => `/finance/online/?${queryString}`,
+  settings: "/finance/settings/",
+  entries: (queryString: string) => `/finance/entries/?${queryString}`,
+  createEntry: "/finance/entries/",
+  voidEntry: (id: number) => `/finance/entries/${id}/void/`,
+  suppliers: "/finance/suppliers/",
+  supplier: (id: number) => `/finance/suppliers/${id}/`,
+  salaries: (queryString: string) => `/finance/salaries/${queryString}`,
+  salaryStaff: "/finance/salaries/staff/",
+  createSalary: "/finance/salaries/",
+  updateSalary: (id: number) => `/finance/salaries/${id}/`,
+} as const;

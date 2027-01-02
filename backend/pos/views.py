@@ -16,11 +16,13 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from drf_spectacular.utils import extend_schema
 
+from config.api_docs import ErrorResponseSerializer
 from merchants.models import MerchantProfile, MenuItem
 from merchants.serializers import MenuOptionGroupSerializer
 from orders.models import Order, OrderItem, OrderItemOption, DiningSession, KitchenOrderTicket
-from orders.serializers import KitchenOrderTicketSerializer
+from orders.serializers import KitchenOrderTicketSerializer, OrderSerializer
 from orders.services.dining import (
     generate_next_kot_number,
     serialize_kot_items_data,
@@ -181,25 +183,45 @@ def _reject_disabled_payment_method(merchant, method):
     return None
 
 
-def _payment_qr_payload(merchant):
-    """
-    Serialise the merchant's payment QR for POS / customer responses.
+_DEFAULT_PAYMENT_QR_INSTRUCTIONS = (
+    "Scan the QR with your payment app, then show confirmation to staff."
+)
 
-    The image is uploaded through the existing `POST /api/media/upload/`
-    endpoint, which sniffs the file with Pillow, re-encodes it and stores it
-    under a server-generated name, so `payment_qr_url` is always an absolute
-    URL to a re-encoded raster image. No HTML is ever accepted or rendered.
+
+def _payment_qr_payloads(merchant):
     """
-    if not merchant.payment_qr_enabled or not merchant.payment_qr_url:
-        return None
-    return {
-        "url": merchant.payment_qr_url,
-        "name": merchant.payment_qr_name
-        or merchant.payment_method_label(PosPayment.METHOD_BANK_QR),
-        "instructions": merchant.payment_qr_instructions
-        or "Scan the QR with your payment app, then show confirmation to staff.",
-        "account_name": merchant.payment_qr_account_name,
-    }
+    Serialise all of the merchant's enabled payment QRs for POS responses.
+
+    The images are uploaded through `POST /api/media/upload/payment-qr/`,
+    which sniffs the file with Pillow, re-encodes it and stores it under a
+    server-generated name, so every URL points to a re-encoded raster image.
+    No HTML is ever accepted or rendered.
+    """
+    if not merchant.payment_qr_enabled:
+        return []
+    entries = merchant.payment_qr_entries()
+    if not entries:
+        return []
+    default_label = merchant.payment_method_label(PosPayment.METHOD_BANK_QR)
+    payloads = []
+    for index, entry in enumerate(entries):
+        name = entry["name"] or (
+            default_label if len(entries) == 1 else f"{default_label} {index + 1}"
+        )
+        payloads.append({
+            "id": entry["id"],
+            "url": entry["url"],
+            "name": name,
+            "instructions": entry["instructions"] or _DEFAULT_PAYMENT_QR_INSTRUCTIONS,
+            "account_name": entry["account_name"],
+        })
+    return payloads
+
+
+def _payment_qr_payload(merchant):
+    """Backward-compatible single-QR payload: the first enabled QR or None."""
+    payloads = _payment_qr_payloads(merchant)
+    return payloads[0] if payloads else None
 
 
 # Methods where a transaction reference is genuinely useful. This is a UI hint
@@ -242,6 +264,7 @@ def _pos_settings_payload(merchant):
     data = dict(data)
     data["accepted_payment_methods"] = merchant.accepted_payment_method_keys()
     data["payment_methods"] = _payment_methods_for_client(merchant)
+    data["payment_qrs"] = _payment_qr_payloads(merchant)
     data["payment_qr"] = _payment_qr_payload(merchant)
     return data
 
@@ -308,9 +331,12 @@ def _payment_method_breakdown(merchant, payments_qs):
 
 
 def _require_pos(merchant):
-    if not merchant or not merchant.pos_enabled:
+    if not merchant:
         return False
-    return True
+    from subscriptions.entitlements import can_use_pos
+
+    allowed, _, _ = can_use_pos(merchant)
+    return allowed
 
 
 def _resolve_pos_device(merchant, device_id):
@@ -670,6 +696,7 @@ def pos_bootstrap(request):
         "tables": tables_data,
         "active_shift": CashShiftSerializer(active_shift).data if active_shift else None,
         "pos_settings": pos_settings,
+        "subscription": __import__("subscriptions.entitlements", fromlist=["get_merchant_entitlements"]).get_merchant_entitlements(merchant),
         "recent_orders": recent_orders_data,
         "incoming_orders": incoming_orders_data,
     })
@@ -763,6 +790,7 @@ def pos_bootstrap_device(request):
         "tables": tables_data,
         "active_shift": CashShiftSerializer(active_shift).data if active_shift else None,
         "pos_settings": pos_settings,
+        "subscription": __import__("subscriptions.entitlements", fromlist=["get_merchant_entitlements"]).get_merchant_entitlements(merchant),
         "recent_orders": recent_orders_data,
         "incoming_orders": incoming_orders_data,
     })
@@ -910,6 +938,11 @@ def create_worker(request):
     if not ser.is_valid():
         return Response(ser.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    from subscriptions.entitlements import can_add_active_staff
+    allowed, limit_msg, detail = can_add_active_staff(merchant)
+    if not allowed:
+        return Response({"error": limit_msg, **detail}, status=status.HTTP_403_FORBIDDEN)
+
     from . import team
     try:
         role = team.resolve_role(request, merchant, ser.validated_data)
@@ -958,6 +991,12 @@ def update_worker(request, worker_id):
     ser = UpdateWorkerSerializer(data=request.data, partial=True)
     if not ser.is_valid():
         return Response(ser.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    if ser.validated_data.get("is_active") is True and not worker.is_active:
+        from subscriptions.entitlements import can_add_active_staff
+        allowed, limit_msg, detail = can_add_active_staff(merchant)
+        if not allowed:
+            return Response({"error": limit_msg, **detail}, status=status.HTTP_403_FORBIDDEN)
 
     from . import team
     data = dict(ser.validated_data)
@@ -1704,10 +1743,17 @@ def list_staff_shifts(request):
 # POS ORDERS
 # ══════════════════════════════════════════════════════════════════════════════
 
+@extend_schema(
+    responses={201: OrderSerializer, 400: ErrorResponseSerializer},
+    summary="Create a POS order",
+    description="Prices are recomputed by the server. Send `client_mutation_id` to make offline retries idempotent.",
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 @transaction.atomic
-def create_pos_order(request):
+def create_pos_order(request, append_to_order=None):
+    from . import rbac
+
     merchant = _get_merchant(request)
     if not _require_pos(merchant):
         return Response(
@@ -1727,7 +1773,7 @@ def create_pos_order(request):
     # has changed — otherwise the resend fails and the device never learns the
     # order went through.
     client_mutation_id = data.get("client_mutation_id")
-    if client_mutation_id:
+    if client_mutation_id and append_to_order is None:
         from orders.serializers import OrderSerializer
         existing = ProcessedClientMutation.objects.filter(
             merchant=merchant,
@@ -1776,8 +1822,12 @@ def create_pos_order(request):
             return Response({"error": "Worker not found."},
                             status=status.HTTP_404_NOT_FOUND)
     if worker is None:
-        from . import rbac
         worker = getattr(request, "worker", None) or rbac.request_worker(request, merchant)
+
+    if append_to_order is not None:
+        signed_in_worker = getattr(request, "worker", None) or rbac.request_worker(request, merchant)
+        if signed_in_worker and signed_in_worker != worker:
+            return Response({"error": "Use the signed-in worker when adding items."}, status=403)
 
     denied = _perm_denied(worker, "orders.create", request)
     if denied:
@@ -1812,11 +1862,50 @@ def create_pos_order(request):
             return Response({"error": "Table not found."},
                             status=status.HTTP_404_NOT_FOUND)
         # AREA = where the employee works: no orders on tables outside it.
-        from . import rbac
         if worker is not None and not rbac.worker_can_use_table(worker, table_instance):
             return Response(
                 {"error": "This table is not in your area.", "code": "area_restricted"},
                 status=status.HTTP_403_FORBIDDEN,
+            )
+
+    target_bill = None
+    if append_to_order is not None:
+        from .table_views import OPEN_ORDER_STATUSES
+        from orders.serializers import OrderSerializer
+
+        if not table_instance or not device or not client_mutation_id:
+            return Response({"error": "Appending requires a table, device and request ID."}, status=400)
+        try:
+            client_mutation_id = uuid.UUID(str(client_mutation_id))
+        except ValueError:
+            return Response({"error": "Invalid request ID."}, status=400)
+
+        # Lock the exact bill before checking retries or payment state. An
+        # append must never fall back to creating a sale or finding a new bill.
+        target_bill = Order.objects.select_for_update().filter(merchant=merchant, uuid=append_to_order).first()
+        if target_bill is None:
+            return Response({"error": "The selected bill could not be found."}, status=404)
+        if target_bill.table_id and worker is not None and not rbac.worker_can_use_table(worker, target_bill.table):
+            return Response({"error": "This bill is not in your area."}, status=403)
+
+        previous_append = ProcessedClientMutation.objects.filter(
+            merchant=merchant, device=device, client_mutation_id=client_mutation_id,
+        ).first()
+        if previous_append:
+            if previous_append.entity_type != "order_append" or previous_append.server_object_id != target_bill.uuid:
+                return Response({"error": "This request ID is already in use."}, status=409)
+            return Response(OrderSerializer(target_bill, context={"request": request}).data)
+
+        if (
+            target_bill.table_id != table_instance.id
+            or target_bill.fulfillment_type != Order.FULFILLMENT_DINE_IN
+            or target_bill.status not in OPEN_ORDER_STATUSES
+            or target_bill.payment_status != "unpaid"
+            or target_bill.pricing_locked_at is not None
+        ):
+            return Response(
+                {"error": "This bill moved, closed, or received a payment. Reopen the table to check it."},
+                status=409,
             )
 
     # Determine order type early so staff_comp orders can zero prices
@@ -1886,11 +1975,15 @@ def create_pos_order(request):
 
     # Check for active dining session if dine-in with table
     active_session = None
-    if fulfillment == Order.FULFILLMENT_DINE_IN and table_instance:
+    if target_bill is not None:
+        active_session = target_bill.dining_session
+    elif fulfillment == Order.FULFILLMENT_DINE_IN and table_instance:
         active_session = get_active_dining_session(merchant, table=table_instance)
 
-    if active_session and active_session.bill_order:
+    bill_order = target_bill
+    if bill_order is None and active_session and active_session.bill_order_id:
         bill_order = Order.objects.select_for_update(of=("self",)).get(pk=active_session.bill_order_id)
+    if bill_order is not None:
         kot, created_items = consolidate_items_into_bill(
             bill_order=bill_order,
             dining_session=active_session,
@@ -1903,7 +1996,16 @@ def create_pos_order(request):
             from .order_edit import audit_free_items
             audit_free_items(merchant, bill_order, created_items, worker=worker, user=request.user)
 
-        if client_mutation_id:
+        if target_bill is not None:
+            ProcessedClientMutation.objects.create(
+                merchant=merchant,
+                device=device,
+                client_mutation_id=client_mutation_id,
+                entity_type="order_append",
+                operation="update",
+                server_object_id=bill_order.uuid,
+            )
+        elif client_mutation_id:
             ProcessedClientMutation.objects.create(
                 merchant=merchant,
                 device=device or PosDevice.objects.filter(merchant=merchant).first(),
@@ -2174,6 +2276,10 @@ def update_order_status_uuid(request):
     return Response(OrderSerializer(order, context={"request": request}).data)
 
 
+@extend_schema(
+    responses={200: OrderSerializer(many=True)},
+    summary="List POS orders",
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 def pos_orders(request):
@@ -2213,6 +2319,13 @@ def pos_orders(request):
         if payment_statuses:
             qs = qs.filter(payment_status__in=payment_statuses)
 
+    order_uuid = request.query_params.get("order_uuid")
+    if order_uuid is not None:
+        try:
+            qs = qs.filter(uuid=uuid.UUID(order_uuid))
+        except ValueError:
+            return Response({"error": "Invalid order ID."}, status=400)
+
     search = request.query_params.get("q")
     if search:
         from django.db.models import CharField
@@ -2227,7 +2340,7 @@ def pos_orders(request):
             | Q(table_name_snapshot__icontains=search)
             | Q(_table_number_text__icontains=search)
             | Q(customer__full_name__icontains=search)
-            | Q(customer_name_snapshot__icontains=search)
+            | Q(guest_name_snapshot__icontains=search)
             | Q(customer__user__phone__icontains=search)
         )
 
@@ -2253,10 +2366,17 @@ def pos_orders(request):
             "reward_redemption__reward",
             "punch_card_redemption__punch_card",
             "table",
+            "dining_session",
+            "parent_bill",
             "processed_by_worker",
             "pos_device",
             "cash_shift",
-        ).prefetch_related("items__menu_item", "items__options", "kots")
+        ).prefetch_related(
+            "items__menu_item",
+            "items__options",
+            "kots__dining_session",
+            "kots__order_items__options",
+        )
 
         from orders.serializers import OrderSerializer
         return Response({
@@ -2273,10 +2393,17 @@ def pos_orders(request):
         "reward_redemption__reward",
         "punch_card_redemption__punch_card",
         "table",
+        "dining_session",
+        "parent_bill",
         "processed_by_worker",
         "pos_device",
         "cash_shift",
-    ).prefetch_related("items__menu_item")[:50]
+    ).prefetch_related(
+        "items__menu_item",
+        "items__options",
+        "kots__dining_session",
+        "kots__order_items__options",
+    )[:50]
 
     from orders.serializers import OrderSerializer
     return Response(OrderSerializer(qs, many=True, context={"request": request}).data)
@@ -2286,6 +2413,25 @@ def pos_orders(request):
 # PAYMENTS
 # ══════════════════════════════════════════════════════════════════════════════
 
+def _table_payment_conflict(order, data, amount):
+    expected_version = data.get("expected_order_version")
+    if expected_version is None:
+        return False
+    from .table_views import OPEN_ORDER_STATUSES
+
+    return (
+        order.version != expected_version
+        or order.payment_status != "unpaid"
+        or order.status not in OPEN_ORDER_STATUSES
+        or order.total_amount != amount
+    )
+
+
+@extend_schema(
+    request=CreatePaymentSerializer,
+    responses={201: PosPaymentSerializer, 400: ErrorResponseSerializer},
+    summary="Record a payment against a POS order",
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
 @transaction.atomic
@@ -2375,6 +2521,9 @@ def create_payment(request):
             return Response(PosPaymentSerializer(existing_payment).data)
         except PosPayment.DoesNotExist:
             pass
+
+    if _table_payment_conflict(order, ser.validated_data, ser.validated_data["amount"]):
+        return Response({"error": "This bill changed. Reopen it before taking payment."}, status=409)
 
     # A settled order must not be charged again — a stale screen or a second
     # device would otherwise collect the same bill twice.
@@ -2586,6 +2735,12 @@ def create_split_payment(request):
                 status=status.HTTP_409_CONFLICT,
             )
 
+    payments_data = ser.validated_data["payments"]
+    if _table_payment_conflict(order, ser.validated_data, sum(p["amount"] for p in payments_data)):
+        if mutation is not None:
+            mutation.delete()
+        return Response({"error": "This bill changed. Reopen it before taking payment."}, status=409)
+
     if order.payment_status in ("paid", "refunded"):
         return Response(
             {"error": f"This order is already {order.payment_status}.",
@@ -2593,7 +2748,6 @@ def create_split_payment(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    payments_data = ser.validated_data["payments"]
     methods = [p["payment_method"] for p in payments_data]
 
     if len(set(methods)) != len(methods):
@@ -3484,6 +3638,31 @@ def update_pos_settings(request):
     # Computed fields — never writable straight from the request body.
     data.pop("payment_methods", None)
     data.pop("payment_qr", None)
+    data.pop("payment_qrs", None)
+
+    # Legacy single-QR writes through the POS API keep the first QR entry in
+    # sync until clients move fully to the merchant settings endpoint.
+    if "payment_qr_url" in data:
+        url = (data.get("payment_qr_url") or "").strip()
+        if not url:
+            merchant.payment_qrs = []
+            merchant.payment_qr_name = ""
+            merchant.payment_qr_instructions = ""
+            merchant.payment_qr_account_name = ""
+        else:
+            entries = merchant.payment_qr_entries()
+            first = entries[0] if entries else {}
+            entry = {
+                "id": first.get("id") or "legacy",
+                "url": url,
+                "name": first.get("name") or merchant.payment_qr_name or "",
+                "account_name": first.get("account_name") or merchant.payment_qr_account_name or "",
+                "instructions": first.get("instructions") or merchant.payment_qr_instructions or "",
+            }
+            merchant.payment_qrs = [entry, *entries[1:]]
+            merchant.payment_qr_name = entry["name"]
+            merchant.payment_qr_account_name = entry["account_name"]
+            merchant.payment_qr_instructions = entry["instructions"]
 
     # Accepted payment methods: filtered to real, selectable keys so a stale or
     # hostile body cannot inject an unknown method into the tender.
@@ -3499,7 +3678,7 @@ def update_pos_settings(request):
                 cleaned.append(key)
         merchant.accepted_payment_methods = cleaned
         merchant.payment_methods_configured = True
-        if PosPayment.METHOD_BANK_QR in seen and not merchant.payment_qr_url:
+        if PosPayment.METHOD_BANK_QR in seen and not merchant.payment_qr_entries():
             return Response({
                 "error": "Add a payment QR image before enabling QR payment.",
                 "accepted_payment_methods": [],
@@ -4206,6 +4385,9 @@ def search_customers(request):
             Q(user__phone__icontains=q) |
             Q(transfer_code__icontains=q) |
             Q(merchant_profiles__membership_number__icontains=q,
+              merchant_profiles__merchant=merchant) |
+            Q(merchant_profiles__qr_tokens__public_token__iexact=q,
+              merchant_profiles__qr_tokens__is_active=True,
               merchant_profiles__merchant=merchant)
         )
         .distinct()[:20]
@@ -4939,6 +5121,12 @@ def table_order(request, token):
                         status=status.HTTP_404_NOT_FOUND)
 
     merchant = table.merchant
+    from subscriptions.entitlements import is_merchant_account_locked
+    if is_merchant_account_locked(merchant):
+        return Response(
+            {"error": "This store is temporarily not accepting orders.", "code": "subscription_suspended"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     items_data = request.data.get("items", [])
     notes = request.data.get("notes", "")
     customer_name = request.data.get("customer_name", "")
@@ -5887,15 +6075,20 @@ def pos_minus_stock(request):
 
 
 def _loyalty_worker(request, merchant):
-    """The employee performing a POS redemption.
+    """The employee performing a POS loyalty action.
 
-    A terminal always sends ``worker_id`` so the audit trail names the person
-    who actually pressed confirm, not whoever opened the shift. Falls back to
-    the authenticated staff token when the field is absent (owner sessions).
+    A terminal always sends ``worker_id`` (in body or query params) so the
+    audit trail names the person who actually pressed confirm/punch, not
+    whoever opened the shift. Falls back to the authenticated staff token when
+    the field is absent.
     """
     from . import rbac
 
-    worker_id = request.data.get("worker_id")
+    worker_id = None
+    if hasattr(request, "data") and isinstance(request.data, dict):
+        worker_id = request.data.get("worker_id")
+    if not worker_id:
+        worker_id = request.query_params.get("worker_id")
     if worker_id:
         try:
             return ShiftWorker.objects.get(
@@ -5906,8 +6099,8 @@ def _loyalty_worker(request, merchant):
     return getattr(request, "worker", None) or rbac.request_worker(request, merchant)
 
 
-def _loyalty_guard(request, permission="rewards.manage"):
-    """Merchant, POS-enabled and permission checks shared by redemption routes.
+def _loyalty_guard(request, permission="rewards.manage", allow_owner_without_worker=False):
+    """Merchant, POS-enabled and permission checks shared by loyalty routes.
 
     Returns ``(merchant, worker, error_response)``; ``error_response`` is None
     when the call may proceed.
@@ -5921,6 +6114,8 @@ def _loyalty_guard(request, permission="rewards.manage"):
 
     worker = _loyalty_worker(request, merchant)
     if worker is None:
+        if allow_owner_without_worker and not getattr(request, "is_staff_mode", False):
+            return merchant, None, None
         return merchant, None, Response(
             {"error": "Worker not found.", "code": "worker_not_found"},
             status=status.HTTP_404_NOT_FOUND,
@@ -6054,4 +6249,281 @@ def loyalty_transactions(request):
         qs = qs.filter(customer_id=customer_id)
 
     return Response(PointTransactionSerializer(qs[:limit], many=True).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
+def pos_customer_loyalty_cards(request, customer_id):
+    """GET /api/pos/loyalty/customers/<customer_id>/cards/
+
+    Returns a customer's full loyalty card profile at this merchant so POS staff
+    with ``loyalty.access`` can check points, tier, active stamp cards,
+    completed/ready-to-claim cards, available card templates, and recent history.
+    """
+    from loyalty.models import (
+        CustomerMerchantProfile,
+        CustomerMerchantWallet,
+        CustomerPunchCard,
+        MerchantPunchCard,
+        PointTransaction,
+        PunchCardEvent,
+    )
+    from loyalty.serializers import (
+        MerchantPunchCardSerializer,
+        PointTransactionSerializer,
+        PunchCardEventSerializer,
+    )
+
+    merchant, _worker, error = _loyalty_guard(
+        request, permission="loyalty.access", allow_owner_without_worker=True,
+    )
+    if error:
+        return error
+
+    try:
+        customer = CustomerProfile.objects.select_related("user").get(id=customer_id)
+    except CustomerProfile.DoesNotExist:
+        return Response(
+            {"error": "Customer not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    membership = CustomerMerchantProfile.objects.filter(
+        customer=customer, merchant=merchant,
+    ).first()
+    wallet = CustomerMerchantWallet.objects.filter(
+        customer=customer, merchant=merchant,
+    ).first()
+
+    templates = list(
+        MerchantPunchCard.objects.filter(merchant=merchant, is_active=True).order_by("-created_at")
+    )
+
+    active_qs = (
+        CustomerPunchCard.objects
+        .filter(customer=customer, merchant=merchant, is_completed=False, is_redeemed=False)
+        .select_related("punch_card")
+        .order_by("-updated_at")
+    )
+    completed_qs = (
+        CustomerPunchCard.objects
+        .filter(customer=customer, merchant=merchant, is_completed=True, is_redeemed=False)
+        .select_related("punch_card")
+        .order_by("-completed_at")
+    )
+
+    def _serialize_card(card):
+        tpl = card.punch_card
+        return {
+            "id": card.id,
+            "punch_card_id": tpl.id,
+            "punch_card_name": tpl.name,
+            "mode": tpl.mode,
+            "reward_text": tpl.reward_text,
+            "stamp_icon": tpl.stamp_icon or "☕",
+            "color_scheme": tpl.color_scheme or "#FFFFFF",
+            "current_stamps": card.current_stamps,
+            "stamps_required": tpl.stamps_required,
+            "is_completed": card.is_completed,
+            "is_redeemed": card.is_redeemed,
+            "completed_at": card.completed_at,
+            "proof_code": card.proof_code or "",
+            "proof_code_expires_at": card.proof_code_expires_at,
+            "proof_code_used": card.proof_code_used,
+            "started_at": card.created_at,
+            "updated_at": card.updated_at,
+        }
+
+    events = (
+        PunchCardEvent.objects
+        .filter(merchant=merchant, customer=customer)
+        .select_related("customer__user", "punch_card", "card", "order")
+        .order_by("-created_at")[:15]
+    )
+    txns = (
+        PointTransaction.objects
+        .filter(merchant=merchant, customer=customer)
+        .select_related("customer", "merchant")
+        .order_by("-created_at")[:10]
+    )
+
+    return Response({
+        "customer": {
+            "id": customer.id,
+            "full_name": customer.full_name or customer.user.email,
+            "email": customer.user.email,
+            "phone": customer.user.phone,
+            "membership_number": membership.membership_number if membership else "",
+            "transfer_code": customer.transfer_code or "",
+            "joined_at": membership.joined_at if membership else None,
+        },
+        "wallet": {
+            "points_balance": wallet.points_balance if wallet else 0,
+            "lifetime_points": wallet.lifetime_points if wallet else 0,
+            "redeemed_points": wallet.redeemed_points if wallet else 0,
+            "tier_level": wallet.tier_level if wallet else CustomerMerchantWallet.TIER_BRONZE,
+            "order_count": wallet.order_count if wallet else 0,
+            "streak_days": wallet.streak_days if wallet else 0,
+        },
+        "templates": MerchantPunchCardSerializer(templates, many=True).data,
+        "active_cards": [_serialize_card(c) for c in active_qs],
+        "completed_cards": [_serialize_card(c) for c in completed_qs],
+        "recent_events": PunchCardEventSerializer(events, many=True).data,
+        "recent_transactions": PointTransactionSerializer(txns, many=True).data,
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
+def give_loyalty_punch(request):
+    """POST /api/pos/loyalty/punch-cards/punch/
+
+    Body: {customer_id, punch_card_id, count?: 1, note?: "", worker_id?}.
+    Awards one or more manual loyalty punches to a customer's active stamp card
+    (starting a fresh card if they don't have one in progress yet). Guarded by
+    ``loyalty.access`` and audited on PosAuditLog + PunchCardEvent.
+    """
+    from loyalty.models import CustomerPunchCard, MerchantPunchCard, PunchCardEvent
+    from loyalty.services import join_merchant
+    from notifications.models import Notification
+
+    merchant, worker, error = _loyalty_guard(
+        request, permission="loyalty.access", allow_owner_without_worker=True,
+    )
+    if error:
+        return error
+
+    customer_id = request.data.get("customer_id")
+    punch_card_id = request.data.get("punch_card_id")
+    note_raw = (request.data.get("note") or "").strip()[:180]
+
+    try:
+        count = int(request.data.get("count", 1))
+    except (TypeError, ValueError):
+        return Response({"error": "Invalid punch count."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if count < 1 or count > 10:
+        return Response(
+            {"error": "Punch count must be between 1 and 10."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not customer_id or not punch_card_id:
+        return Response(
+            {"error": "customer_id and punch_card_id are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        customer = CustomerProfile.objects.select_related("user").get(id=customer_id)
+    except (CustomerProfile.DoesNotExist, ValueError):
+        return Response({"error": "Customer not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        template = MerchantPunchCard.objects.get(
+            id=punch_card_id, merchant=merchant, is_active=True,
+        )
+    except (MerchantPunchCard.DoesNotExist, ValueError):
+        return Response(
+            {"error": "Active punch card template not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    actor_label = worker.display_name if worker else "Owner"
+    event_note = (
+        f"Manual punch by {actor_label} (POS): {note_raw}"
+        if note_raw
+        else f"Manual punch by {actor_label} (POS)"
+    )
+
+    with transaction.atomic():
+        join_merchant(customer, merchant)
+
+        customer_card = (
+            CustomerPunchCard.objects
+            .select_for_update()
+            .filter(
+                customer=customer,
+                punch_card=template,
+                merchant=merchant,
+                is_completed=False,
+                is_redeemed=False,
+            )
+            .first()
+        )
+        if customer_card is None:
+            customer_card = CustomerPunchCard.objects.create(
+                customer=customer,
+                punch_card=template,
+                merchant=merchant,
+                current_stamps=0,
+            )
+            customer_card.record_event(
+                PunchCardEvent.EVENT_STARTED,
+                note=f"Started '{template.name}' by {actor_label} (POS)",
+            )
+
+        punches_added = 0
+        completed = False
+        for _ in range(count):
+            if customer_card.is_completed:
+                break
+            done = customer_card.add_punch(note=event_note)
+            punches_added += 1
+            if done:
+                completed = True
+                break
+
+        _audit(
+            merchant,
+            PosAuditLog.ACTION_PUNCH_CARD_STAMP,
+            device=getattr(request, "pos_device", None),
+            worker=worker,
+            user=request.user,
+            entity_type="customer_punch_card",
+            entity_id=str(customer_card.id),
+            metadata={
+                "customer_id": customer.id,
+                "customer_name": customer.full_name or customer.user.email,
+                "punch_card_id": template.id,
+                "punch_card_name": template.name,
+                "punches_added": punches_added,
+                "current_stamps": customer_card.current_stamps,
+                "stamps_required": template.stamps_required,
+                "completed": completed,
+                "note": note_raw,
+            },
+        )
+
+        if completed:
+            def _notify_complete():
+                try:
+                    Notification.objects.create(
+                        user=customer.user,
+                        title="Punch card complete! 🎉",
+                        message=f"Show your card to claim: {template.reward_text}",
+                        notification_type=Notification.TYPE_PUNCH_CARD,
+                        merchant_name=merchant.business_name,
+                        context_url=f"/customer/merchant/{merchant.slug}",
+                        merchant_id=merchant.id,
+                    )
+                except Exception:
+                    pass
+
+            transaction.on_commit(_notify_complete)
+
+    return Response({
+        "success": True,
+        "customer_id": customer.id,
+        "customer_name": customer.full_name or customer.user.email,
+        "punch_card_id": template.id,
+        "punch_card_name": template.name,
+        "customer_card_id": customer_card.id,
+        "punches_added": punches_added,
+        "current_stamps": customer_card.current_stamps,
+        "stamps_required": template.stamps_required,
+        "is_completed": customer_card.is_completed,
+        "reward_text": template.reward_text,
+        "awarded_by": actor_label,
+    })
 

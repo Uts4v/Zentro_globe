@@ -2,19 +2,21 @@
 .git
 .gitignore
 
-# Dependencies (will be installed inside containers)
+# Dependencies (installed inside containers / mounted in dev)
 node_modules
 .venv
 __pycache__
 
-# Build output (will be built inside containers)
+# Build output (built inside containers)
 dist
 .output
 .tanstack
+.nitro
 
-# Database files
+# Database files / local runtime data
 *.sqlite3
 db.sqlite3*
+backend/media/
 
 # IDE and editor files
 .vscode
@@ -25,14 +27,17 @@ db.sqlite3*
 # Logs
 logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
-# Environment files (use docker-compose env vars instead)
+# Environment files (pass via compose/env)
 .env
 .env.*
 !.env.example
 backend/.env
 
-# Documentation
+# Documentation (not needed in image context)
 docs/
 *.md
 !README.md
@@ -41,7 +46,7 @@ docs/
 .DS_Store
 Thumbs.db
 
-# Misc
+# Misc local artifacts
 exit
 stats.html
 build-output*.txt

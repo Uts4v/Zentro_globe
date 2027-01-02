@@ -26,6 +26,11 @@ from merchants.models import MerchantProfile, MenuItem
 from orders.models import Order, OrderItem
 from .models import PosPayment, PosDiscount, PosCashMovement, ReportHistory
 from .permissions import IsMerchantUser, IsPosEnabled
+from .reporting_metrics import (
+    compute_payment_collections,
+    compute_sales_metrics,
+    to_num,
+)
 
 
 from rest_framework.exceptions import PermissionDenied
@@ -115,11 +120,17 @@ def _zero_fill_daily_trend(daily_rows, date_from, date_to, extra_fields=None):
 
 
 
-def _build_base_qs(merchant, date_from, date_to, extra_filters=None):
-    """Build the base Order queryset for a date range."""
+def _dt_bounds(merchant, date_from, date_to):
+    """Aware datetimes for [date_from 00:00, date_to+1 00:00) in merchant timezone."""
     tz = _merchant_tz(merchant)
     start_dt = datetime.combine(date_from, dt_time.min).replace(tzinfo=tz)
     end_dt = datetime.combine(date_to + timedelta(days=1), dt_time.min).replace(tzinfo=tz)
+    return start_dt, end_dt
+
+
+def _build_base_qs(merchant, date_from, date_to, extra_filters=None):
+    """Build the base Order queryset for a date range."""
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
 
     qs = Order.objects.filter(
         merchant=merchant,
@@ -135,7 +146,7 @@ def _build_base_qs(merchant, date_from, date_to, extra_filters=None):
 
 def _is_online_method(method):
     """Check if a payment method counts as 'online'."""
-    return method in ("card", "bank_qr", "mobile_wallet")
+    return method in ("card", "bank_qr", "mobile_wallet", "other")
 
 
 _METHOD_LABELS = dict(PosPayment.METHOD_CHOICES)
@@ -195,82 +206,19 @@ def sales_report(request):
             qs = qs.filter(payment_method=payment_filter)
 
     active_qs = qs.exclude(status=Order.STATUS_CANCELLED)
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
 
-    # ── Overview metrics ──────────────────────────────────────────────────────
-    agg = active_qs.aggregate(
-        total_sales=Sum("total_amount"),
-        total_orders=Count("id"),
-        avg_order=Avg("total_amount"),
-        total_tax=Sum("tax_amount"),
-        total_discount=Sum("discount_amount"),
-        total_subtotal=Sum("subtotal"),
+    # ── Overview metrics (Decimal, tax-policy-aware, actual PosPayment refunds) ─
+    metrics = compute_sales_metrics(
+        active_qs, merchant, start_dt, end_dt, payment_filter=payment_filter
     )
-
-    total_sales = float(agg["total_sales"] or 0)
-    total_orders = int(agg["total_orders"] or 0)
-    avg_order = float(agg["avg_order"] or 0)
-    total_tax = float(agg["total_tax"] or 0)
-    total_discount = float(agg["total_discount"] or 0)
-    total_subtotal = float(agg["total_subtotal"] or 0)
-    net_sales = total_sales - total_discount
-
-    # ── Refunds ───────────────────────────────────────────────────────────────
-    refund_qs = active_qs.filter(payment_status="refunded")
-    refund_agg = refund_qs.aggregate(
-        refund_count=Count("id"),
-        refund_amount=Sum("total_amount"),
+    collections = compute_payment_collections(
+        merchant, start_dt, end_dt, active_qs, payment_filter=payment_filter
     )
-    refund_count = int(refund_agg["refund_count"] or 0)
-    refund_amount = float(refund_agg["refund_amount"] or 0)
-    net_sales_after_refunds = net_sales - refund_amount
 
     # ── Unique customers ──────────────────────────────────────────────────────
     total_customers = active_qs.exclude(customer=None).values("customer").distinct().count()
     guest_orders = active_qs.filter(customer=None).count()
-
-    # ── Cash vs Online ────────────────────────────────────────────────────────
-    cash_qs = active_qs.filter(payment_method="cash")
-    online_methods = ["card", "bank_qr", "mobile_wallet"]
-    online_qs = active_qs.filter(payment_method__in=online_methods)
-
-    cash_agg = cash_qs.aggregate(
-        count=Count("id"),
-        total=Sum("total_amount"),
-    )
-    online_agg = online_qs.aggregate(
-        count=Count("id"),
-        total=Sum("total_amount"),
-    )
-
-    cash_count = int(cash_agg["count"] or 0)
-    cash_total = float(cash_agg["total"] or 0)
-    online_count = int(online_agg["count"] or 0)
-    online_total = float(online_agg["total"] or 0)
-
-    cash_percentage = round((cash_total / total_sales * 100), 1) if total_sales > 0 else 0
-    online_percentage = round((online_total / total_sales * 100), 1) if total_sales > 0 else 0
-
-    # ── Payment method breakdown ──────────────────────────────────────────────
-    payment_methods = (
-        active_qs
-        .exclude(payment_method="")
-        .values("payment_method")
-        .annotate(
-            count=Count("id"),
-            total=Sum("total_amount"),
-        )
-        .order_by("-total")
-    )
-    payment_breakdown = []
-    for pm in payment_methods:
-        amt = float(pm["total"] or 0)
-        payment_breakdown.append({
-            "method": pm["payment_method"],
-            "label": merchant.payment_method_label(pm["payment_method"]),
-            "count": int(pm["count"]),
-            "amount": amt,
-            "percentage": round((amt / total_sales * 100), 1) if total_sales > 0 else 0,
-        })
 
     # ── Daily trend ───────────────────────────────────────────────────────────
     daily_rows = (
@@ -291,10 +239,6 @@ def sales_report(request):
     tax_label = _get_tax_label(merchant)
     total_tax_rate = _get_total_tax_rate(merchant)
     tax_enabled = merchant.tax_enabled
-
-    # Taxable vs non-taxable
-    taxable_sales = float(active_qs.exclude(tax_amount=0).aggregate(t=Sum("total_amount"))["t"] or 0)
-    nontaxable_sales = float(active_qs.filter(tax_amount=0).aggregate(t=Sum("total_amount"))["t"] or 0)
 
     # ── Top items ─────────────────────────────────────────────────────────────
     item_filter = Q(order__in=active_qs)
@@ -339,15 +283,6 @@ def sales_report(request):
 
     categories = sorted(category_map.values(), key=lambda x: x["revenue"], reverse=True)
 
-    # ── Refund details ────────────────────────────────────────────────────────
-    refund_details = (
-        active_qs
-        .filter(payment_status="refunded")
-        .values("payment_method")
-        .annotate(count=Count("id"), total=Sum("total_amount"))
-        .order_by("-total")
-    )
-
     return Response({
         "date_from": str(date_from),
         "date_to": str(date_to),
@@ -356,55 +291,70 @@ def sales_report(request):
         "tax_enabled": tax_enabled,
         "tax_label": tax_label,
         "tax_rate": total_tax_rate,
+        "tax_policy": metrics["tax_policy"],
+        "tax_policy_label": metrics["tax_policy_label"],
+        "prices_include_tax": metrics["prices_include_tax"],
         "overview": {
-            "total_sales": total_sales,
-            "net_sales": net_sales_after_refunds,
-            "total_orders": total_orders,
+            "gross_sales": to_num(metrics["gross_sales"]),
+            "total_sales": to_num(metrics["grand_total"]),
+            "grand_total": to_num(metrics["grand_total"]),
+            "net_grand_total": to_num(metrics["net_grand_total"]),
+            "net_sales_before_refunds": to_num(metrics["net_sales"]),
+            "sales_returns": to_num(metrics["sales_returns"]),
+            "net_sales": to_num(metrics["net_sales_after_refunds"]),
+            "net_sales_after_refunds": to_num(metrics["net_sales_after_refunds"]),
+            "service_charge": to_num(metrics["service_charge"]),
+            "total_orders": metrics["total_orders"],
             "total_customers": total_customers,
             "guest_orders": guest_orders,
-            "avg_order_value": round(avg_order, 2),
-            "total_tax": total_tax,
-            "total_discount": total_discount,
-            "total_subtotal": total_subtotal,
+            "avg_order_value": to_num(metrics["avg_order_value"]),
+            "total_tax": to_num(metrics["tax_collected"]),
+            "refunded_tax": to_num(metrics["refunded_tax"]),
+            "net_tax": to_num(metrics["net_tax"]),
+            "total_discount": to_num(metrics["total_discount"]),
+            "total_subtotal": to_num(metrics["gross_sales"]),
         },
         "refunds": {
-            "count": refund_count,
-            "amount": refund_amount,
-            "details": [
-                {"method": r["payment_method"], "count": int(r["count"]), "amount": float(r["total"] or 0)}
-                for r in refund_details
-            ],
+            "count": metrics["refund_count"],
+            "amount": to_num(metrics["total_refunds"]),
+            "sales_returns": to_num(metrics["sales_returns"]),
+            "refunded_tax": to_num(metrics["refunded_tax"]),
+            "details": metrics["refund_details"],
         },
         "cash_online": {
             "cash": {
-                "count": cash_count,
-                "amount": cash_total,
-                "percentage": cash_percentage,
+                "count": collections["cash"]["count"],
+                "amount": collections["cash"]["net"],
+                "collected": collections["cash"]["amount"],
+                "refunds": collections["cash"]["refunds"],
+                "net": collections["cash"]["net"],
+                "percentage": collections["cash"]["percentage"],
             },
             "online": {
-                "count": online_count,
-                "amount": online_total,
-                "percentage": online_percentage,
+                "count": collections["online"]["count"],
+                "amount": collections["online"]["net"],
+                "collected": collections["online"]["amount"],
+                "refunds": collections["online"]["refunds"],
+                "net": collections["online"]["net"],
+                "percentage": collections["online"]["percentage"],
             },
+            "on_account": collections["on_account"],
         },
-        "payment_methods": payment_breakdown,
+        "payment_methods": collections["methods"],
         "tax_summary": {
             "tax_enabled": tax_enabled,
             "tax_label": tax_label,
             "tax_rate": total_tax_rate,
-            "taxable_sales": taxable_sales,
-            "nontaxable_sales": nontaxable_sales,
-            "sales_with_tax": total_subtotal + total_tax,
-            "sales_excluding_tax": total_subtotal,
-            "tax_collected": total_tax,
-            "refund_tax": float(
-                active_qs.filter(payment_status="refunded")
-                .aggregate(t=Sum("tax_amount"))["t"] or 0
-            ),
-            "net_tax": total_tax - float(
-                active_qs.filter(payment_status="refunded")
-                .aggregate(t=Sum("tax_amount"))["t"] or 0
-            ),
+            "tax_policy": metrics["tax_policy"],
+            "tax_policy_label": metrics["tax_policy_label"],
+            "prices_include_tax": metrics["prices_include_tax"],
+            "taxable_sales": to_num(metrics["taxable_sales"]),
+            "nontaxable_sales": to_num(metrics["nontaxable_sales"]),
+            "sales_with_tax": to_num(metrics["sales_including_tax"]),
+            "sales_excluding_tax": to_num(metrics["sales_excluding_tax"]),
+            "tax_collected": to_num(metrics["tax_collected"]),
+            "refund_tax": to_num(metrics["refunded_tax"]),
+            "net_tax": to_num(metrics["net_tax"]),
         },
         "daily_trend": daily_trend,
         "top_items": [
@@ -437,94 +387,18 @@ def fiscal_report(request):
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
     date_from, date_to = _date_range(request, merchant)
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
     qs = _build_base_qs(merchant, date_from, date_to)
     active_qs = qs.exclude(status=Order.STATUS_CANCELLED)
     cancelled_qs = qs.filter(status=Order.STATUS_CANCELLED)
 
-    # ── Core aggregates ───────────────────────────────────────────────────────
-    agg = active_qs.aggregate(
-        gross_sales=Sum("total_amount"),
-        total_orders=Count("id"),
-        avg_order=Avg("total_amount"),
-        total_tax=Sum("tax_amount"),
-        total_discount=Sum("discount_amount"),
-        total_subtotal=Sum("subtotal"),
-        total_service_charge=Sum("service_charge"),
-    )
-
-    gross_sales = float(agg["gross_sales"] or 0)
-    total_orders = int(agg["total_orders"] or 0)
-    avg_order = float(agg["avg_order"] or 0)
-    total_tax = float(agg["total_tax"] or 0)
-    total_discount = float(agg["total_discount"] or 0)
-    total_subtotal = float(agg["total_subtotal"] or 0)
-    total_service_charge = float(agg["total_service_charge"] or 0)
-
-    net_sales = gross_sales - total_discount
-    sales_before_tax = total_subtotal
-    sales_including_tax = total_subtotal + total_tax
-    sales_excluding_tax = total_subtotal
-
-    # Taxable sales (orders that had tax applied)
-    taxable_sales = float(active_qs.exclude(tax_amount=0).aggregate(t=Sum("total_amount"))["t"] or 0)
+    # ── Core metrics & PosPayment collections ─────────────────────────────────
+    metrics = compute_sales_metrics(active_qs, merchant, start_dt, end_dt)
+    collections = compute_payment_collections(merchant, start_dt, end_dt, active_qs)
 
     # ── Cancelled/Voided ──────────────────────────────────────────────────────
     cancelled_count = cancelled_qs.count()
     cancelled_amount = float(cancelled_qs.aggregate(t=Sum("total_amount"))["t"] or 0)
-
-    # ── Refunds ───────────────────────────────────────────────────────────────
-    refund_qs = active_qs.filter(payment_status="refunded")
-    refund_count = refund_qs.count()
-    refund_amount = float(refund_qs.aggregate(t=Sum("total_amount"))["t"] or 0)
-    refund_tax = float(refund_qs.aggregate(t=Sum("tax_amount"))["t"] or 0)
-
-    # ── Payment breakdown ─────────────────────────────────────────────────────
-    payment_data = (
-        active_qs
-        .exclude(payment_method="")
-        .values("payment_method")
-        .annotate(count=Count("id"), total=Sum("total_amount"))
-        .order_by("-total")
-    )
-
-    cash_total = 0
-    card_total = 0
-    qr_total = 0
-    wallet_total = 0
-    credit_total = 0
-    debit_total = 0
-    other_total = 0
-    payment_methods = []
-
-    for pm in payment_data:
-        method = pm["payment_method"]
-        amt = float(pm["total"] or 0)
-        cnt = int(pm["count"] or 0)
-
-        entry = {
-            "method": method,
-            "count": cnt,
-            "amount": amt,
-            "percentage": round((amt / gross_sales * 100), 1) if gross_sales > 0 else 0,
-        }
-        payment_methods.append(entry)
-
-        if method == "cash":
-            cash_total = amt
-        elif method == "card":
-            card_total = amt
-        elif method == "bank_qr":
-            qr_total = amt
-        elif method == "mobile_wallet":
-            wallet_total = amt
-        elif method == "credit":
-            credit_total = amt
-        elif method == "debit":
-            debit_total = amt
-        else:
-            other_total += amt
-
-    online_total = card_total + qr_total + wallet_total
 
     # ── Tax component breakdown ───────────────────────────────────────────────
     tax_label = _get_tax_label(merchant)
@@ -534,8 +408,8 @@ def fiscal_report(request):
     # ── Cash summary ──────────────────────────────────────────────────────────
     cash_movements = PosCashMovement.objects.filter(
         shift__device__merchant=merchant,
-        created_at__gte=datetime.combine(date_from, dt_time.min).replace(tzinfo=_merchant_tz(merchant)),
-        created_at__lt=datetime.combine(date_to + timedelta(days=1), dt_time.min).replace(tzinfo=_merchant_tz(merchant)),
+        created_at__gte=start_dt,
+        created_at__lt=end_dt,
     )
     total_payins = float(cash_movements.filter(movement_type="payin").aggregate(t=Sum("amount"))["t"] or 0)
     total_payouts = float(cash_movements.filter(movement_type="payout").aggregate(t=Sum("amount"))["t"] or 0)
@@ -569,6 +443,8 @@ def fiscal_report(request):
     )
     daily_trend = _zero_fill_daily_trend(daily_rows, date_from, date_to, ["tax", "discount", "subtotal"])
 
+    by_m = collections["by_method"]
+
     return Response({
         "date_from": str(date_from),
         "date_to": str(date_to),
@@ -579,68 +455,69 @@ def fiscal_report(request):
             "currency_symbol": merchant.currency_symbol,
         },
         "fiscal_summary": {
-            "gross_sales": gross_sales,
-            "net_sales": net_sales,
-            "sales_before_tax": sales_before_tax,
-            "taxable_sales": taxable_sales,
-            "sales_including_tax": sales_including_tax,
-            "sales_excluding_tax": sales_excluding_tax,
-            "tax_collected": total_tax,
+            "gross_sales": to_num(metrics["gross_sales"]),
+            "discounts": to_num(metrics["total_discount"]),
+            "discount_breakdown": discount_breakdown,
+            "net_sales": to_num(metrics["net_sales"]),
+            "sales_returns": to_num(metrics["sales_returns"]),
+            "net_sales_after_refunds": to_num(metrics["net_sales_after_refunds"]),
+            "service_charge": to_num(metrics["service_charge"]),
+            "sales_before_tax": to_num(metrics["sales_excluding_tax"]),
+            "taxable_sales": to_num(metrics["taxable_sales"]),
+            "nontaxable_sales": to_num(metrics["nontaxable_sales"]),
+            "sales_including_tax": to_num(metrics["sales_including_tax"]),
+            "sales_excluding_tax": to_num(metrics["sales_excluding_tax"]),
+            "tax_collected": to_num(metrics["tax_collected"]),
+            "refund_tax": to_num(metrics["refunded_tax"]),
+            "net_tax": to_num(metrics["net_tax"]),
+            "grand_total": to_num(metrics["grand_total"]),
+            "net_grand_total": to_num(metrics["net_grand_total"]),
             "tax_label": tax_label,
             "tax_rate": total_tax_rate,
             "tax_components": tax_components,
             "tax_enabled": merchant.tax_enabled,
-            "discounts": total_discount,
-            "discount_breakdown": discount_breakdown,
-            "service_charge": total_service_charge,
-            "refunds": refund_amount,
-            "refund_tax": refund_tax,
-            "refund_count": refund_count,
+            "tax_policy": metrics["tax_policy"],
+            "tax_policy_label": metrics["tax_policy_label"],
+            "prices_include_tax": metrics["prices_include_tax"],
+            "refunds": to_num(metrics["total_refunds"]),
+            "refund_count": metrics["refund_count"],
             "cancelled_orders": cancelled_count,
             "cancelled_amount": cancelled_amount,
-            "total_transactions": total_orders,
-            "total_orders": total_orders,
-            "avg_order_value": round(avg_order, 2),
+            "total_transactions": metrics["total_orders"],
+            "total_orders": metrics["total_orders"],
+            "avg_order_value": to_num(metrics["avg_order_value"]),
         },
         "payment_breakdown": {
-            "cash": cash_total,
-            "card": card_total,
-            "bank_qr": qr_total,
-            "mobile_wallet": wallet_total,
-            "credit": credit_total,
-            "debit": debit_total,
-            "other": other_total,
-            "online_total": online_total,
-            "methods": payment_methods,
+            "cash": by_m["cash"],
+            "card": by_m["card"],
+            "bank_qr": by_m["bank_qr"],
+            "mobile_wallet": by_m["mobile_wallet"],
+            "credit": by_m["credit"],
+            "debit": by_m["debit"],
+            "other": by_m["other"],
+            "online_total": collections["online"]["amount"],
+            "on_account_total": collections["on_account"]["amount"],
+            "total_recorded": collections["total_recorded"],
+            "methods": collections["methods"],
         },
         "cash_summary": {
-            "cash_sales": cash_total,
-            "cash_refunds": float(
-                active_qs.filter(payment_method="cash", payment_status="refunded")
-                .aggregate(t=Sum("total_amount"))["t"] or 0
-            ),
-            "net_cash": cash_total - float(
-                active_qs.filter(payment_method="cash", payment_status="refunded")
-                .aggregate(t=Sum("total_amount"))["t"] or 0
-            ),
+            "cash_sales": collections["cash"]["amount"],
+            "cash_refunds": collections["cash"]["refunds"],
+            "net_cash": collections["cash"]["net"],
             "payins": total_payins,
             "payouts": total_payouts,
             "cash_drops": total_cash_drops,
         },
         "online_summary": {
-            "online_sales": online_total,
-            "online_refunds": float(
-                active_qs.filter(payment_method__in=["card", "bank_qr", "mobile_wallet"], payment_status="refunded")
-                .aggregate(t=Sum("total_amount"))["t"] or 0
-            ),
-            "net_online": online_total - float(
-                active_qs.filter(payment_method__in=["card", "bank_qr", "mobile_wallet"], payment_status="refunded")
-                .aggregate(t=Sum("total_amount"))["t"] or 0
-            ),
-            "card": card_total,
-            "bank_qr": qr_total,
-            "mobile_wallet": wallet_total,
+            "online_sales": collections["online"]["amount"],
+            "online_refunds": collections["online"]["refunds"],
+            "net_online": collections["online"]["net"],
+            "card": by_m["card"],
+            "bank_qr": by_m["bank_qr"],
+            "mobile_wallet": by_m["mobile_wallet"],
+            "other": by_m["other"],
         },
+        "on_account_summary": collections["on_account"],
         "daily_trend": daily_trend,
     })
 
@@ -797,63 +674,11 @@ def payment_analytics(request):
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
     date_from, date_to = _date_range(request, merchant)
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
     active_qs = _build_base_qs(merchant, date_from, date_to).exclude(status=Order.STATUS_CANCELLED)
 
-    # Overall payment aggregates
-    agg = active_qs.aggregate(
-        total_sales=Sum("total_amount"),
-        total_orders=Count("id"),
-    )
-    total_sales = float(agg["total_sales"] or 0)
-    total_orders = int(agg["total_orders"] or 0)
-
-    # Cash analytics
-    cash_qs = active_qs.filter(payment_method="cash")
-    cash_agg = cash_qs.aggregate(
-        count=Count("id"),
-        total=Sum("total_amount"),
-        avg=Avg("total_amount"),
-    )
-    cash_refunds = float(
-        cash_qs.filter(payment_status="refunded").aggregate(t=Sum("total_amount"))["t"] or 0
-    )
-
-    # Online analytics
-    online_methods = ["card", "bank_qr", "mobile_wallet"]
-    online_qs = active_qs.filter(payment_method__in=online_methods)
-    online_agg = online_qs.aggregate(
-        count=Count("id"),
-        total=Sum("total_amount"),
-        avg=Avg("total_amount"),
-    )
-    online_refunds = float(
-        online_qs.filter(payment_status="refunded").aggregate(t=Sum("total_amount"))["t"] or 0
-    )
-
-    # Payment method breakdown
-    pm_rows = (
-        active_qs
-        .exclude(payment_method="")
-        .values("payment_method")
-        .annotate(count=Count("id"), total=Sum("total_amount"), avg=Avg("total_amount"))
-        .order_by("-total")
-    )
-    methods = []
-    for pm in pm_rows:
-        amt = float(pm["total"] or 0)
-        refunds = float(
-            active_qs.filter(payment_method=pm["payment_method"], payment_status="refunded")
-            .aggregate(t=Sum("total_amount"))["t"] or 0
-        )
-        methods.append({
-            "method": pm["payment_method"],
-            "count": int(pm["count"]),
-            "amount": amt,
-            "average": float(pm["avg"] or 0),
-            "percentage": round((amt / total_sales * 100), 1) if total_sales > 0 else 0,
-            "refunds": refunds,
-            "net": amt - refunds,
-        })
+    metrics = compute_sales_metrics(active_qs, merchant, start_dt, end_dt)
+    collections = compute_payment_collections(merchant, start_dt, end_dt, active_qs)
 
     return Response({
         "date_from": str(date_from),
@@ -861,26 +686,16 @@ def payment_analytics(request):
         "currency_code": merchant.currency_code,
         "currency_symbol": merchant.currency_symbol,
         "overview": {
-            "total_sales": total_sales,
-            "total_orders": total_orders,
+            "total_sales": to_num(metrics["grand_total"]),
+            "grand_total": to_num(metrics["grand_total"]),
+            "total_collected": collections["total_collected"],
+            "net_collected": collections["net_collected"],
+            "total_orders": metrics["total_orders"],
         },
-        "cash": {
-            "count": int(cash_agg["count"] or 0),
-            "amount": float(cash_agg["total"] or 0),
-            "average": float(cash_agg["avg"] or 0),
-            "percentage": round((float(cash_agg["total"] or 0) / total_sales * 100), 1) if total_sales > 0 else 0,
-            "refunds": cash_refunds,
-            "net": float(cash_agg["total"] or 0) - cash_refunds,
-        },
-        "online": {
-            "count": int(online_agg["count"] or 0),
-            "amount": float(online_agg["total"] or 0),
-            "average": float(online_agg["avg"] or 0),
-            "percentage": round((float(online_agg["total"] or 0) / total_sales * 100), 1) if total_sales > 0 else 0,
-            "refunds": online_refunds,
-            "net": float(online_agg["total"] or 0) - online_refunds,
-        },
-        "methods": methods,
+        "cash": collections["cash"],
+        "online": collections["online"],
+        "on_account": collections["on_account"],
+        "methods": collections["methods"],
     })
 
 
@@ -901,27 +716,12 @@ def enhanced_analytics(request):
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
     date_from, date_to = _date_range(request, merchant)
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
     qs = _build_base_qs(merchant, date_from, date_to)
     active_qs = qs.exclude(status=Order.STATUS_CANCELLED)
 
-    agg = active_qs.aggregate(
-        total_sales=Sum("total_amount"),
-        total_orders=Count("id"),
-        avg_order=Avg("total_amount"),
-        total_tax=Sum("tax_amount"),
-        total_discount=Sum("discount_amount"),
-    )
-
-    total_sales = float(agg["total_sales"] or 0)
-    total_orders = int(agg["total_orders"] or 0)
-
-    # ── Cash / Online ─────────────────────────────────────────────────────────
-    cash_total = float(active_qs.filter(payment_method="cash").aggregate(t=Sum("total_amount"))["t"] or 0)
-    online_total = float(active_qs.filter(payment_method__in=["card", "bank_qr", "mobile_wallet"]).aggregate(t=Sum("total_amount"))["t"] or 0)
-
-    # ── Refunds ───────────────────────────────────────────────────────────────
-    refund_amount = float(active_qs.filter(payment_status="refunded").aggregate(t=Sum("total_amount"))["t"] or 0)
-    refund_count = active_qs.filter(payment_status="refunded").count()
+    metrics = compute_sales_metrics(active_qs, merchant, start_dt, end_dt)
+    collections = compute_payment_collections(merchant, start_dt, end_dt, active_qs)
 
     # ── Total items sold ──────────────────────────────────────────────────────
     total_items_sold = OrderItem.objects.filter(order__in=active_qs).aggregate(t=Sum("quantity"))["t"] or 0
@@ -945,15 +745,6 @@ def enhanced_analytics(request):
         .order_by("-revenue")[:15]
     )
 
-    # ── Payment method breakdown ──────────────────────────────────────────────
-    payment_methods = list(
-        active_qs
-        .exclude(payment_method="")
-        .values("payment_method")
-        .annotate(count=Count("id"), revenue=Sum("total_amount"))
-        .order_by("-revenue")
-    )
-
     # ── Cancelled ─────────────────────────────────────────────────────────────
     cancelled_count = qs.filter(status=Order.STATUS_CANCELLED).count()
 
@@ -965,17 +756,28 @@ def enhanced_analytics(request):
         "tax_enabled": merchant.tax_enabled,
         "tax_label": _get_tax_label(merchant),
         "tax_rate": _get_total_tax_rate(merchant),
+        "tax_policy": metrics["tax_policy"],
+        "tax_policy_label": metrics["tax_policy_label"],
         "overview": {
-            "total_sales": total_sales,
-            "net_sales": total_sales - float(agg["total_discount"] or 0) - refund_amount,
-            "total_orders": total_orders,
+            "gross_sales": to_num(metrics["gross_sales"]),
+            "total_sales": to_num(metrics["grand_total"]),
+            "grand_total": to_num(metrics["grand_total"]),
+            "net_grand_total": to_num(metrics["net_grand_total"]),
+            "net_sales_before_refunds": to_num(metrics["net_sales"]),
+            "sales_returns": to_num(metrics["sales_returns"]),
+            "net_sales": to_num(metrics["net_sales_after_refunds"]),
+            "service_charge": to_num(metrics["service_charge"]),
+            "total_orders": metrics["total_orders"],
             "total_customers": active_qs.exclude(customer=None).values("customer").distinct().count(),
-            "avg_order_value": round(float(agg["avg_order"] or 0), 2),
-            "total_tax": float(agg["total_tax"] or 0),
-            "total_discount": float(agg["total_discount"] or 0),
-            "cash_collected": cash_total,
-            "online_collected": online_total,
-            "refunds": refund_amount,
+            "avg_order_value": to_num(metrics["avg_order_value"]),
+            "total_tax": to_num(metrics["tax_collected"]),
+            "refunded_tax": to_num(metrics["refunded_tax"]),
+            "net_tax": to_num(metrics["net_tax"]),
+            "total_discount": to_num(metrics["total_discount"]),
+            "cash_collected": collections["cash"]["net"],
+            "online_collected": collections["online"]["net"],
+            "on_account": collections["on_account"]["net"],
+            "refunds": to_num(metrics["total_refunds"]),
             "total_items_sold": int(total_items_sold),
             "cancelled_orders": cancelled_count,
         },
@@ -985,8 +787,8 @@ def enhanced_analytics(request):
             for i in top_items
         ],
         "payment_methods": [
-            {"method": p["payment_method"], "count": int(p["count"]), "revenue": float(p["revenue"] or 0)}
-            for p in payment_methods
+            {"method": m["method"], "count": m["count"], "revenue": m["amount"]}
+            for m in collections["methods"]
         ],
     })
 
@@ -1065,8 +867,11 @@ def export_csv(request):
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
     date_from, date_to = _date_range(request, merchant)
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
     report_type = request.query_params.get("type", "sales")
     active_qs = _build_base_qs(merchant, date_from, date_to).exclude(status=Order.STATUS_CANCELLED)
+    metrics = compute_sales_metrics(active_qs, merchant, start_dt, end_dt)
+    collections = compute_payment_collections(merchant, start_dt, end_dt, active_qs)
 
     def _sanitize_csv_cell(val):
         if val is None:
@@ -1090,24 +895,32 @@ def export_csv(request):
         writer.writerow(["Fiscal Report", f"{merchant.business_name}"])
         writer.writerow(["Period", f"{date_from} to {date_to}"])
         writer.writerow(["Currency", f"{merchant.currency_code} ({merchant.currency_symbol})"])
+        writer.writerow(["Tax Policy", metrics["tax_policy_label"]])
         writer.writerow([])
 
-        agg = active_qs.aggregate(
-            gross=Sum("total_amount"), tax=Sum("tax_amount"),
-            discount=Sum("discount_amount"), subtotal=Sum("subtotal"),
-            count=Count("id"),
-        )
         writer.writerow(["Metric", "Value"])
-        writer.writerow(["Gross Sales", f"{float(agg['gross'] or 0):.2f}"])
-        writer.writerow(["Total Orders", agg["count"] or 0])
-        writer.writerow(["Tax Collected", f"{float(agg['tax'] or 0):.2f}"])
-        writer.writerow(["Discounts", f"{float(agg['discount'] or 0):.2f}"])
-        writer.writerow(["Net Sales", f"{float(agg['gross'] or 0) - float(agg['discount'] or 0):.2f}"])
+        writer.writerow(["Gross Sales", f"{metrics['gross_sales']:.2f}"])
+        writer.writerow(["Discounts", f"{metrics['total_discount']:.2f}"])
+        writer.writerow(["Net Sales", f"{metrics['net_sales']:.2f}"])
+        writer.writerow(["Sales Returns (excl. tax)", f"{metrics['sales_returns']:.2f}"])
+        writer.writerow(["Net Sales After Refunds", f"{metrics['net_sales_after_refunds']:.2f}"])
+        writer.writerow(["Service Charge", f"{metrics['service_charge']:.2f}"])
+        writer.writerow(["Taxable Sales", f"{metrics['taxable_sales']:.2f}"])
+        writer.writerow(["Tax Collected", f"{metrics['tax_collected']:.2f}"])
+        writer.writerow(["Refunded Tax", f"{metrics['refunded_tax']:.2f}"])
+        writer.writerow(["Net Tax", f"{metrics['net_tax']:.2f}"])
+        writer.writerow(["Grand Total", f"{metrics['grand_total']:.2f}"])
+        writer.writerow(["Total Refunds", f"{metrics['total_refunds']:.2f}"])
+        writer.writerow(["Net Grand Total", f"{metrics['net_grand_total']:.2f}"])
+        writer.writerow(["Total Orders", metrics["total_orders"]])
         writer.writerow([])
 
-        writer.writerow(["Payment Method", "Transactions", "Amount"])
-        for pm in active_qs.exclude(payment_method="").values("payment_method").annotate(c=Count("id"), t=Sum("total_amount")):
-            writer.writerow([_method_label(pm["payment_method"]), pm["c"], f"{float(pm['t'] or 0):.2f}"])
+        writer.writerow(["Payment Method", "Category", "Transactions", "Collected", "Refunds", "Net"])
+        for pm in collections["methods"]:
+            writer.writerow([
+                pm["label"], pm["category"], pm["count"],
+                f"{pm['amount']:.2f}", f"{pm['refunds']:.2f}", f"{pm['net']:.2f}",
+            ])
 
     elif report_type == "items":
         writer.writerow(["Item Sales Report", f"{merchant.business_name}"])
@@ -1128,27 +941,33 @@ def export_csv(request):
         writer.writerow(["Period", f"{date_from} to {date_to}"])
         writer.writerow([])
 
-        writer.writerow(["Payment Method", "Transactions", "Amount", "% of Total"])
-        total = float(active_qs.aggregate(t=Sum("total_amount"))["t"] or 0) or 1
-        for pm in active_qs.exclude(payment_method="").values("payment_method").annotate(c=Count("id"), t=Sum("total_amount")).order_by("-t"):
-            amt = float(pm["t"] or 0)
-            writer.writerow([_method_label(pm["payment_method"]), pm["c"], f"{amt:.2f}", f"{amt/total*100:.1f}%"])
+        writer.writerow(["Payment Method", "Category", "Transactions", "Amount", "Refunds", "Net", "% of Total"])
+        for pm in collections["methods"]:
+            writer.writerow([
+                pm["label"], pm["category"], pm["count"],
+                f"{pm['amount']:.2f}", f"{pm['refunds']:.2f}", f"{pm['net']:.2f}", f"{pm['percentage']:.1f}%",
+            ])
 
     else:  # sales
         writer.writerow(["Sales Report", f"{merchant.business_name}"])
         writer.writerow(["Period", f"{date_from} to {date_to}"])
         writer.writerow(["Currency", f"{merchant.currency_code} ({merchant.currency_symbol})"])
+        writer.writerow(["Tax Policy", metrics["tax_policy_label"]])
         writer.writerow([])
 
-        agg = active_qs.aggregate(
-            total=Sum("total_amount"), tax=Sum("tax_amount"),
-            discount=Sum("discount_amount"), count=Count("id"),
-        )
         writer.writerow(["Metric", "Value"])
-        writer.writerow(["Total Sales", f"{float(agg['total'] or 0):.2f}"])
-        writer.writerow(["Total Orders", agg["count"] or 0])
-        writer.writerow(["Tax Collected", f"{float(agg['tax'] or 0):.2f}"])
-        writer.writerow(["Discounts", f"{float(agg['discount'] or 0):.2f}"])
+        writer.writerow(["Gross Sales", f"{metrics['gross_sales']:.2f}"])
+        writer.writerow(["Discounts", f"{metrics['total_discount']:.2f}"])
+        writer.writerow(["Net Sales", f"{metrics['net_sales']:.2f}"])
+        writer.writerow(["Sales Returns (excl. tax)", f"{metrics['sales_returns']:.2f}"])
+        writer.writerow(["Net Sales After Refunds", f"{metrics['net_sales_after_refunds']:.2f}"])
+        writer.writerow(["Service Charge", f"{metrics['service_charge']:.2f}"])
+        writer.writerow(["Tax Collected", f"{metrics['tax_collected']:.2f}"])
+        writer.writerow(["Refunded Tax", f"{metrics['refunded_tax']:.2f}"])
+        writer.writerow(["Net Tax", f"{metrics['net_tax']:.2f}"])
+        writer.writerow(["Grand Total", f"{metrics['grand_total']:.2f}"])
+        writer.writerow(["Net Grand Total", f"{metrics['net_grand_total']:.2f}"])
+        writer.writerow(["Total Orders", metrics["total_orders"]])
         writer.writerow([])
 
         writer.writerow(["Date", "Revenue", "Orders", "Tax", "Discount"])
@@ -1199,15 +1018,13 @@ def export_pdf(request):
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
     date_from, date_to = _date_range(request, merchant)
+    start_dt, end_dt = _dt_bounds(merchant, date_from, date_to)
     report_type = request.query_params.get("type", "sales")
     active_qs = _build_base_qs(merchant, date_from, date_to).exclude(status=Order.STATUS_CANCELLED)
     sym = merchant.currency_symbol or "Rs"
 
-    agg = active_qs.aggregate(
-        total=Sum("total_amount"), tax=Sum("tax_amount"),
-        discount=Sum("discount_amount"), subtotal=Sum("subtotal"),
-        count=Count("id"), avg=Avg("total_amount"),
-    )
+    metrics = compute_sales_metrics(active_qs, merchant, start_dt, end_dt)
+    collections = compute_payment_collections(merchant, start_dt, end_dt, active_qs)
 
     tax_label = _get_tax_label(merchant) or "Tax"
     total_tax_rate = _get_total_tax_rate(merchant)
@@ -1215,6 +1032,7 @@ def export_pdf(request):
     esc_bname = escape(merchant.business_name or "")
     esc_rtype = escape(report_type.title())
     esc_tax_label = escape(tax_label)
+    esc_policy = escape(metrics["tax_policy_label"])
     esc_cur_code = escape(merchant.currency_code or "")
     esc_sym = escape(sym)
 
@@ -1237,44 +1055,48 @@ th {{ background: #f7f7f7; font-weight: 600; text-transform: uppercase; font-siz
 </style></head><body>
 <h1>{esc_bname}</h1>
 <p class="meta">{esc_rtype} Report &middot; {date_from} to {date_to} &middot; Currency: {esc_cur_code} ({esc_sym})</p>
-<p class="meta">Tax: {esc_tax_label} {total_tax_rate}% &middot; Generated: {timezone.now().strftime('%Y-%m-%d %H:%M')}</p>
+<p class="meta">Tax: {esc_tax_label} {total_tax_rate}% ({esc_policy}) &middot; Generated: {timezone.now().strftime('%Y-%m-%d %H:%M')}</p>
 """)
 
-    # Summary metrics
-    total = float(agg["total"] or 0)
-    discount = float(agg["discount"] or 0)
-    tax = float(agg["tax"] or 0)
+    # Summary metrics (reconciled)
     html_parts.append("<div>")
-    html_parts.append(f'<div class="metric"><div class="label">Total Sales</div><div class="value">{esc_sym} {total:,.2f}</div></div>')
-    html_parts.append(f'<div class="metric"><div class="label">Orders</div><div class="value">{agg["count"] or 0}</div></div>')
-    html_parts.append(f'<div class="metric"><div class="label">Avg Order</div><div class="value">{esc_sym} {float(agg["avg"] or 0):,.2f}</div></div>')
-    html_parts.append(f'<div class="metric"><div class="label">{esc_tax_label}</div><div class="value">{esc_sym} {tax:,.2f}</div></div>')
-    html_parts.append(f'<div class="metric"><div class="label">Discounts</div><div class="value">{esc_sym} {discount:,.2f}</div></div>')
-    html_parts.append(f'<div class="metric"><div class="label">Net Sales</div><div class="value">{esc_sym} {total - discount:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Gross Sales</div><div class="value">{esc_sym} {metrics["gross_sales"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Discounts</div><div class="value">{esc_sym} {metrics["total_discount"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Net Sales</div><div class="value">{esc_sym} {metrics["net_sales"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Net Sales (After Refunds)</div><div class="value">{esc_sym} {metrics["net_sales_after_refunds"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">{esc_tax_label} (Net)</div><div class="value">{esc_sym} {metrics["net_tax"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Grand Total</div><div class="value">{esc_sym} {metrics["grand_total"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Net Grand Total</div><div class="value">{esc_sym} {metrics["net_grand_total"]:,.2f}</div></div>')
+    html_parts.append(f'<div class="metric"><div class="label">Orders</div><div class="value">{metrics["total_orders"]}</div></div>')
     html_parts.append("</div>")
 
-    # Payment breakdown table
-    html_parts.append("<h2>Payment Breakdown</h2>")
-    html_parts.append("<table><tr><th>Method</th><th>Transactions</th><th>Amount</th><th>%</th></tr>")
-    for pm in active_qs.exclude(payment_method="").values("payment_method").annotate(c=Count("id"), t=Sum("total_amount")).order_by("-t"):
-        amt = float(pm["t"] or 0)
-        pct = (amt / total * 100) if total > 0 else 0
-        esc_pm = escape(_method_label(pm['payment_method']))
-        html_parts.append(f"<tr><td>{esc_pm}</td><td>{pm['c']}</td><td>{esc_sym} {amt:,.2f}</td><td>{pct:.1f}%</td></tr>")
+    # Payment breakdown table (from PosPayment collections)
+    html_parts.append("<h2>Payment Collections</h2>")
+    html_parts.append("<table><tr><th>Method</th><th>Transactions</th><th>Collected</th><th>Refunds</th><th>Net</th><th>%</th></tr>")
+    for pm in collections["methods"]:
+        esc_pm = escape(pm["label"])
+        html_parts.append(
+            f"<tr><td>{esc_pm}</td><td>{pm['count']}</td>"
+            f"<td>{esc_sym} {pm['amount']:,.2f}</td>"
+            f"<td>{esc_sym} {pm['refunds']:,.2f}</td>"
+            f"<td>{esc_sym} {pm['net']:,.2f}</td>"
+            f"<td>{pm['percentage']:.1f}%</td></tr>"
+        )
     html_parts.append("</table>")
 
     # Tax summary
     html_parts.append(f"<h2>{esc_tax_label} Summary</h2>")
-    taxable = float(active_qs.exclude(tax_amount=0).aggregate(t=Sum("total_amount"))["t"] or 0)
-    nontaxable = float(active_qs.filter(tax_amount=0).aggregate(t=Sum("total_amount"))["t"] or 0)
     html_parts.append("<table><tr><th>Metric</th><th>Value</th></tr>")
     html_parts.append(f"<tr><td>Tax Enabled</td><td>{'Yes' if merchant.tax_enabled else 'No'}</td></tr>")
+    html_parts.append(f"<tr><td>Tax Policy</td><td>{esc_policy}</td></tr>")
     html_parts.append(f"<tr><td>Tax Type & Rate</td><td>{esc_tax_label} {total_tax_rate}%</td></tr>")
-    html_parts.append(f"<tr><td>Taxable Sales</td><td>{esc_sym} {taxable:,.2f}</td></tr>")
-    html_parts.append(f"<tr><td>Non-Taxable Sales</td><td>{esc_sym} {nontaxable:,.2f}</td></tr>")
-    html_parts.append(f"<tr><td>Tax Collected</td><td>{esc_sym} {tax:,.2f}</td></tr>")
-    html_parts.append(f"<tr><td>Sales Including Tax</td><td>{esc_sym} {float(agg['subtotal'] or 0) + tax:,.2f}</td></tr>")
-    html_parts.append(f"<tr><td>Sales Excluding Tax</td><td>{esc_sym} {float(agg['subtotal'] or 0):,.2f}</td></tr>")
+    html_parts.append(f"<tr><td>Taxable Sales</td><td>{esc_sym} {metrics['taxable_sales']:,.2f}</td></tr>")
+    html_parts.append(f"<tr><td>Non-Taxable Sales</td><td>{esc_sym} {metrics['nontaxable_sales']:,.2f}</td></tr>")
+    html_parts.append(f"<tr><td>Sales Excluding Tax</td><td>{esc_sym} {metrics['sales_excluding_tax']:,.2f}</td></tr>")
+    html_parts.append(f"<tr><td>Tax Collected</td><td>{esc_sym} {metrics['tax_collected']:,.2f}</td></tr>")
+    html_parts.append(f"<tr><td>Refunded Tax</td><td>{esc_sym} {metrics['refunded_tax']:,.2f}</td></tr>")
+    html_parts.append(f"<tr class='total'><td>Net Tax</td><td>{esc_sym} {metrics['net_tax']:,.2f}</td></tr>")
+    html_parts.append(f"<tr><td>Sales Including Tax (Grand Total)</td><td>{esc_sym} {metrics['sales_including_tax']:,.2f}</td></tr>")
     html_parts.append("</table>")
 
     # Top items

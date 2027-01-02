@@ -1,5 +1,6 @@
 # orders/serializers.py
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from .models import Order, OrderItem, OrderItemOption, DiningSession, KitchenOrderTicket
 
 
@@ -83,6 +84,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
             obj._serialized_options_cache = resolved
         return resolved
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_variant_name(self, obj):
         """Name of the chosen variant, or None for an unconfigured product."""
         for opt in self._snapshot_options(obj):
@@ -90,6 +92,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
                 return opt.option_name
         return None
 
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_modifier_summary(self, obj):
         """
         Flat list of chosen modifiers, for compact rendering in carts,
@@ -108,9 +111,10 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
 class KitchenOrderTicketSerializer(serializers.ModelSerializer):
     items = serializers.SerializerMethodField()
-    order_id = serializers.IntegerField(source="order.id", read_only=True)
+    order_id = serializers.IntegerField(read_only=True)
     dining_session_id = serializers.SerializerMethodField()
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_dining_session_id(self, obj):
         return str(obj.dining_session.session_id) if obj.dining_session else None
 
@@ -155,6 +159,7 @@ class OrderSerializer(serializers.ModelSerializer):
     table_name_snapshot = serializers.SerializerMethodField()
     table_number_snapshot = serializers.SerializerMethodField()
 
+    @extend_schema_field(serializers.CharField())
     def get_table_name_snapshot(self, obj):
         if obj.table_name_snapshot:
             return obj.table_name_snapshot
@@ -162,6 +167,7 @@ class OrderSerializer(serializers.ModelSerializer):
             return obj.table.name or f"Table {obj.table.table_number}"
         return ""
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_table_number_snapshot(self, obj):
         if obj.table_number_snapshot is not None:
             return obj.table_number_snapshot
@@ -169,13 +175,17 @@ class OrderSerializer(serializers.ModelSerializer):
             return obj.table.table_number
         return None
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_dining_session_id(self, obj):
         return str(obj.dining_session.session_id) if obj.dining_session else None
 
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_kots(self, obj):
-        qs = obj.kots.all()
-        if qs.exists():
-            return KitchenOrderTicketSerializer(qs, many=True).data
+        # Use list() instead of .exists() so prefetched `kots` are reused
+        # instead of firing an extra EXISTS SQL query per order.
+        kots = list(obj.kots.all())
+        if kots:
+            return KitchenOrderTicketSerializer(kots, many=True).data
         if obj.kot_number:
             return [{
                 "id": obj.id,
@@ -205,6 +215,7 @@ class OrderSerializer(serializers.ModelSerializer):
             }]
         return []
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_customer_name(self, obj):
         if obj.customer:
             return obj.customer.full_name
@@ -212,6 +223,7 @@ class OrderSerializer(serializers.ModelSerializer):
             return obj.guest_name_snapshot
         return None
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_customer_phone(self, obj):
         if obj.customer and obj.customer.user:
             return obj.customer.user.phone or None
@@ -236,6 +248,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
     can_add_items = serializers.SerializerMethodField()
 
+    @extend_schema_field(serializers.BooleanField())
     def get_can_add_items(self, obj):
         if obj.status not in (Order.STATUS_PENDING, Order.STATUS_CONFIRMED, Order.STATUS_PREPARING):
             return False
@@ -299,6 +312,7 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
     table_name_snapshot = serializers.SerializerMethodField()
     table_number_snapshot = serializers.SerializerMethodField()
 
+    @extend_schema_field(serializers.CharField())
     def get_table_name_snapshot(self, obj):
         if obj.table_name_snapshot:
             return obj.table_name_snapshot
@@ -306,6 +320,7 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
             return obj.table.name or f"Table {obj.table.table_number}"
         return ""
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_table_number_snapshot(self, obj):
         if obj.table_number_snapshot is not None:
             return obj.table_number_snapshot
@@ -313,13 +328,17 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
             return obj.table.table_number
         return None
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_dining_session_id(self, obj):
         return str(obj.dining_session.session_id) if obj.dining_session else None
 
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_kots(self, obj):
-        qs = obj.kots.all()
-        if qs.exists():
-            return KitchenOrderTicketSerializer(qs, many=True).data
+        # Use list() instead of .exists() so prefetched `kots` are reused
+        # instead of firing an extra EXISTS SQL query per order.
+        kots = list(obj.kots.all())
+        if kots:
+            return KitchenOrderTicketSerializer(kots, many=True).data
         if obj.kot_number:
             return [{
                 "id": obj.id,
@@ -348,6 +367,7 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
             }]
         return []
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_customer_name(self, obj):
         if obj.customer:
             return obj.customer.full_name

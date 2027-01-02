@@ -4,7 +4,15 @@
 // picker. Server-side ranking lives in backend/merchants/views.py — keep the
 // radius constants in sync with DISCOVERY_DEFAULT_RADIUS_KM / _MAX_ there.
 
+import type { Feature, Polygon } from "geojson";
+
 export type LatLng = { lat: number; lng: number };
+
+export type MapSearchArea = {
+  lat: number;
+  lng: number;
+  radiusKm: number;
+};
 
 /** Search radius Discover uses by default. */
 export const DISCOVERY_RADIUS_KM = 25;
@@ -13,6 +21,50 @@ export const DISCOVERY_WIDE_RADIUS_KM = 100;
 
 /** Above this GPS accuracy (metres) a fix is too rough to pin a storefront. */
 export const PRECISE_ACCURACY_M = 100;
+
+export const VIEWPORT_SEARCH_MAX_RADIUS_KM = 50;
+export const VIEWPORT_SEARCH_MIN_RADIUS_KM = 0.25;
+
+export function viewportSearchRadiusKm(rawRadiusKm: number): number | null {
+  if (!Number.isFinite(rawRadiusKm) || rawRadiusKm <= 0) return null;
+  if (rawRadiusKm > VIEWPORT_SEARCH_MAX_RADIUS_KM) return null;
+  return Math.max(VIEWPORT_SEARCH_MIN_RADIUS_KM, rawRadiusKm);
+}
+
+export function circleGeoJson(center: LatLng, radiusKm: number, steps = 64): Feature<Polygon> {
+  const earthRadiusKm = 6371.0088;
+  const angularDistance = radiusKm / earthRadiusKm;
+  const lat1 = (center.lat * Math.PI) / 180;
+  const lng1 = (center.lng * Math.PI) / 180;
+  const ring: [number, number][] = [];
+
+  for (let index = 0; index < steps; index += 1) {
+    const bearing = (index / steps) * Math.PI * 2;
+    const lat2 = Math.asin(
+      Math.sin(lat1) * Math.cos(angularDistance) +
+        Math.cos(lat1) * Math.sin(angularDistance) * Math.cos(bearing),
+    );
+    const lng2 =
+      lng1 +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(lat1),
+        Math.cos(angularDistance) - Math.sin(lat1) * Math.sin(lat2),
+      );
+    ring.push([(lng2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+
+  const first = ring[0];
+  ring.push([first[0], first[1]]);
+
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: {
+      type: "Polygon",
+      coordinates: [ring],
+    },
+  };
+}
 
 export function haversineKm(a: LatLng, b: LatLng): number {
   const R = 6371;

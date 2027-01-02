@@ -3,8 +3,8 @@
 > Evidence: `backend/config/asgi.py`, `backend/notifications/*` (consumers/services/models,
 > ws token, web push), `backend/notifications/consumers.py` (`PreparationConsumer`,
 > `NotificationConsumer`), `backend/orders/services/preparation.py` (`broadcast_area_event`),
-> `backend/notifications/routing.py`, `src/lib/ws.ts`, `src/lib/api/ws.ts`,
-> `src/features/notifications/api.ts`.
+> `backend/notifications/routing.py`, `src/shared/lib/ws.ts`,
+> `src/features/notifications/api/notifications.ts`.
 
 ## The world in three arrows
 
@@ -60,7 +60,7 @@ database + WS + web push all originate from ONE call site: notifications/service
 
 | Channel layer group                                        | Consumer               | Source of data                 | Frontend consumer                  |
 | ---------------------------------------------------------- | ---------------------- | ------------------------------ | ---------------------------------- |
-| `user_{user_id}`                                           | `NotificationConsumer` | `Notification` rows + web push | `src/lib/ws.ts` + `useUnreadCount` |
+| `user_{user_id}`                                           | `NotificationConsumer` | `Notification` rows + web push | `src/shared/lib/ws.ts` + `useUnreadCount` |
 | `merchant_{merchant_id}_preparation_{preparation_area_id}` | `PreparationConsumer`  | `OrderItem` (KDS lane)         | `PreparationAreaFilter` map        |
 | `merchant_{merchant_id}_preparation_all`                   | `PreparationConsumer`  | `OrderItem` (all areas)        | KDS "all" view                     |
 | `ws/notifications/`                                        | — (HTTP→WS bootstrap)  | —                              | `useNotificationsWs`               |

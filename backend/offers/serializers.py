@@ -129,11 +129,18 @@ def describe_conditions(campaign) -> list[str]:
 
 def merchant_card(merchant) -> dict:
     category = merchant.primary_category
+    try:
+        photos = list(merchant.photos.all())
+    except Exception:
+        photos = []
+    cover_url = merchant.banner_url or (photos[0].image_url if photos else "") or merchant.logo_url
     return {
         "id": merchant.id,
         "name": merchant.business_name,
         "slug": merchant.slug,
         "logo_url": merchant.logo_url,
+        "banner_url": merchant.banner_url,
+        "cover_url": cover_url,
         "category": {"slug": category.slug, "name": category.name, "icon": category.icon} if category else None,
         "city": merchant.city,
         "area": merchant.area,
@@ -154,16 +161,25 @@ class PublicOfferSerializer(serializers.ModelSerializer):
     benefit_kind = serializers.CharField(source="benefit.kind", read_only=True)
     badge = serializers.SerializerMethodField()
     what_you_get = serializers.SerializerMethodField()
+    discount_percent = serializers.SerializerMethodField()
 
     class Meta:
         model = PromotionCampaign
         fields = [
             "id", "title", "description", "terms", "image_url", "summary", "badge", "what_you_get", "conditions",
-            "benefit_kind", "merchant", "distance_km", "starts_at", "ends_at", "remaining", "my_claim_id",
+            "benefit_kind", "discount_percent", "merchant", "distance_km", "starts_at", "ends_at", "remaining",
+            "my_claim_id", "is_featured",
         ]
+        read_only_fields = ["is_featured"]
 
     def get_summary(self, obj):
         return describe_benefit(obj)
+
+    def get_discount_percent(self, obj):
+        benefit = getattr(obj, "benefit", None)
+        if benefit and benefit.kind == B.KIND_PERCENT and benefit.value is not None:
+            return float(benefit.value)
+        return None
 
     def get_badge(self, obj):
         return describe_badge(obj)
@@ -480,7 +496,7 @@ class CampaignReadSerializer(serializers.ModelSerializer):
             "visibility", "channels", "starts_at", "ends_at", "claim_valid_days",
             "max_claims", "max_redemptions", "per_customer_limit", "min_order_amount", "max_discount_amount",
             "exclude_discounted_items", "restore_on_cancel", "version", "currency_code",
-            "claims_count", "reserved_count", "redemptions_count",
+            "claims_count", "reserved_count", "redemptions_count", "is_featured",
             "summary", "conditions_text", "benefit", "targets", "qualifying_quantity", "share_path",
             "published_at", "created_at", "updated_at",
         ]

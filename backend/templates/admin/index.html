@@ -1,0 +1,120 @@
+{% extends 'admin/base.html' %}
+{% load i18n %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+
+  <div>
+    <h1 class="text-2xl font-semibold text-font-important-light dark:text-font-important-dark">Dashboard</h1>
+    <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark mt-1">Manage merchants, users, orders and platform activity.</p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {% for k in kpis %}
+      <div class="bg-white border border-base-200 rounded-default p-4 shadow-xs dark:bg-base-900 dark:border-base-800">
+        <p class="text-sm font-medium text-font-subtle-light dark:text-font-subtle-dark">{{ k.title }}</p>
+        <p class="text-3xl font-semibold text-font-important-light dark:text-font-important-dark mt-1">{{ k.metric }}</p>
+        <p class="text-xs text-font-subtle-light dark:text-font-subtle-dark mt-2">{{ k.footer }}</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+
+    <div class="bg-white border border-base-200 rounded-default p-5 shadow-xs dark:bg-base-900 dark:border-base-800">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-semibold text-font-important-light dark:text-font-important-dark">Pending merchant approvals</h2>
+        <a href="{% url 'admin:merchants_merchantprofile_changelist' %}?is_approved__exact=0" class="text-sm text-primary-600 dark:text-primary-400 hover:underline">View all</a>
+      </div>
+      {% if pending_merchants %}
+      <div class="overflow-x-auto -mx-1">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-font-subtle-light dark:text-font-subtle-dark border-b border-base-200 dark:border-base-800">
+              <th class="py-2 pr-3 font-medium">Business</th>
+              <th class="py-2 pr-3 font-medium">Email</th>
+              <th class="py-2 pr-3 font-medium">Phone</th>
+              <th class="py-2 pr-3 font-medium">Requested</th>
+              <th class="py-2 font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in pending_merchants %}
+            <tr class="border-b border-base-100 dark:border-base-800/60">
+              <td class="py-2 pr-3 font-medium text-font-important-light dark:text-font-important-dark">{{ m.business_name }}</td>
+              <td class="py-2 pr-3">{{ m.owner_email }}</td>
+              <td class="py-2 pr-3">{{ m.phone|default:"-" }}</td>
+              <td class="py-2 pr-3 text-font-subtle-light dark:text-font-subtle-dark">{{ m.created_at }}</td>
+              <td class="py-2">
+                <a href="{% url 'admin:merchants_merchantprofile_change' m.id %}" class="text-primary-600 dark:text-primary-400 hover:underline font-medium">Review</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">No merchants waiting for approval.</p>
+      {% endif %}
+    </div>
+
+    <div class="bg-white border border-base-200 rounded-default p-5 shadow-xs dark:bg-base-900 dark:border-base-800">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-semibold text-font-important-light dark:text-font-important-dark">Recent orders</h2>
+        <a href="{% url 'admin:orders_order_changelist' %}" class="text-sm text-primary-600 dark:text-primary-400 hover:underline">View all</a>
+      </div>
+      {% if recent_orders %}
+      <div class="overflow-x-auto -mx-1">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-font-subtle-light dark:text-font-subtle-dark border-b border-base-200 dark:border-base-800">
+              <th class="py-2 pr-3 font-medium">#</th>
+              <th class="py-2 pr-3 font-medium">Merchant</th>
+              <th class="py-2 pr-3 font-medium">Customer</th>
+              <th class="py-2 pr-3 font-medium">Status</th>
+              <th class="py-2 pr-3 font-medium">Total</th>
+              <th class="py-2 font-medium">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in recent_orders %}
+            <tr class="border-b border-base-100 dark:border-base-800/60">
+              <td class="py-2 pr-3"><a href="{% url 'admin:orders_order_change' o.id %}" class="text-primary-600 dark:text-primary-400 hover:underline">#{{ o.id }}</a></td>
+              <td class="py-2 pr-3">{{ o.merchant_name }}</td>
+              <td class="py-2 pr-3">{{ o.customer_name }}</td>
+              <td class="py-2 pr-3">{{ o.status }}</td>
+              <td class="py-2 pr-3">Rs. {{ o.total_amount }}</td>
+              <td class="py-2 text-font-subtle-light dark:text-font-subtle-dark">{{ o.created_at }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-sm text-font-subtle-light dark:text-font-subtle-dark">No orders yet.</p>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <div class="bg-white border border-base-200 rounded-default p-5 shadow-xs dark:bg-base-900 dark:border-base-800">
+    <h2 class="font-semibold text-font-important-light dark:text-font-important-dark mb-3">Quick links</h2>
+    <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="{% url 'admin:merchants_merchantprofile_changelist' %}">Merchants</a>
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="{% url 'admin:accounts_user_changelist' %}">Users</a>
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="{% url 'admin:orders_order_changelist' %}">Orders</a>
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="{% url 'admin:loyalty_reward_changelist' %}">Rewards</a>
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="{% url 'admin:offers_promotioncampaign_changelist' %}">Promotions</a>
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="{% url 'admin:notifications_notification_changelist' %}">Notifications</a>
+      <a class="text-primary-600 dark:text-primary-400 hover:underline" href="/__db__/">Database Explorer</a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

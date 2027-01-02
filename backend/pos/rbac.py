@@ -68,7 +68,8 @@ PERMISSION_GROUPS = [
     ]),
     ("customers", "Customers & Loyalty", [
         ("customers.manage", "Customers & CRM", "Manage customer profiles and account details."),
-        ("rewards.manage", "Manage rewards & loyalty", "Manage points, rewards, punch cards and offers."),
+        ("loyalty.access", "Access POS loyalty & give punches", "Open Loyalty on POS to check customer loyalty cards, award punches and view loyalty activity."),
+        ("rewards.manage", "Manage rewards & loyalty", "Create and edit missions, rewards and punch cards, and confirm free reward redemptions."),
     ]),
     ("reports", "Reports", [
         ("reports.view", "See reports", "Sales, analytics and reports."),
@@ -110,12 +111,18 @@ DEFAULT_ROLES = {
     ROLE_CASHIER: {
         "name": "Cashier",
         "description": "Takes orders and payments at the counter.",
-        "permissions": ("pos.access", "orders.create", "orders.edit", "orders.view", "payments.take", "tables.view"),
+        "permissions": (
+            "pos.access", "orders.create", "orders.edit", "orders.view",
+            "payments.take", "tables.view", "loyalty.access",
+        ),
     },
     ROLE_SERVER: {
         "name": "Server",
         "description": "Takes orders at the tables they are assigned to.",
-        "permissions": ("pos.access", "orders.create", "orders.edit", "orders.view", "payments.take", "tables.view"),
+        "permissions": (
+            "pos.access", "orders.create", "orders.edit", "orders.view",
+            "payments.take", "tables.view", "loyalty.access",
+        ),
     },
     ROLE_KITCHEN: {
         "name": "Kitchen",

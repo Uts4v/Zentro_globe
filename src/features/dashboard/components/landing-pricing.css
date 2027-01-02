@@ -1,0 +1,774 @@
+/* Bold color-block Subscription Plans Studio (#pricing.zprice).
+   Matches Zentro's Linktree-inspired color-block identity (#features.zwb, #zt-offers.zoffers, #zt-launch.zlaunch)
+   with market-reactive palettes, animated brush underline, infographic stat pills, and interactive branch/AI calculator. */
+
+.zt-site #pricing.zprice {
+  --zp-bg: #1e4615;
+  --zp-glow: #387c24;
+  --zp-accent: #d2e823;
+  --zp-accent-ink: #16330e;
+  --zp-soft: #eef9c4;
+  --zp-card-pos-bg: #d2e823;
+  --zp-card-pos-ink: #152e0d;
+  --zp-card-pos-chip: rgba(21, 46, 13, 0.1);
+  --wm: rgba(255, 255, 255, 0.09);
+
+  position: relative;
+  isolation: isolate;
+  clip-path: inset(0);
+  scroll-margin-top: 76px;
+  color: #f7f8f5;
+  background:
+    radial-gradient(ellipse 70% 52% at 50% 10%, var(--zp-glow), transparent 72%),
+    radial-gradient(#ffffff16 1px, transparent 1.2px) 0 0 / 22px 22px,
+    var(--zp-bg);
+  padding: clamp(64px, 7.5vw, 110px) clamp(16px, 3.4vw, 42px);
+  transition: background-color 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zt-site #pricing.zprice[data-market="IN"] {
+  --zp-bg: #1746b3;
+  --zp-glow: #3b7ff5;
+  --zp-accent: #ffd66b;
+  --zp-accent-ink: #2c1404;
+  --zp-soft: #fff2c6;
+  --zp-card-pos-bg: #ffd66b;
+  --zp-card-pos-ink: #2b1305;
+  --zp-card-pos-chip: rgba(43, 19, 5, 0.1);
+}
+
+.zt-site #pricing.zprice[data-market="INTL"] {
+  --zp-bg: #451c66;
+  --zp-glow: #813eb5;
+  --zp-accent: #d2e823;
+  --zp-accent-ink: #1c102b;
+  --zp-soft: #f2d9f7;
+  --zp-card-pos-bg: #e9c0e9;
+  --zp-card-pos-ink: #381254;
+  --zp-card-pos-chip: rgba(56, 18, 84, 0.1);
+}
+
+.zprice-inner {
+  position: relative;
+  max-width: 1140px;
+  margin: 0 auto;
+}
+
+/* Header */
+.zprice-head {
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.zprice-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--zp-accent);
+  font: 800 0.68rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.zprice-head h2 {
+  margin: 16px 0 0;
+  color: #ffffff;
+  font-size: clamp(2.4rem, 5.6vw, 4.5rem);
+  font-weight: 900;
+  letter-spacing: -0.052em;
+  line-height: 0.96;
+  text-wrap: balance;
+}
+
+.zprice-head h2 em {
+  position: relative;
+  display: inline-block;
+  font-style: normal;
+  color: var(--zp-accent);
+  white-space: nowrap;
+}
+
+.zprice-head h2 em svg {
+  position: absolute;
+  left: -2%;
+  bottom: -0.1em;
+  width: 104%;
+  height: 0.22em;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.zprice-flow {
+  margin-top: 18px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.zprice-flow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+
+.zprice-flow i {
+  font-style: normal;
+  font-weight: 900;
+  color: var(--zp-accent);
+  opacity: 0.75;
+}
+
+/* Interactive Controls Dock */
+.zprice-dock {
+  margin: 30px auto 0;
+  max-width: 920px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 28px;
+  background: rgba(7, 17, 12, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+}
+
+.zprice-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.zprice-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 0.22s ease,
+    color 0.22s ease,
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.zprice-tab:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.zprice-tab[aria-pressed="true"] {
+  background: var(--zp-accent);
+  color: var(--zp-accent-ink);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+}
+
+.zprice-tab-white[aria-pressed="true"] {
+  background: #ffffff;
+  color: #13211a;
+}
+
+.zprice-code {
+  display: inline-grid;
+  place-items: center;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.18);
+  font: 800 0.63rem/1.1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.05em;
+}
+
+.zprice-tab[aria-pressed="true"] .zprice-code {
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.zprice-save-tag {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--zp-accent);
+  color: var(--zp-accent-ink);
+  font-size: 0.62rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.zprice-tab-white[aria-pressed="true"] .zprice-save-tag {
+  background: var(--zp-bg);
+  color: var(--zp-accent);
+}
+
+/* Interactive Branch Counter & AI Pill */
+.zprice-branch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 6px 4px 13px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.zprice-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 99px;
+  padding: 2px;
+}
+
+.zprice-stepper button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.zprice-stepper button:hover:not(:disabled) {
+  background: var(--zp-accent);
+  color: var(--zp-accent-ink);
+  transform: scale(1.06);
+}
+
+.zprice-stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.zprice-stepper span {
+  min-width: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+}
+
+.zprice-ai-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.78rem;
+  font-weight: 800;
+  user-select: none;
+}
+
+.zprice-soon-tag {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--zp-accent);
+  color: var(--zp-accent-ink);
+  font-size: 0.62rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Launch Offer Ribbon */
+.zprice-launch-ribbon {
+  margin: 16px auto 0;
+  max-width: 720px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  padding: 10px 18px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.zprice-launch-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--zp-accent);
+  color: var(--zp-accent-ink);
+  font: 900 0.7rem/1.1 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+/* Plan Cards Grid */
+.zprice-grid {
+  margin: 30px auto 0;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(18px, 2.6vw, 28px);
+  align-items: stretch;
+}
+
+.zprice-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: 34px;
+  padding: clamp(24px, 3vw, 34px);
+  box-shadow: 0 28px 60px -28px rgba(4, 14, 9, 0.55);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease;
+}
+
+.zprice-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 38px 74px -26px rgba(4, 14, 9, 0.68);
+}
+
+/* Card 1: Zentro Order — Studio Warm Cream */
+.zprice-card-order {
+  background: #f7f6f0;
+  color: #161d19;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+}
+
+/* Card 2: Zentro POS — High-Contrast Market Accent Block */
+.zprice-card-pos {
+  background: var(--zp-card-pos-bg);
+  color: var(--zp-card-pos-ink);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.zprice-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.zprice-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font: 800 0.66rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.zprice-card-order .zprice-kicker {
+  background: #1e4615;
+  color: #d2e823;
+}
+
+.zprice-card-pos .zprice-kicker {
+  background: var(--zp-card-pos-ink);
+  color: var(--zp-card-pos-bg);
+}
+
+.zprice-card h3 {
+  margin: 14px 0 0;
+  font-size: clamp(1.85rem, 2.8vw, 2.35rem);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.zprice-tagline {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0.78;
+}
+
+/* Infographic Stat Pills */
+.zprice-stats {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.zprice-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 12px;
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.zprice-card-order .zprice-stat-pill {
+  background: #e9ece4;
+  color: #1c3a16;
+}
+
+.zprice-card-pos .zprice-stat-pill {
+  background: var(--zp-card-pos-chip);
+  color: var(--zp-card-pos-ink);
+}
+
+/* Elevated Receipt-Style Price Ticket */
+.zprice-ticket {
+  position: relative;
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #131c17;
+  border: 1px solid rgba(19, 28, 23, 0.08);
+  box-shadow: 0 12px 26px -18px rgba(15, 23, 42, 0.35);
+}
+
+.zprice-amount-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.zprice-amount {
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.zprice-cycle {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #55665d;
+}
+
+.zprice-strike {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #8b9991;
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+}
+
+.zprice-meta-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(19, 28, 23, 0.12);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #46574e;
+}
+
+.zprice-meta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #e9f7da;
+  color: #1d4d15;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.zprice-meta-badge.is-ai {
+  background: #ede6fa;
+  color: #4f2078;
+}
+
+/* Compact Nepal IRD Pill */
+.zprice-ird-pill {
+  margin-top: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(138, 81, 0, 0.25);
+  color: #4f2d00;
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.38;
+}
+
+/* 2-Column Visual Feature Tiles */
+.zprice-features {
+  margin-top: 18px;
+  flex: 1;
+}
+
+.zprice-feat-label {
+  margin: 0 0 10px;
+  font: 800 0.65rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.zprice-feat-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.zprice-feat-tile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  font-size: 0.77rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.zprice-card-order .zprice-feat-tile {
+  background: #ffffff;
+  border: 1px solid rgba(22, 29, 25, 0.07);
+  color: #1a241f;
+}
+
+.zprice-card-pos .zprice-feat-tile {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(21, 46, 13, 0.09);
+  color: var(--zp-card-pos-ink);
+}
+
+.zprice-feat-tile.is-highlight {
+  background: #ffffff;
+  border-color: rgba(21, 46, 13, 0.14);
+}
+
+.zprice-feat-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.zprice-card-order .zprice-feat-icon {
+  background: #1e4615;
+  color: #d2e823;
+}
+
+.zprice-card-pos .zprice-feat-icon {
+  background: var(--zp-card-pos-ink);
+  color: var(--zp-card-pos-bg);
+}
+
+.zprice-pos-note {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(22, 29, 25, 0.05);
+  color: #53625a;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.zprice-pos-note-included {
+  background: var(--zp-card-pos-chip);
+  color: var(--zp-card-pos-ink);
+  font-weight: 800;
+}
+
+/* CTA Row */
+.zprice-cta-row {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.zprice-cta-main {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 99px;
+  font-size: 0.88rem;
+  font-weight: 900;
+  text-decoration: none;
+  transition: transform 0.28s cubic-bezier(0.34, 1.7, 0.64, 1), opacity 0.2s;
+}
+
+.zprice-cta-main:hover {
+  transform: scale(1.03) rotate(-0.8deg);
+}
+
+.zprice-card-order .zprice-cta-main {
+  background: #1e4615;
+  color: #d2e823;
+}
+
+.zprice-card-pos .zprice-cta-main {
+  background: var(--zp-card-pos-ink);
+  color: #ffffff;
+}
+
+.zprice-cta-alt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--zp-card-pos-ink);
+  border: 1.5px solid rgba(0, 0, 0, 0.14);
+  font-size: 0.82rem;
+  font-weight: 850;
+  text-decoration: none;
+  transition: transform 0.25s ease, background 0.2s ease;
+}
+
+.zprice-cta-alt:hover {
+  background: #ffffff;
+  transform: translateY(-2px);
+}
+
+/* Bottom Visual Trust Band */
+.zprice-trust {
+  margin: 22px auto 0;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.zprice-trust-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.zprice-trust-item > .zprice-trust-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--zp-accent);
+  color: var(--zp-accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.zprice-trust-item > div > strong {
+  display: block;
+  font-size: 0.79rem;
+  font-weight: 850;
+  line-height: 1.15;
+}
+
+.zprice-trust-item > div > span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.25;
+}
+
+/* Responsive */
+@media (max-width: 920px) {
+  .zprice-grid {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+  }
+  .zprice-trust {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 560px) {
+  .zprice-dock {
+    border-radius: 22px;
+    padding: 8px;
+  }
+  .zprice-feat-grid {
+    grid-template-columns: 1fr;
+  }
+  .zprice-trust {
+    grid-template-columns: 1fr;
+  }
+  .zprice-card {
+    border-radius: 26px;
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zt-site #pricing.zprice,
+  .zprice-card,
+  .zprice-tab,
+  .zprice-cta-main {
+    transition: none;
+  }
+  .zprice-card:hover,
+  .zprice-cta-main:hover {
+    transform: none;
+  }
+}

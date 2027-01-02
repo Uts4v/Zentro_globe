@@ -6,9 +6,9 @@
  * the binding that supplies the real ones.
  */
 
-import { tokenStore } from "@/lib/django-api-base";
-import { refreshAccessToken, secondsUntilExpiry } from "@/lib/auth-tokens";
-import { staffSession } from "@/lib/staff-session";
+import { tokenStore } from "@/shared/lib/django-api-base";
+import { refreshAccessToken, secondsUntilExpiry } from "@/shared/lib/auth-tokens";
+import { staffSession } from "@/shared/lib/staff-session";
 import {
   posAuthHeaders as buildAuthHeaders,
   posSessionState as decideSessionState,

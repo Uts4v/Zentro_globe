@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import { cartKey } from "@/lib/menu-utils";
-import { isGatewayError } from "@/lib/connectivity";
+import { cartKey } from "@/shared/lib/menu-utils";
+import { isGatewayError } from "@/shared/lib/connectivity";
 import {
   PosBootstrapResponse,
+  PosCreateOrderPayload,
   PosDevice,
   PosOrder,
   PosReceiptData,
@@ -14,7 +15,8 @@ import {
 } from "./api";
 import { clearAllSavedBootstrap, saveSavedBootstrap } from "./offline/cache";
 import type { PosOrderItem } from "./cart-payload";
-import { setMerchantNotificationSoundEnabled } from "@/lib/notification-sound";
+import { setMerchantNotificationSoundEnabled } from "@/shared/lib/notification-sound";
+import { staffSession } from "@/shared/lib/staff-session";
 
 export { cartToOfferLines, cartToOrderItems } from "./cart-payload";
 export type { PosOrderItem } from "./cart-payload";
@@ -121,6 +123,9 @@ interface PosState {
   fulfillmentType: string;
   selectedTableId: number | null;
   selectedCustomerId: number | null;
+  tableBill: PosOrder | null;
+  // Keep the exact append request across register navigation until confirmed.
+  pendingTableAppend: PosCreateOrderPayload | null;
 
   recentOrders: PosOrder[];
 
@@ -181,6 +186,8 @@ const initialState = {
   fulfillmentType: "dine-in",
   selectedTableId: null,
   selectedCustomerId: null,
+  tableBill: null,
+  pendingTableAppend: null,
   recentOrders: [],
 };
 
@@ -365,6 +372,23 @@ export const usePosStore = create<PosState>((set, get) => ({
     if (!restoredWorker) {
       localStorage.removeItem("pos_worker_id");
       localStorage.removeItem("pos_worker");
+    } else if (!opts?.savedAt && restoredWorker.permissions) {
+      // Keep the cached staff session permissions in sync whenever live
+      // bootstrap refreshes workers, so role edits apply immediately without
+      // requiring the staff member to sign out and back in.
+      const existingSession = staffSession.get();
+      if (existingSession && existingSession.workerId === restoredWorker.id) {
+        const nextRole = restoredWorker.role_name || restoredWorker.role || existingSession.role;
+        const prevPerms = (existingSession.permissions ?? []).join(",");
+        const nextPerms = restoredWorker.permissions.join(",");
+        if (prevPerms !== nextPerms || existingSession.role !== nextRole) {
+          staffSession.set({
+            ...existingSession,
+            role: nextRole,
+            permissions: restoredWorker.permissions,
+          });
+        }
+      }
     }
 
     // Restore active shift from localStorage (validated against server)
