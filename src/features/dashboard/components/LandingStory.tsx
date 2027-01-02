@@ -7,7 +7,8 @@ interface StoryCardData {
   navLabel: string;
   tag: string;
   title: string;
-  summary: string;
+  caption: string;
+  flow: readonly [string, string, string];
   theme: "ivory" | "sage" | "lilac" | "sand";
   cardAccent: "burgundy" | "forest" | "sapphire" | "teal";
   pillColor: string;
@@ -24,17 +25,17 @@ const CARDS: readonly StoryCardData[] = [
   {
     id: "story-scan",
     step: "01",
-    navLabel: "Scan & Order",
+    navLabel: "Scan",
     tag: "01 · TABLE QR",
-    title: "Scan, tap, and order in seconds",
-    summary:
-      "Guests scan the table QR, browse your live menu with zero app download, and send orders straight from their seat.",
+    title: "Scan & order in seconds",
+    caption: "Zero app download. Straight from the seat.",
+    flow: ["Scan QR", "Tap Menu", "Order Sent"],
     theme: "ivory",
     cardAccent: "burgundy",
     pillColor: "#f07418",
     phoneHeader: "TABLE 12",
     phoneSub: "Live Menu",
-    phoneRows: ["Flat White · Rs 180", "Butter Croissant · Rs 160"],
+    phoneRows: ["Flat White · Rs 180", "Croissant · Rs 160"],
     floatLabel: "Order Sent",
     floatValue: "Table 12 · Live",
     floatIcon: "✓",
@@ -43,17 +44,17 @@ const CARDS: readonly StoryCardData[] = [
   {
     id: "story-kitchen",
     step: "02",
-    navLabel: "Kitchen Sync",
+    navLabel: "Kitchen",
     tag: "02 · BAR & KITCHEN",
-    title: "Kitchen and bar stay in sync",
-    summary:
-      "Drinks route automatically to the espresso bar while food lands at the kitchen printer—every ticket split cleanly.",
+    title: "Kitchen & bar auto-split",
+    caption: "Each station prints only its own items.",
+    flow: ["1 Order", "Bar + Kitchen", "Ready ✓"],
     theme: "sage",
     cardAccent: "forest",
     pillColor: "#1fa366",
     phoneHeader: "LIVE KOT",
     phoneSub: "Auto-Routed",
-    phoneRows: ["Bar · 1× Flat White", "Kitchen · 1× Croissant"],
+    phoneRows: ["Bar · Flat White", "Kitchen · Croissant"],
     floatLabel: "Bar KOT #42",
     floatValue: "Ready to serve",
     floatIcon: "⚡",
@@ -62,17 +63,17 @@ const CARDS: readonly StoryCardData[] = [
   {
     id: "story-pay",
     step: "03",
-    navLabel: "Pay & Print",
+    navLabel: "Pay",
     tag: "03 · COUNTER POS",
-    title: "Take payment and print fast",
-    summary:
-      "Accept QR, card, or split bills in one tap while your thermal receipt prints automatically and points credit instantly.",
+    title: "Pay & print in one tap",
+    caption: "QR, cash, or split bill—receipt & points auto-fire.",
+    flow: ["QR / Split", "80mm Print", "+25 pts ★"],
     theme: "lilac",
     cardAccent: "sapphire",
     pillColor: "#2665d6",
     phoneHeader: "RS 340",
     phoneSub: "Counter POS",
-    phoneRows: ["QR Pay · Verified", "Thermal 80mm · Printed"],
+    phoneRows: ["QR Pay · Verified", "80mm · Printed"],
     floatLabel: "ZENTRO POS",
     floatValue: "Paid · +25 pts",
     floatIcon: "✓",
@@ -83,15 +84,15 @@ const CARDS: readonly StoryCardData[] = [
     step: "04",
     navLabel: "Loyalty",
     tag: "04 · DIGITAL REWARDS",
-    title: "Turn first visits into regulars",
-    summary:
-      "Every completed order punches their digital loyalty card automatically—no paper slips lost, just repeat guests.",
+    title: "Stamps that bring them back",
+    caption: "Auto-stamped every visit. Zero lost paper cards.",
+    flow: ["Every Visit", "Auto Stamp", "Free Cup"],
     theme: "sand",
     cardAccent: "teal",
     pillColor: "#e36d1f",
     phoneHeader: "8 / 8",
     phoneSub: "Zentro Loyalty",
-    phoneRows: ["Collect · Enjoy · Repeat", "Free Coffee · Unlocked"],
+    phoneRows: ["Collect · Enjoy", "Free Coffee · Ready"],
     floatLabel: "Reward Ready",
     floatValue: "Redeem at Counter",
     floatIcon: "★",
@@ -383,7 +384,7 @@ export function LandingStory() {
       <div className="zdeck-inner">
         <header className="zdeck-header">
           <span className="zdeck-eyebrow">HOW ZENTRO WORKS</span>
-          <h2 id="zdeck-heading">One order. Four effortless moments.</h2>
+          <h2 id="zdeck-heading">One order. Four steps.</h2>
           <nav className="zdeck-nav" aria-label="Order journey cards">
             {CARDS.map((card, i) => (
               <button
@@ -462,11 +463,23 @@ export function LandingStory() {
                     </div>
                   </div>
 
-                  {/* Right: Clean editorial headline & single crisp sentence */}
+                  {/* Right: Minimal headline + visual 3-step micro-infographic */}
                   <div className="zdeck-copy">
                     <span className="zdeck-step-tag">{card.tag}</span>
                     <h3>{card.title}</h3>
-                    <p>{card.summary}</p>
+                    <div className="zdeck-flow" aria-label="Step flow">
+                      {card.flow.map((node, idx) => (
+                        <Fragment key={node}>
+                          <span className="zdeck-flow-chip">{node}</span>
+                          {idx < card.flow.length - 1 && (
+                            <span className="zdeck-flow-arrow" aria-hidden="true">
+                              →
+                            </span>
+                          )}
+                        </Fragment>
+                      ))}
+                    </div>
+                    <p>{card.caption}</p>
                   </div>
                 </article>
               </Fragment>

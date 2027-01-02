@@ -57,6 +57,18 @@
 @keyframes zp-drop { from { opacity:0; transform:translateY(-8px); } }
 @keyframes zp-sway { 0%,100% { transform:rotate(-4deg); } 50% { transform:rotate(3deg) translateY(-8px); } }
 
+@media (max-width: 640px) {
+  .zp-faq { padding: 3.25rem 0; }
+  .zp-faq details { border-radius: 20px; margin-bottom: .75rem; }
+  .zp-faq summary { padding: 1rem 1.15rem; font-size: .92rem; }
+  .zp-faq details p { padding: 0 1.15rem 1.15rem; font-size: .86rem; }
+  .zp-signup { gap: 2.25rem; padding: 3.5rem 1.15rem; }
+  .zp-signup h2 { font-size: clamp(1.95rem, 8.5vw, 2.6rem); }
+  .zp-actions { flex-direction: column; }
+  .zp-actions .zp-btn { width: 100%; }
+  .zp-tent { width: 12.5rem; padding: 1.5rem 1rem; }
+}
+
 @media (prefers-reduced-motion:reduce) {
   .zp-btn, .zp-card, .zp-slot, .zp-tent, .zp-faq p, .zp-faq svg { animation:none !important; transition:none !important; }
   .zp-confetti { display:none; }

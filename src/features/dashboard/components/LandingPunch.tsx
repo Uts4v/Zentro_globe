@@ -522,10 +522,13 @@ export function LandingPunch() {
           <h2 id="pc-title">
             Get a real punch out of <span>loyalty.</span>
           </h2>
-          <p className="pc-lead">
-            Tap any cup on the card—or hit punch—to experience how guests collect stamps and unlock
-            rewards with zero paper slips.
-          </p>
+          <div className="pc-flow" aria-label="How digital punch cards work">
+            <span>1. Tap cup</span>
+            <i aria-hidden="true">→</i>
+            <span>2. Collect 8</span>
+            <i aria-hidden="true">→</i>
+            <span>3. Free reward</span>
+          </div>
 
           <div className="pc-meter" aria-live="polite">
             <div className="pc-meter-top">

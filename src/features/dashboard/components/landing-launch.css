@@ -494,13 +494,33 @@
 }
 
 @media (max-width: 980px) {
+  .zt-site #zt-launch.zlaunch {
+    padding: 52px 14px 62px;
+  }
+
   .zlaunch-inner {
     grid-template-columns: 1fr;
-    gap: 36px;
+    gap: 28px;
   }
 
   .zlaunch-right {
     order: -1;
+  }
+
+  .zlaunch-intro h2 {
+    font-size: clamp(1.9rem, 8.2vw, 2.55rem);
+  }
+
+  .zlaunch-art-frame {
+    padding: 14px 14px 14px;
+    border-radius: 26px;
+    box-shadow: 6px 6px 0 #d2e823, 0 20px 42px -26px rgba(24, 74, 27, 0.25);
+  }
+
+  .zlaunch-quest {
+    padding: 16px 16px;
+    border-radius: 22px;
+    gap: 10px;
   }
 }
 

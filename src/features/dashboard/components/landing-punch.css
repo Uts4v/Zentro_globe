@@ -68,12 +68,26 @@
   color: #d2e823;
 }
 
-.pc-lead {
-  margin: 18px 0 0;
-  max-width: 40ch;
-  font-size: clamp(0.96rem, 1.25vw, 1.06rem);
-  line-height: 1.58;
-  color: rgba(255, 236, 255, 0.82);
+.pc-flow {
+  margin-top: 18px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-flow span {
+  padding: 7px 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff6ff;
+  font: 800 0.74rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+}
+
+.pc-flow i {
+  font-style: normal;
+  color: #d2e823;
+  font-weight: 900;
 }
 
 .pc-meter {
@@ -1144,7 +1158,7 @@
 @media (max-width: 980px) {
   .pc-layout {
     grid-template-columns: 1fr;
-    gap: 36px;
+    gap: 28px;
   }
 
   .pc-copy {
@@ -1152,48 +1166,109 @@
     text-align: center;
   }
 
-  .pc-lead {
-    margin-inline: auto;
+  .pc-flow {
+    justify-content: center;
   }
 
   .pc-stage {
-    padding-top: 64px;
+    padding-top: 52px;
   }
 }
 
 @media (max-width: 640px) {
+  .pc,
+  .zt-site section.pc {
+    padding: 52px 14px 62px;
+  }
+
+  .pc-copy h2 {
+    font-size: clamp(1.9rem, 8.2vw, 2.5rem);
+  }
+
+  .pc-flow {
+    gap: 5px;
+  }
+
+  .pc-flow span {
+    padding: 6px 10px;
+    font-size: 0.7rem;
+  }
+
+  .pc-meter {
+    margin-top: 18px;
+  }
+
+  .pc-controls {
+    margin-top: 20px;
+  }
+
+  .zt-site .pc-cta,
+  .pc-cta {
+    min-height: 48px;
+    padding: 0 24px;
+    font-size: 0.9rem;
+  }
+
+  .pc-stage {
+    padding: 46px 4px 12px;
+  }
+
   .pc-stack {
-    width: 96%;
-    margin-top: 16px;
-    transform: rotate(-2.5deg);
+    width: 100%;
+    margin-top: 8px;
+    transform: rotate(-1.5deg);
+  }
+
+  .pc-card {
+    padding: 18px 16px 18px;
+    border-radius: 18px;
+  }
+
+  .pc-foil-frame {
+    inset: 6px;
+    border-radius: 12px;
+  }
+
+  .pc-card-head {
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+
+  .pc-card-head b {
+    font-size: 1.25rem;
+  }
+
+  .pc-card-tagline span:not(.pc-count-pill),
+  .pc-card-tagline i {
+    display: none;
   }
 
   .pc-mascot {
-    left: 16px;
-    top: -62px;
-    width: 92px;
-    height: 88px;
+    left: 12px;
+    top: -48px;
+    width: 74px;
+    height: 70px;
   }
 
   .pc-mascot-hand {
-    left: 102px;
-    top: -10px;
-    width: 38px;
+    left: 84px;
+    top: -9px;
+    width: 32px;
   }
 
   .pc-cloche {
-    right: -16px;
-    top: -68px;
-    width: 118px;
+    right: -4px;
+    top: -50px;
+    width: 92px;
   }
 
   .pc-card-body {
-    grid-template-columns: minmax(0, 1fr) 74px;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) 68px;
+    gap: 8px;
   }
 
-  .pc-star {
-    display: none;
+  .pc-grid {
+    gap: 7px;
   }
 }
 

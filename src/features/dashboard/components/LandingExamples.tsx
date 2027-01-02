@@ -20,7 +20,7 @@ interface VenueShift {
   time: string;
   shiftLabel: string;
   title: string;
-  summary: string;
+  flow: readonly [string, string, string];
   orderMeta: string;
   outcomeBadge: string;
   outcomeText: string;
@@ -31,14 +31,13 @@ const SERVICES: readonly VenueShift[] = [
   {
     id: "cafe",
     venue: "Café",
-    time: "08:15 AM",
+    time: "08:15",
     shiftLabel: "Morning rush",
-    title: "The takeaway queue moves itself.",
-    summary:
-      "Cashiers ring up back-to-back orders in seconds while espresso bar and pastry kitchen work from separate live tickets.",
-    orderMeta: "Takeaway · Order #018",
+    title: "Fast takeaway flow.",
+    flow: ["Counter POS", "Bar + Bakery KOT", "Voucher Redeem"],
+    orderMeta: "Takeaway · #018",
     outcomeBadge: "Loyalty redeemed",
-    outcomeText: "Saved coffee voucher applied at pickup",
+    outcomeText: "Coffee voucher scanned at pickup",
     tickets: [
       {
         station: "Espresso Bar",
@@ -46,18 +45,18 @@ const SERVICES: readonly VenueShift[] = [
         code: "BAR · #018",
         eta: "2 min",
         items: [
-          { qty: "2×", name: "Flat White", note: "Oat milk · Extra hot" },
-          { qty: "1×", name: "Iced Americano", note: "Less ice · Takeaway" },
+          { qty: "2×", name: "Flat White", note: "Oat · Hot" },
+          { qty: "1×", name: "Iced Americano", note: "Takeaway" },
         ],
       },
       {
-        station: "Bakery Counter",
+        station: "Bakery",
         accent: "kitchen",
         code: "KIT · #018",
         eta: "3 min",
         items: [
-          { qty: "1×", name: "Toasted Brioche Bun", note: "Warmed · Butter on side" },
-          { qty: "1×", name: "Almond Croissant", note: "Paper bag" },
+          { qty: "1×", name: "Brioche Bun", note: "Toasted" },
+          { qty: "1×", name: "Croissant", note: "Warm bag" },
         ],
       },
     ],
@@ -65,14 +64,13 @@ const SERVICES: readonly VenueShift[] = [
   {
     id: "restaurant",
     venue: "Restaurant",
-    time: "12:40 PM",
+    time: "12:40",
     shiftLabel: "Lunch service",
-    title: "Table eight orders without waiting.",
-    summary:
-      "Guests browse the table QR menu on their phones—food routes straight to kitchen, drinks to bar, with live order status.",
-    orderMeta: "Dine-in · Table 08",
+    title: "Table QR to kitchen.",
+    flow: ["Table 08 QR", "Auto-Split KOT", "1-Tap GST Bill"],
+    orderMeta: "Dine-in · T08",
     outcomeBadge: "Instant bill print",
-    outcomeText: "Split GST receipt printed in 1 tap",
+    outcomeText: "Split GST receipt printed",
     tickets: [
       {
         station: "Main Kitchen",
@@ -80,8 +78,8 @@ const SERVICES: readonly VenueShift[] = [
         code: "KIT · T08",
         eta: "8 min",
         items: [
-          { qty: "2×", name: "Steamed Buff Momo", note: "Spicy achar · Serve hot" },
-          { qty: "1×", name: "Crispy Chilli Potato", note: "Starter · First out" },
+          { qty: "2×", name: "Steamed Momo", note: "Spicy achar" },
+          { qty: "1×", name: "Chilli Potato", note: "Starter" },
         ],
       },
       {
@@ -90,8 +88,8 @@ const SERVICES: readonly VenueShift[] = [
         code: "BAR · T08",
         eta: "2 min",
         items: [
-          { qty: "1×", name: "Iced Hibiscus Tea", note: "Fresh mint · Tall glass" },
-          { qty: "1×", name: "Fresh Lime Soda", note: "Sweet & salted" },
+          { qty: "1×", name: "Hibiscus Tea", note: "Iced · Mint" },
+          { qty: "1×", name: "Lime Soda", note: "Sweet & salt" },
         ],
       },
     ],
@@ -99,14 +97,13 @@ const SERVICES: readonly VenueShift[] = [
   {
     id: "bar",
     venue: "Bar",
-    time: "07:30 PM",
-    shiftLabel: "Evening service",
-    title: "Drinks pour while plates fire.",
-    summary:
-      "Groups add rounds and sharing plates to one open tab. Bartenders pour immediately while the kitchen sees only its own items.",
-    orderMeta: "Open Tab · Table 12",
-    outcomeBadge: "Live shift analytics",
-    outcomeText: "Peak hour & top-selling drinks tracked",
+    time: "19:30",
+    shiftLabel: "Evening rush",
+    title: "Open tabs, synced stations.",
+    flow: ["Add Rounds", "Pour + Grill", "Live Sales Sync"],
+    orderMeta: "Open Tab · T12",
+    outcomeBadge: "Shift analytics",
+    outcomeText: "Top-selling drinks tracked live",
     tickets: [
       {
         station: "Cocktail Bar",
@@ -114,8 +111,8 @@ const SERVICES: readonly VenueShift[] = [
         code: "BAR · T12",
         eta: "3 min",
         items: [
-          { qty: "2×", name: "Ginger Citrus Spritz", note: "Crushed ice · Lime wheel" },
-          { qty: "1×", name: "Smoked Old Fashioned", note: "Large cube" },
+          { qty: "2×", name: "Ginger Spritz", note: "Crushed ice" },
+          { qty: "1×", name: "Old Fashioned", note: "Smoked" },
         ],
       },
       {
@@ -124,8 +121,8 @@ const SERVICES: readonly VenueShift[] = [
         code: "KIT · T12",
         eta: "10 min",
         items: [
-          { qty: "1×", name: "Loaded Sharing Platter", note: "4 dips · Extra napkins" },
-          { qty: "1×", name: "Truffle Fries", note: "Parmesan dust" },
+          { qty: "1×", name: "Sharing Platter", note: "4 dips" },
+          { qty: "1×", name: "Truffle Fries", note: "Parmesan" },
         ],
       },
     ],
@@ -133,9 +130,9 @@ const SERVICES: readonly VenueShift[] = [
 ];
 
 const STAGES = [
-  { id: 0, label: "1. Order fired", status: "NEW" },
-  { id: 1, label: "2. Stations prepping", status: "PREPARING" },
-  { id: 2, label: "3. Ready & billed", status: "READY ✓" },
+  { id: 0, label: "1. Fired", status: "NEW" },
+  { id: 1, label: "2. Prepping", status: "PREPPING" },
+  { id: 2, label: "3. Ready", status: "READY ✓" },
 ] as const;
 
 function VenueIcon({ id }: { id: VenueShift["id"] }) {
@@ -161,11 +158,9 @@ export function VenueExamples() {
         <Reveal>
           <div className="zshift-top">
             <div>
-              <span className="zshift-eyebrow">01 / LIVE SHIFT PREVIEW</span>
+              <span className="zshift-eyebrow">01 / LIVE SHIFT</span>
               <h2 className="zshift-heading" id="zt-venues-title">
-                What does a shift look like
-                <br />
-                at your place?
+                Built for every shift.
               </h2>
             </div>
 
@@ -204,7 +199,18 @@ export function VenueExamples() {
             </div>
 
             <h3>{service.title}</h3>
-            <p className="zshift-summary">{service.summary}</p>
+
+            {/* Compact 3-node visual shift infographic */}
+            <div className="zshift-infographic" aria-label="Shift workflow">
+              {service.flow.map((node, idx) => (
+                <span key={node} className="zshift-info-wrap">
+                  <span className="zshift-info-chip">{node}</span>
+                  {idx < service.flow.length - 1 && (
+                    <i className="zshift-info-arrow" aria-hidden="true">→</i>
+                  )}
+                </span>
+              ))}
+            </div>
 
             {/* Interactive 3-step order progress control */}
             <div className="zshift-flow" role="group" aria-label="Order progress step">
@@ -302,7 +308,7 @@ const REWARDS = [
     title: "Buy 1 flat white, get one free",
     code: "BAX3-A9E8T",
     tone: "gold",
-    use: "Give regulars an instant reason to bring a friend along for morning coffee.",
+    use: "Bring a friend · 1-scan redeem",
   },
   {
     id: "birthday",
@@ -311,7 +317,7 @@ const REWARDS = [
     title: "A complimentary pastry on us",
     code: "BDAY-77K2Q",
     tone: "berry",
-    use: "Automatically unlock a one-time birthday treat guests keep right in their wallet.",
+    use: "Auto-unlocked on guest birthdays",
   },
   {
     id: "member",
@@ -320,15 +326,15 @@ const REWARDS = [
     title: "10% off your weekday lunch",
     code: "VIP10-M4R9",
     tone: "emerald",
-    use: "Reward loyal members with repeatable counter perks verified with a single scan.",
+    use: "Saved right in guest wallet",
   },
 ] as const;
 
 const OFFER_PERKS = [
-  "Buy one, get one free",
-  "% and flat bill discounts",
-  "Automatic birthday treats",
-  "One-time anti-fraud QR",
+  "Buy 1 Get 1",
+  "% & Flat Off",
+  "Birthday Treats",
+  "1-Time Anti-Fraud QR",
 ] as const;
 
 function RewardWalletDeck() {
@@ -458,11 +464,14 @@ export function LandingOffers() {
       <div className="zoffers-inner">
         <Reveal className="zoffers-copy">
           <span className="zoffers-eyebrow">04 / LOYALTY &amp; OFFERS</span>
-          <h2 id="zoffers-heading">Offers your guests will actually use.</h2>
-          <p className="zoffers-lead">
-            Create a voucher in a few taps. Guests keep it in their wallet, flash the QR at your
-            counter, and your staff verify it once—zero paper slips or duplicate claims.
-          </p>
+          <h2 id="zoffers-heading">Offers guests actually use.</h2>
+          <div className="zoffers-flow" aria-label="How vouchers work">
+            <span>Create in 3 taps</span>
+            <i aria-hidden="true">→</i>
+            <span>Save to wallet</span>
+            <i aria-hidden="true">→</i>
+            <span>1-scan redeem</span>
+          </div>
 
           <ul className="zoffers-perks">
             {OFFER_PERKS.map((perk) => (

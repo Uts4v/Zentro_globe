@@ -34,19 +34,19 @@ export function LandingShowcase() {
 
       <div className="zh-copy">
         <h1>Every order brings them back</h1>
-        <p>Take orders at your counter and reward returning guests, all from one app.</p>
+        <p>POS, split KOTs &amp; guest loyalty in one app.</p>
         <div className="zh-row">
           <Link className="zt-button zh-dark" to="/auth/merchant/signup" search={{ redirect: undefined }}>
-            Launch your store free
+            Launch free
           </Link>
           <Link className="zt-button zh-light" to="/auth/merchant/login" search={{ redirect: undefined }}>
             Merchant sign in
           </Link>
         </div>
         <ul className="zh-row zh-proof">
-          <li>No guest app needed</li>
-          <li>Billing works offline</li>
-          <li>Kitchen and bar tickets split</li>
+          <li>No guest app</li>
+          <li>Offline POS</li>
+          <li>Split KOT</li>
         </ul>
       </div>
 
@@ -94,7 +94,7 @@ export function LandingShowcase() {
           >
             {silver ? "Start demo again" : "Add a demo order"}
           </button>
-          <p aria-live="polite">Demo with sample data. Add orders to reach Silver.</p>
+          <p aria-live="polite">Tap to test · reach Silver</p>
         </div>
       </div>
     </section>

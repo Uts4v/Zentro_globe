@@ -184,20 +184,48 @@
 }
 
 .zwb-chapter h3 {
-  margin: 14px 0 0;
-  font-size: clamp(1.32rem, 2.15vw, 1.82rem);
+  margin: 12px 0 0;
+  font-size: clamp(1.3rem, 2.1vw, 1.78rem);
   font-weight: 850;
   letter-spacing: -0.035em;
   line-height: 1.12;
   color: var(--zwb-ink);
 }
 
-.zwb-chapter p {
-  margin: 12px 0 0;
-  font-size: 0.92rem;
-  line-height: 1.62;
-  color: var(--zwb-muted);
-  max-width: 44ch;
+.zwb-ch-flow {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zwb-ch-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zwb-ch-step span {
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--zwb-ink);
+  font: 700 0.72rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+}
+
+.zt-site #features.zwb[data-chapter="2"] .zwb-ch-step span {
+  background: rgba(30, 68, 20, 0.1);
+}
+
+.zwb-ch-step i {
+  font-style: normal;
+  font-weight: 900;
+  opacity: 0.6;
+}
+
+.zwb-mobile-active {
+  display: none;
 }
 
 /* Right Column: Sticky Sculptural Product Stage */
@@ -1018,28 +1046,68 @@
 
 /* Responsive */
 @media (max-width: 980px) {
+  .zt-site #features.zwb {
+    padding: 54px 14px 64px;
+  }
+
   .zwb-head-grid,
   .zwb-workbench {
     grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .zwb-workbench {
+    margin-top: 28px;
+  }
+
+  /* On mobile/tablet, hide the tall 4-chapter stack and drive the live stage via its built-in top tabs */
+  .zwb-chapters {
+    display: none;
   }
 
   .zwb-stage-col {
     position: relative;
     top: 0;
-    order: -1;
   }
 
-  .zwb-chapter {
-    opacity: 0.72;
-    padding: 22px 0 22px 18px;
+  .zwb-mobile-active {
+    display: block;
+    margin-bottom: 14px;
+  }
+
+  .zwb-mobile-kicker {
+    display: inline-block;
+    font: 800 0.66rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--zwb-accent);
+  }
+
+  .zwb-mobile-active h3 {
+    margin: 6px 0 0;
+    font-size: clamp(1.4rem, 6vw, 1.85rem);
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+    color: var(--zwb-ink);
   }
 
   .zwb-essentials {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 }
 
 @media (max-width: 640px) {
+  .zwb-head-grid h2 {
+    font-size: clamp(1.9rem, 8.2vw, 2.55rem);
+  }
+
+  .zwb-stage-dots button {
+    padding: 11px 6px;
+    font-size: 0.66rem;
+  }
+
   .zwb-dot-label {
     display: none;
   }
@@ -1051,6 +1119,7 @@
   .zwb-layer {
     position: relative;
     display: none;
+    padding: 16px;
   }
 
   .zwb-layer[data-show="true"] {
@@ -1058,9 +1127,28 @@
   }
 
   .zwb-menu-split,
-  .zwb-rail-tickets,
-  .zwb-essentials {
+  .zwb-rail-tickets {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .zwb-essential {
+    padding: 16px 14px;
+    border-radius: 20px;
+  }
+
+  .zwb-essential h3 {
+    margin-top: 12px;
+    font-size: 0.94rem;
+  }
+
+  .zwb-essential p {
+    font-size: 0.74rem;
+    line-height: 1.35;
+  }
+
+  .zwb-ledger-grid {
+    margin-top: 38px;
   }
 }
 

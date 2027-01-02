@@ -490,31 +490,97 @@
 }
 
 .zdeck-copy p {
-  margin: 18px 0 0;
-  max-width: 40ch;
-  font-size: clamp(0.98rem, 1.3vw, 1.1rem);
-  line-height: 1.55;
+  margin: 14px 0 0;
+  max-width: 34ch;
+  font-size: clamp(0.9rem, 1.15vw, 1rem);
+  font-weight: 600;
+  line-height: 1.45;
   opacity: 0.78;
 }
 
-/* Responsive mobile layout: clean single-column stacked cards */
+/* Visual 3-node micro-infographic flow */
+.zdeck-flow {
+  margin-top: 20px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zdeck-flow-chip {
+  padding: 7px 13px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.09);
+  font: 800 0.74rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.zdeck-theme-lilac .zdeck-flow-chip,
+.zdeck-theme-sand .zdeck-flow-chip {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.zdeck-flow-arrow {
+  font: 800 0.8rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  opacity: 0.55;
+}
+
+/* Responsive mobile layout: compact, thumb-friendly overlapping cards */
 @media (max-width: 860px) {
+  .zdeck {
+    padding: 44px 12px 56px;
+  }
+
+  .zdeck-header {
+    margin-bottom: 24px;
+  }
+
+  .zdeck-header h2 {
+    margin: 10px 0 16px;
+    font-size: clamp(1.75rem, 7.6vw, 2.3rem);
+  }
+
+  .zdeck-nav {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 5px;
+    gap: 4px;
+  }
+
+  .zdeck-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .zdeck-nav-pill {
+    padding: 7px 11px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .zdeck-sentinel {
+    margin-top: 22px;
+  }
+
   .zdeck-card {
-    top: calc(74px + var(--zdeck-i, 0) * 12px);
+    top: calc(68px + var(--zdeck-i, 0) * 10px);
     grid-template-columns: 1fr;
     min-height: auto;
-    gap: 24px;
-    padding: 28px 22px 32px;
-    border-radius: 28px;
+    gap: 14px;
+    padding: 22px 18px 24px;
+    border-radius: 26px;
   }
 
   .zdeck-visual {
-    min-height: 310px;
+    min-height: 248px;
   }
 
   .zdeck-stage {
-    transform: scale(0.84);
-    height: 330px;
+    transform: scale(0.72);
+    transform-origin: center;
+    height: 256px;
+    width: 300px;
   }
 
   .zdeck-copy {
@@ -522,8 +588,29 @@
     margin: 0 auto;
   }
 
+  .zdeck-step-tag {
+    margin-bottom: 8px;
+    font-size: 0.66rem;
+  }
+
+  .zdeck-copy h3 {
+    font-size: clamp(1.55rem, 6.8vw, 2rem);
+  }
+
+  .zdeck-flow {
+    margin-top: 12px;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .zdeck-flow-chip {
+    padding: 6px 10px;
+    font-size: 0.7rem;
+  }
+
   .zdeck-copy p {
-    margin-inline: auto;
+    margin: 10px auto 0;
+    font-size: 0.84rem;
   }
 }
 

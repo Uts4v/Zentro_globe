@@ -162,12 +162,35 @@
   text-wrap: balance;
 }
 
-.zshift-summary {
-  margin: 16px 0 0;
-  max-width: 42ch;
-  font-size: clamp(0.96rem, 1.25vw, 1.06rem);
-  line-height: 1.58;
-  opacity: 0.8;
+.zshift-infographic {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zshift-info-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zshift-info-chip {
+  padding: 6px 11px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.09);
+  font: 800 0.74rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+}
+
+.zshift-mode-bar .zshift-info-chip {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.zshift-info-arrow {
+  font-style: normal;
+  font-weight: 900;
+  opacity: 0.55;
 }
 
 /* Interactive 3-step stage selector */
@@ -564,9 +587,69 @@
 }
 
 @media (max-width: 600px) {
+  .zt-site #zt-venues.zshift {
+    padding: 50px 14px 58px;
+  }
+
+  .zshift-top {
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .zshift-heading {
+    font-size: clamp(1.85rem, 8.2vw, 2.4rem);
+  }
+
+  .zshift-switcher {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .zshift-tab {
+    justify-content: center;
+    padding: 9px 6px;
+    font-size: 0.76rem;
+    gap: 5px;
+  }
+
+  .zshift-board {
+    padding: 20px 16px 22px;
+    border-radius: 26px;
+    gap: 22px;
+  }
+
+  .zshift-copy h3 {
+    font-size: clamp(1.55rem, 6.8vw, 1.95rem);
+  }
+
+  .zshift-flow {
+    margin-top: 16px;
+    gap: 6px;
+  }
+
+  .zshift-stage-btn {
+    padding: 8px 11px;
+    font-size: 0.72rem;
+  }
+
+  .zshift-meta-strip {
+    margin-top: 14px;
+    gap: 12px;
+    font-size: 0.72rem;
+  }
+
   .zshift-tickets-stack {
     grid-template-columns: 1fr;
+    gap: 12px;
     padding-bottom: 0;
+  }
+
+  .zshift-kot {
+    padding: 15px 14px;
+    border-radius: 18px;
   }
 
   .zshift-kot-primary,
@@ -577,7 +660,8 @@
   .zshift-outcome {
     position: static;
     transform: none;
-    margin-top: 4px;
+    margin-top: 2px;
+    padding: 10px 14px;
   }
 
   .zshift-tab-time {

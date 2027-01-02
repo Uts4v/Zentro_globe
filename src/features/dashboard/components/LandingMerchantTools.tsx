@@ -20,7 +20,7 @@ interface ChapterItem {
   num: string;
   kicker: string;
   title: string;
-  body: string;
+  flow: readonly [string, string, string];
   stat: string;
 }
 
@@ -28,34 +28,34 @@ const CHAPTERS: readonly ChapterItem[] = [
   {
     id: "scanner",
     num: "01",
-    kicker: "Menu digitization",
-    title: "Photograph your printed menu. Go live in a minute.",
-    body: "Point your phone at an existing paper menu. Zentro reads dishes, variants, categories, and prices directly into tactile POS tiles—zero manual typing.",
-    stat: "Avg setup · 48 sec",
+    kicker: "Menu AI",
+    title: "Snap your paper menu. Go live.",
+    flow: ["Photo", "AI Extract", "Live POS"],
+    stat: "48 sec setup",
   },
   {
     id: "voice",
     num: "02",
-    kicker: "Counter callouts",
-    title: "Every incoming order speaks itself aloud.",
-    body: "When a table QR order lands during rush hour, your counter announces table number and items clearly so baristas and cashiers stay eyes-up on guests.",
-    stat: "Zero missed tickets",
+    kicker: "Voice alerts",
+    title: "Hear every incoming table order.",
+    flow: ["QR Order", "Voice Callout", "Zero Miss"],
+    stat: "Hands-free",
   },
   {
     id: "kot",
     num: "03",
-    kicker: "Station-split KOTs",
-    title: "One guest order splits cleanly across printers.",
-    body: "Espresso shots route to the bar rail while hot plates fire at the kitchen pass. Each station only sees what it needs to prepare.",
-    stat: "Bar + Kitchen sync",
+    kicker: "Split KOT",
+    title: "Auto-split bar & kitchen tickets.",
+    flow: ["1 Check", "Bar + Kitchen", "Auto-Cut"],
+    stat: "2 stations",
   },
   {
     id: "ledger",
     num: "04",
-    kicker: "Shift close & ledger",
-    title: "Close your register with numbers already reconciled.",
-    body: "Watch net sales, peak hours, top-selling dishes, and post-discount GST totals update continuously—ready to export the second you lock up.",
-    stat: "Live GST & CSV",
+    kicker: "Daily close",
+    title: "Sales & GST ready at close.",
+    flow: ["Live Sales", "GST Auto", "1-Tap CSV"],
+    stat: "Reconciled",
   },
 ];
 
@@ -96,42 +96,42 @@ const LEDGER_DAYS = [
   { day: "Sun", sales: 37400, label: "Rs 37.4k", orders: 126, pct: 81 },
 ] as const;
 
-const ESSENTIALS: readonly { num: string; icon: LucideIcon; title: string; desc: string }[] = [
+const ESSENTIALS: readonly { num: string; icon: LucideIcon; title: string; spec: string }[] = [
   {
     num: "01",
     icon: Receipt,
-    title: "Counter POS terminal",
-    desc: "Fast dine-in, takeaway, table transfers, and split payments in two taps.",
+    title: "Counter POS",
+    spec: "Dine-in · Takeaway · Split",
   },
   {
     num: "02",
     icon: Printer,
-    title: "Silent thermal printing",
-    desc: "Direct 80mm USB and LAN receipt printing on macOS and Windows.",
+    title: "Thermal Print",
+    spec: "80mm USB & LAN · Auto-cut",
   },
   {
     num: "03",
     icon: WifiOff,
-    title: "Offline-first resilience",
-    desc: "Keep billing cleanly if Wi-Fi drops; orders sync the moment signal returns.",
+    title: "Offline POS",
+    spec: "Bill offline · Auto sync",
   },
   {
     num: "04",
     icon: Boxes,
-    title: "Ingredient & stock alerts",
-    desc: "Live inventory counts with low-stock warnings before dinner rush hits.",
+    title: "Live Stock",
+    spec: "Real-time counts · Low alerts",
   },
   {
     num: "05",
     icon: Users,
-    title: "Staff logins & roles",
-    desc: "Separate permissions for managers, cashiers, waiters, and kitchen crew.",
+    title: "Staff Roles",
+    spec: "Cashier · Waiter · Kitchen",
   },
   {
     num: "06",
     icon: Tag,
-    title: "Built-in offers & loyalty",
-    desc: "Launch BOGO deals, digital punch cards, and birthday vouchers natively.",
+    title: "Vouchers",
+    spec: "BOGO · % Off · Birthdays",
   },
 ];
 
@@ -463,8 +463,7 @@ export function LandingMerchantTools() {
               kitchen and bar need.
             </h2>
             <p className="zwb-lead">
-              One quiet, fast operating system replaces disconnected billing software, paper KOT
-              pads, stock spreadsheets, and third-party stamp apps.
+              One fast OS for counter, kitchen, bar &amp; loyalty.
             </p>
           </div>
         </header>
@@ -491,13 +490,26 @@ export function LandingMerchantTools() {
                     <span className="zwb-chapter-stat">{ch.stat}</span>
                   </div>
                   <h3>{ch.title}</h3>
-                  <p>{ch.body}</p>
+                  <div className="zwb-ch-flow" aria-label="Workflow">
+                    {ch.flow.map((step, idx) => (
+                      <span key={step} className="zwb-ch-step">
+                        <span>{step}</span>
+                        {idx < ch.flow.length - 1 && <i aria-hidden="true">→</i>}
+                      </span>
+                    ))}
+                  </div>
                 </article>
               );
             })}
           </div>
 
           <div className="zwb-stage-col">
+            <div className="zwb-mobile-active">
+              <span className="zwb-mobile-kicker">
+                {CHAPTERS[active].num} · {CHAPTERS[active].kicker}
+              </span>
+              <h3>{CHAPTERS[active].title}</h3>
+            </div>
             <div className="zwb-stage-frame">
               <div className="zwb-stage-dots" role="tablist" aria-label="Merchant platform previews">
                 {CHAPTERS.map((ch, i) => (
@@ -539,7 +551,7 @@ export function LandingMerchantTools() {
             <span>INCLUDED IN ONE PLAN</span>
           </div>
           <div className="zwb-essentials">
-            {ESSENTIALS.map(({ num, icon: Icon, title, desc }) => (
+            {ESSENTIALS.map(({ num, icon: Icon, title, spec }) => (
               <article key={title} className="zwb-essential">
                 <div className="zwb-essential-top">
                   <span className="zwb-essential-num">{num}</span>
@@ -551,7 +563,7 @@ export function LandingMerchantTools() {
                   {title}
                   <ArrowUpRight className="zwb-essential-arrow h-4 w-4" aria-hidden="true" />
                 </h3>
-                <p>{desc}</p>
+                <p>{spec}</p>
               </article>
             ))}
           </div>

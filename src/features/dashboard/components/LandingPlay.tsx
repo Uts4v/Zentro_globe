@@ -13,8 +13,8 @@ const LAUNCH_STEPS = [
     tone: "lilac",
     icon: ScanLine,
     stampLabel: "Menu",
-    title: "Check the menu",
-    body: "Photograph your printed menu. Review items Zentro reads, then confirm prices, sizes, and add-ons.",
+    title: "Scan your menu",
+    body: "Photo → confirm items, prices & add-ons.",
   },
   {
     num: "02",
@@ -23,7 +23,7 @@ const LAUNCH_STEPS = [
     icon: ChefHat,
     stampLabel: "Order",
     title: "Run a test order",
-    body: "Scan a table QR for one drink and one dish. Watch bar and kitchen tickets split cleanly from received to ready.",
+    body: "Scan table QR → verify bar & kitchen split.",
   },
   {
     num: "03",
@@ -31,17 +31,17 @@ const LAUNCH_STEPS = [
     tone: "butter",
     icon: Gift,
     stampLabel: "Reward",
-    title: "Try the return visit",
-    body: "Pick a reward your staff can explain in one line. Open the guest wallet voucher and scan it once at the counter.",
+    title: "Test one reward",
+    body: "Open wallet voucher → scan once at counter.",
   },
 ] as const;
 
 const MERCHANT_FAQ = [
-  ["Do guests need an account to order?", "Guests can scan the table QR code and open the menu in their browser without signing in. They can join the loyalty program if they want to earn points and keep rewards."],
-  ["What happens if the internet drops during a shift?", "The counter POS can keep billing offline and sync when the connection returns. For an offline shift, plan around counter billing. Live guest order updates depend on connectivity."],
-  ["Can one table send items to both the kitchen and bar?", "Yes. Zentro splits an order into kitchen and bar tickets. A toastie goes to the kitchen and a flat white goes to the bar, even when the guest orders both together."],
-  ["How does a cashier redeem a reward?", "The guest opens their voucher and presents its QR code or one-time code. Staff confirm redemption at the counter. The same voucher cannot be redeemed twice."],
-  ["What can I review after closing?", "Store reports show sales, best sellers, and busy hours. Check which items moved during the rush and use that information when planning the next shift."],
+  ["Do guests need an account to order?", "No—guests scan the table QR and order in their browser. Accounts are optional for earning rewards."],
+  ["What if Wi-Fi drops mid-shift?", "Counter POS keeps billing offline and syncs automatically once the connection returns."],
+  ["Can one order split to kitchen and bar?", "Yes—drinks route to the bar printer and food routes to kitchen automatically."],
+  ["How are rewards redeemed safely?", "Guests show a one-time QR code; staff confirm once so it can never be reused."],
+  ["What reports are ready at close?", "Net sales, post-discount GST, top sellers, and peak hours—ready in one tap."],
 ] as const;
 
 /** Custom minimalist monoline editorial illustration: barista pouring coffee & colleague sipping. */
@@ -150,7 +150,7 @@ export function LaunchGuide() {
               first service
             </h2>
             <p className="zlaunch-lead">
-              Run three quick drills with your team—then open the doors to guests ready to sip, scan, and return.
+              3 quick drills · 7 minutes to launch.
             </p>
             <div className="zlaunch-meter">
               <div className="zlaunch-meter-track" aria-hidden="true">

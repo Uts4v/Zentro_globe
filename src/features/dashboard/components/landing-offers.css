@@ -43,12 +43,26 @@
   text-wrap: balance;
 }
 
-.zoffers-lead {
-  margin: 18px 0 0;
-  max-width: 44ch;
-  font-size: clamp(0.96rem, 1.25vw, 1.06rem);
-  line-height: 1.6;
-  color: rgba(80, 34, 116, 0.84);
+.zoffers-flow {
+  margin-top: 18px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoffers-flow span {
+  padding: 7px 12px;
+  border-radius: 99px;
+  background: rgba(80, 34, 116, 0.12);
+  color: #502274;
+  font: 800 0.74rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+}
+
+.zoffers-flow i {
+  font-style: normal;
+  font-weight: 900;
+  opacity: 0.55;
 }
 
 .zoffers-perks {
@@ -498,20 +512,75 @@
 }
 
 @media (max-width: 540px) {
+  .zt-site #zt-offers.zoffers {
+    padding: 52px 14px 62px;
+  }
+
+  .zoffers-copy h2 {
+    font-size: clamp(1.9rem, 8.2vw, 2.5rem);
+  }
+
   .zoffers-perks {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .zoffers-perks li {
+    padding: 10px 10px;
+    font-size: 0.75rem;
+    gap: 7px;
+  }
+
+  .zoffers-actions {
+    margin-top: 20px;
+  }
+
+  .zoffers-btn-primary,
+  .zoffers-btn-secondary {
+    min-height: 46px;
+    padding: 0 18px;
+    font-size: 0.82rem;
+  }
+
+  .zoffers-tabs {
+    margin-bottom: 42px;
+  }
+
+  .zoffers-tab {
+    padding: 8px 11px;
+    font-size: 0.74rem;
+  }
+
+  .zoffers-deck {
+    min-height: 244px;
   }
 
   .zoffers-pass {
-    grid-template-columns: minmax(0, 1fr) 112px;
+    grid-template-columns: minmax(0, 1fr) 104px;
   }
 
+  .zoffers-pass-main {
+    padding: 15px 14px;
+  }
+
+  .zoffers-pass-title {
+    margin: 12px 0 10px;
+    font-size: 1.2rem;
+  }
+
+  .zoffers-qr-box {
+    width: 68px;
+    height: 68px;
+  }
+
+  /* Keep fanned passes strictly centered on narrow phones so they never clip right edge */
   .zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="1"] {
-    transform: translate3d(8px, -20px, 0) rotate(2deg) scale(0.96);
+    transform: translate3d(0, -18px, 0) rotate(1.5deg) scale(0.95);
   }
 
   .zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="2"] {
-    transform: translate3d(16px, -38px, 0) rotate(4deg) scale(0.92);
+    transform: translate3d(0, -34px, 0) rotate(-1.5deg) scale(0.9);
   }
 }
 
