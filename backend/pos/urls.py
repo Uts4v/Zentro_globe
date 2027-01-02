@@ -146,7 +146,9 @@ urlpatterns = [
     path("schedules/create/", views.create_schedule, name="pos-schedule-create"),
     path("schedules/<int:schedule_id>/delete/", views.delete_schedule, name="pos-schedule-delete"),
 
-    # Loyalty redemption at the counter
+    # Loyalty at the counter (check cards, give punches, confirm redemptions)
+    path("loyalty/customers/<int:customer_id>/cards/", views.pos_customer_loyalty_cards, name="pos-loyalty-customer-cards"),
+    path("loyalty/punch-cards/punch/", views.give_loyalty_punch, name="pos-loyalty-punch-card-punch"),
     path("loyalty/punch-cards/confirm/", views.redeem_punch_card, name="pos-loyalty-punch-card-confirm"),
     path("loyalty/rewards/confirm/", views.redeem_reward, name="pos-loyalty-reward-confirm"),
     path("loyalty/transactions/", views.loyalty_transactions, name="pos-loyalty-transactions"),

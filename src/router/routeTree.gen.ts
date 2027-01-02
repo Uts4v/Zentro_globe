@@ -39,6 +39,7 @@ import { Route as PosScheduleRouteImport } from './routes/pos.schedule'
 import { Route as PosReportsRouteImport } from './routes/pos.reports'
 import { Route as PosPreparationRouteImport } from './routes/pos.preparation'
 import { Route as PosOrdersRouteImport } from './routes/pos.orders'
+import { Route as PosLoyaltyRouteImport } from './routes/pos.loyalty'
 import { Route as PosConflictsRouteImport } from './routes/pos.conflicts'
 import { Route as PosCashMovementsRouteImport } from './routes/pos.cash-movements'
 import { Route as PosAccountsRouteImport } from './routes/pos.accounts'
@@ -238,6 +239,11 @@ const PosPreparationRoute = PosPreparationRouteImport.update({
 const PosOrdersRoute = PosOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosLoyaltyRoute = PosLoyaltyRouteImport.update({
+  id: '/loyalty',
+  path: '/loyalty',
   getParentRoute: () => PosRoute,
 } as any)
 const PosConflictsRoute = PosConflictsRouteImport.update({
@@ -549,6 +555,7 @@ export interface FileRoutesByFullPath {
   '/pos/accounts': typeof PosAccountsRoute
   '/pos/cash-movements': typeof PosCashMovementsRoute
   '/pos/conflicts': typeof PosConflictsRoute
+  '/pos/loyalty': typeof PosLoyaltyRoute
   '/pos/orders': typeof PosOrdersRoute
   '/pos/preparation': typeof PosPreparationRouteWithChildren
   '/pos/reports': typeof PosReportsRouteWithChildren
@@ -629,6 +636,7 @@ export interface FileRoutesByTo {
   '/pos/accounts': typeof PosAccountsRoute
   '/pos/cash-movements': typeof PosCashMovementsRoute
   '/pos/conflicts': typeof PosConflictsRoute
+  '/pos/loyalty': typeof PosLoyaltyRoute
   '/pos/orders': typeof PosOrdersRoute
   '/pos/preparation': typeof PosPreparationRouteWithChildren
   '/pos/reports': typeof PosReportsRouteWithChildren
@@ -712,6 +720,7 @@ export interface FileRoutesById {
   '/pos/accounts': typeof PosAccountsRoute
   '/pos/cash-movements': typeof PosCashMovementsRoute
   '/pos/conflicts': typeof PosConflictsRoute
+  '/pos/loyalty': typeof PosLoyaltyRoute
   '/pos/orders': typeof PosOrdersRoute
   '/pos/preparation': typeof PosPreparationRouteWithChildren
   '/pos/reports': typeof PosReportsRouteWithChildren
@@ -796,6 +805,7 @@ export interface FileRouteTypes {
     | '/pos/accounts'
     | '/pos/cash-movements'
     | '/pos/conflicts'
+    | '/pos/loyalty'
     | '/pos/orders'
     | '/pos/preparation'
     | '/pos/reports'
@@ -876,6 +886,7 @@ export interface FileRouteTypes {
     | '/pos/accounts'
     | '/pos/cash-movements'
     | '/pos/conflicts'
+    | '/pos/loyalty'
     | '/pos/orders'
     | '/pos/preparation'
     | '/pos/reports'
@@ -958,6 +969,7 @@ export interface FileRouteTypes {
     | '/pos/accounts'
     | '/pos/cash-movements'
     | '/pos/conflicts'
+    | '/pos/loyalty'
     | '/pos/orders'
     | '/pos/preparation'
     | '/pos/reports'
@@ -1230,6 +1242,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/pos/orders'
       preLoaderRoute: typeof PosOrdersRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/loyalty': {
+      id: '/pos/loyalty'
+      path: '/loyalty'
+      fullPath: '/pos/loyalty'
+      preLoaderRoute: typeof PosLoyaltyRouteImport
       parentRoute: typeof PosRoute
     }
     '/pos/conflicts': {
@@ -1722,6 +1741,7 @@ interface PosRouteChildren {
   PosAccountsRoute: typeof PosAccountsRoute
   PosCashMovementsRoute: typeof PosCashMovementsRoute
   PosConflictsRoute: typeof PosConflictsRoute
+  PosLoyaltyRoute: typeof PosLoyaltyRoute
   PosOrdersRoute: typeof PosOrdersRoute
   PosPreparationRoute: typeof PosPreparationRouteWithChildren
   PosReportsRoute: typeof PosReportsRouteWithChildren
@@ -1737,6 +1757,7 @@ const PosRouteChildren: PosRouteChildren = {
   PosAccountsRoute: PosAccountsRoute,
   PosCashMovementsRoute: PosCashMovementsRoute,
   PosConflictsRoute: PosConflictsRoute,
+  PosLoyaltyRoute: PosLoyaltyRoute,
   PosOrdersRoute: PosOrdersRoute,
   PosPreparationRoute: PosPreparationRouteWithChildren,
   PosReportsRoute: PosReportsRouteWithChildren,

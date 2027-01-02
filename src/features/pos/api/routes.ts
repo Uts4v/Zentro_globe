@@ -64,6 +64,11 @@ export const posApiRoutes = {
   listCashMovements: (queryString: string) => `/pos/cash/movements/${queryString}`,
   inventoryProducts: "/pos/inventory/products/",
   minusStock: "/pos/inventory/minus-stock/",
+  customerLoyaltyCards: (customerId: number, workerId?: string) =>
+    workerId
+      ? `/pos/loyalty/customers/${customerId}/cards/?worker_id=${encodeURIComponent(workerId)}`
+      : `/pos/loyalty/customers/${customerId}/cards/`,
+  giveLoyaltyPunch: "/pos/loyalty/punch-cards/punch/",
   confirmPunchCard: "/pos/loyalty/punch-cards/confirm/",
   confirmReward: "/pos/loyalty/rewards/confirm/",
   loyaltyTransactions: (limit: number) => `/pos/loyalty/transactions/?limit=${limit}`,

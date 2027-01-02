@@ -369,7 +369,7 @@ class CustomerPunchCard(models.Model):
         self.proof_code_used       = False
         self.save(update_fields=["proof_code", "proof_code_expires_at", "proof_code_used", "updated_at"])
         return self.proof_code
-    def add_punch(self, order=None) -> bool:
+    def add_punch(self, order=None, note: str = "") -> bool:
         """Award one punch. Returns True if this punch completed the card."""
         if self.is_completed:
             return False
@@ -389,13 +389,14 @@ class CustomerPunchCard(models.Model):
             PunchCardEvent.EVENT_PUNCHED,
             order=order,
             stamp_number=self.current_stamps,
+            note=note,
         )
         if completed:
             self.record_event(
                 PunchCardEvent.EVENT_COMPLETED,
                 order=order,
                 stamp_number=self.current_stamps,
-                note="Card completed",
+                note=note or "Card completed",
             )
         return completed
 

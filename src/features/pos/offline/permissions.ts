@@ -28,6 +28,7 @@ import {
   LayoutDashboard,
   Settings,
   ShoppingCart,
+  Trophy,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -82,6 +83,7 @@ export const POS_NAV_SECTIONS: PosNavSection[] = [
       { to: "/pos/orders", label: "Orders", icon: Clock },
       { to: "/pos/tables", label: "Tables", icon: Armchair },
       { to: "/pos/preparation", label: "Preparation", icon: AlertTriangle },
+      { to: "/pos/loyalty", label: "Loyalty", icon: Trophy },
     ],
   },
   {

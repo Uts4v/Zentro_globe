@@ -4369,6 +4369,9 @@ def search_customers(request):
             Q(user__phone__icontains=q) |
             Q(transfer_code__icontains=q) |
             Q(merchant_profiles__membership_number__icontains=q,
+              merchant_profiles__merchant=merchant) |
+            Q(merchant_profiles__qr_tokens__public_token__iexact=q,
+              merchant_profiles__qr_tokens__is_active=True,
               merchant_profiles__merchant=merchant)
         )
         .distinct()[:20]
@@ -6050,15 +6053,20 @@ def pos_minus_stock(request):
 
 
 def _loyalty_worker(request, merchant):
-    """The employee performing a POS redemption.
+    """The employee performing a POS loyalty action.
 
-    A terminal always sends ``worker_id`` so the audit trail names the person
-    who actually pressed confirm, not whoever opened the shift. Falls back to
-    the authenticated staff token when the field is absent (owner sessions).
+    A terminal always sends ``worker_id`` (in body or query params) so the
+    audit trail names the person who actually pressed confirm/punch, not
+    whoever opened the shift. Falls back to the authenticated staff token when
+    the field is absent.
     """
     from . import rbac
 
-    worker_id = request.data.get("worker_id")
+    worker_id = None
+    if hasattr(request, "data") and isinstance(request.data, dict):
+        worker_id = request.data.get("worker_id")
+    if not worker_id:
+        worker_id = request.query_params.get("worker_id")
     if worker_id:
         try:
             return ShiftWorker.objects.get(
@@ -6069,8 +6077,8 @@ def _loyalty_worker(request, merchant):
     return getattr(request, "worker", None) or rbac.request_worker(request, merchant)
 
 
-def _loyalty_guard(request, permission="rewards.manage"):
-    """Merchant, POS-enabled and permission checks shared by redemption routes.
+def _loyalty_guard(request, permission="rewards.manage", allow_owner_without_worker=False):
+    """Merchant, POS-enabled and permission checks shared by loyalty routes.
 
     Returns ``(merchant, worker, error_response)``; ``error_response`` is None
     when the call may proceed.
@@ -6084,6 +6092,8 @@ def _loyalty_guard(request, permission="rewards.manage"):
 
     worker = _loyalty_worker(request, merchant)
     if worker is None:
+        if allow_owner_without_worker and not getattr(request, "is_staff_mode", False):
+            return merchant, None, None
         return merchant, None, Response(
             {"error": "Worker not found.", "code": "worker_not_found"},
             status=status.HTTP_404_NOT_FOUND,
@@ -6217,4 +6227,281 @@ def loyalty_transactions(request):
         qs = qs.filter(customer_id=customer_id)
 
     return Response(PointTransactionSerializer(qs[:limit], many=True).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
+def pos_customer_loyalty_cards(request, customer_id):
+    """GET /api/pos/loyalty/customers/<customer_id>/cards/
+
+    Returns a customer's full loyalty card profile at this merchant so POS staff
+    with ``loyalty.access`` can check points, tier, active stamp cards,
+    completed/ready-to-claim cards, available card templates, and recent history.
+    """
+    from loyalty.models import (
+        CustomerMerchantProfile,
+        CustomerMerchantWallet,
+        CustomerPunchCard,
+        MerchantPunchCard,
+        PointTransaction,
+        PunchCardEvent,
+    )
+    from loyalty.serializers import (
+        MerchantPunchCardSerializer,
+        PointTransactionSerializer,
+        PunchCardEventSerializer,
+    )
+
+    merchant, _worker, error = _loyalty_guard(
+        request, permission="loyalty.access", allow_owner_without_worker=True,
+    )
+    if error:
+        return error
+
+    try:
+        customer = CustomerProfile.objects.select_related("user").get(id=customer_id)
+    except CustomerProfile.DoesNotExist:
+        return Response(
+            {"error": "Customer not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    membership = CustomerMerchantProfile.objects.filter(
+        customer=customer, merchant=merchant,
+    ).first()
+    wallet = CustomerMerchantWallet.objects.filter(
+        customer=customer, merchant=merchant,
+    ).first()
+
+    templates = list(
+        MerchantPunchCard.objects.filter(merchant=merchant, is_active=True).order_by("-created_at")
+    )
+
+    active_qs = (
+        CustomerPunchCard.objects
+        .filter(customer=customer, merchant=merchant, is_completed=False, is_redeemed=False)
+        .select_related("punch_card")
+        .order_by("-updated_at")
+    )
+    completed_qs = (
+        CustomerPunchCard.objects
+        .filter(customer=customer, merchant=merchant, is_completed=True, is_redeemed=False)
+        .select_related("punch_card")
+        .order_by("-completed_at")
+    )
+
+    def _serialize_card(card):
+        tpl = card.punch_card
+        return {
+            "id": card.id,
+            "punch_card_id": tpl.id,
+            "punch_card_name": tpl.name,
+            "mode": tpl.mode,
+            "reward_text": tpl.reward_text,
+            "stamp_icon": tpl.stamp_icon or "☕",
+            "color_scheme": tpl.color_scheme or "#FFFFFF",
+            "current_stamps": card.current_stamps,
+            "stamps_required": tpl.stamps_required,
+            "is_completed": card.is_completed,
+            "is_redeemed": card.is_redeemed,
+            "completed_at": card.completed_at,
+            "proof_code": card.proof_code or "",
+            "proof_code_expires_at": card.proof_code_expires_at,
+            "proof_code_used": card.proof_code_used,
+            "started_at": card.created_at,
+            "updated_at": card.updated_at,
+        }
+
+    events = (
+        PunchCardEvent.objects
+        .filter(merchant=merchant, customer=customer)
+        .select_related("customer__user", "punch_card", "card", "order")
+        .order_by("-created_at")[:15]
+    )
+    txns = (
+        PointTransaction.objects
+        .filter(merchant=merchant, customer=customer)
+        .select_related("customer", "merchant")
+        .order_by("-created_at")[:10]
+    )
+
+    return Response({
+        "customer": {
+            "id": customer.id,
+            "full_name": customer.full_name or customer.user.email,
+            "email": customer.user.email,
+            "phone": customer.user.phone,
+            "membership_number": membership.membership_number if membership else "",
+            "transfer_code": customer.transfer_code or "",
+            "joined_at": membership.joined_at if membership else None,
+        },
+        "wallet": {
+            "points_balance": wallet.points_balance if wallet else 0,
+            "lifetime_points": wallet.lifetime_points if wallet else 0,
+            "redeemed_points": wallet.redeemed_points if wallet else 0,
+            "tier_level": wallet.tier_level if wallet else CustomerMerchantWallet.TIER_BRONZE,
+            "order_count": wallet.order_count if wallet else 0,
+            "streak_days": wallet.streak_days if wallet else 0,
+        },
+        "templates": MerchantPunchCardSerializer(templates, many=True).data,
+        "active_cards": [_serialize_card(c) for c in active_qs],
+        "completed_cards": [_serialize_card(c) for c in completed_qs],
+        "recent_events": PunchCardEventSerializer(events, many=True).data,
+        "recent_transactions": PointTransactionSerializer(txns, many=True).data,
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, IsMerchantUser, IsPosEnabled])
+def give_loyalty_punch(request):
+    """POST /api/pos/loyalty/punch-cards/punch/
+
+    Body: {customer_id, punch_card_id, count?: 1, note?: "", worker_id?}.
+    Awards one or more manual loyalty punches to a customer's active stamp card
+    (starting a fresh card if they don't have one in progress yet). Guarded by
+    ``loyalty.access`` and audited on PosAuditLog + PunchCardEvent.
+    """
+    from loyalty.models import CustomerPunchCard, MerchantPunchCard, PunchCardEvent
+    from loyalty.services import join_merchant
+    from notifications.models import Notification
+
+    merchant, worker, error = _loyalty_guard(
+        request, permission="loyalty.access", allow_owner_without_worker=True,
+    )
+    if error:
+        return error
+
+    customer_id = request.data.get("customer_id")
+    punch_card_id = request.data.get("punch_card_id")
+    note_raw = (request.data.get("note") or "").strip()[:180]
+
+    try:
+        count = int(request.data.get("count", 1))
+    except (TypeError, ValueError):
+        return Response({"error": "Invalid punch count."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if count < 1 or count > 10:
+        return Response(
+            {"error": "Punch count must be between 1 and 10."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not customer_id or not punch_card_id:
+        return Response(
+            {"error": "customer_id and punch_card_id are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        customer = CustomerProfile.objects.select_related("user").get(id=customer_id)
+    except (CustomerProfile.DoesNotExist, ValueError):
+        return Response({"error": "Customer not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        template = MerchantPunchCard.objects.get(
+            id=punch_card_id, merchant=merchant, is_active=True,
+        )
+    except (MerchantPunchCard.DoesNotExist, ValueError):
+        return Response(
+            {"error": "Active punch card template not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    actor_label = worker.display_name if worker else "Owner"
+    event_note = (
+        f"Manual punch by {actor_label} (POS): {note_raw}"
+        if note_raw
+        else f"Manual punch by {actor_label} (POS)"
+    )
+
+    with transaction.atomic():
+        join_merchant(customer, merchant)
+
+        customer_card = (
+            CustomerPunchCard.objects
+            .select_for_update()
+            .filter(
+                customer=customer,
+                punch_card=template,
+                merchant=merchant,
+                is_completed=False,
+                is_redeemed=False,
+            )
+            .first()
+        )
+        if customer_card is None:
+            customer_card = CustomerPunchCard.objects.create(
+                customer=customer,
+                punch_card=template,
+                merchant=merchant,
+                current_stamps=0,
+            )
+            customer_card.record_event(
+                PunchCardEvent.EVENT_STARTED,
+                note=f"Started '{template.name}' by {actor_label} (POS)",
+            )
+
+        punches_added = 0
+        completed = False
+        for _ in range(count):
+            if customer_card.is_completed:
+                break
+            done = customer_card.add_punch(note=event_note)
+            punches_added += 1
+            if done:
+                completed = True
+                break
+
+        _audit(
+            merchant,
+            PosAuditLog.ACTION_PUNCH_CARD_STAMP,
+            device=getattr(request, "pos_device", None),
+            worker=worker,
+            user=request.user,
+            entity_type="customer_punch_card",
+            entity_id=str(customer_card.id),
+            metadata={
+                "customer_id": customer.id,
+                "customer_name": customer.full_name or customer.user.email,
+                "punch_card_id": template.id,
+                "punch_card_name": template.name,
+                "punches_added": punches_added,
+                "current_stamps": customer_card.current_stamps,
+                "stamps_required": template.stamps_required,
+                "completed": completed,
+                "note": note_raw,
+            },
+        )
+
+        if completed:
+            def _notify_complete():
+                try:
+                    Notification.objects.create(
+                        user=customer.user,
+                        title="Punch card complete! 🎉",
+                        message=f"Show your card to claim: {template.reward_text}",
+                        notification_type=Notification.TYPE_PUNCH_CARD,
+                        merchant_name=merchant.business_name,
+                        context_url=f"/customer/merchant/{merchant.slug}",
+                        merchant_id=merchant.id,
+                    )
+                except Exception:
+                    pass
+
+            transaction.on_commit(_notify_complete)
+
+    return Response({
+        "success": True,
+        "customer_id": customer.id,
+        "customer_name": customer.full_name or customer.user.email,
+        "punch_card_id": template.id,
+        "punch_card_name": template.name,
+        "customer_card_id": customer_card.id,
+        "punches_added": punches_added,
+        "current_stamps": customer_card.current_stamps,
+        "stamps_required": template.stamps_required,
+        "is_completed": customer_card.is_completed,
+        "reward_text": template.reward_text,
+        "awarded_by": actor_label,
+    })
 

@@ -355,7 +355,13 @@ export default function StaffManagementScreen() {
               </div>
 
               {/* Permissions */}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <PermissionToggle
+                  label="POS Loyalty"
+                  checked={Boolean(worker.permissions?.includes("loyalty.access"))}
+                  disabled
+                  onChange={() => undefined}
+                />
                 <PermissionToggle
                   label="Discounts"
                   checked={worker.can_apply_discount}

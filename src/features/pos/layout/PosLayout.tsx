@@ -45,6 +45,7 @@ export function hasRoutePermission(path: string): boolean {
   if (path.startsWith("/pos/settings")) return hasStaffPermission("settings.manage");
   if (path.startsWith("/pos/tables")) return hasStaffPermission("orders.view");
   if (path.startsWith("/pos/orders")) return hasStaffPermission("orders.view");
+  if (path.startsWith("/pos/loyalty")) return hasStaffPermission("loyalty.access");
   if (path.startsWith("/pos/accounts")) return hasStaffPermission("payments.take");
   if (path.startsWith("/pos/cash-movements")) return hasStaffPermission("shifts.close");
   if (path.startsWith("/merchant")) {

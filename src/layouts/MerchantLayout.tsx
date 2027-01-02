@@ -146,7 +146,7 @@ const navItems: {
     label: "Loyalty",
     icon: Trophy,
     section: "Customers & loyalty",
-    perm: "customers.manage",
+    perm: ["rewards.manage", "customers.manage"],
   },
   {
     to: "/merchant/offers",

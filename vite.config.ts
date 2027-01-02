@@ -24,6 +24,19 @@ export default defineConfig({
     },
   },
   vite: {
+    resolve: {
+      dedupe: ["react", "react-dom"],
+    },
+    optimizeDeps: {
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "zustand",
+      ],
+    },
     server: {
       allowedHosts: [".devtunnels.ms"],
       watch: {

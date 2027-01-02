@@ -16,6 +16,7 @@ import {
 import { clearAllSavedBootstrap, saveSavedBootstrap } from "./offline/cache";
 import type { PosOrderItem } from "./cart-payload";
 import { setMerchantNotificationSoundEnabled } from "@/shared/lib/notification-sound";
+import { staffSession } from "@/shared/lib/staff-session";
 
 export { cartToOfferLines, cartToOrderItems } from "./cart-payload";
 export type { PosOrderItem } from "./cart-payload";
@@ -371,6 +372,23 @@ export const usePosStore = create<PosState>((set, get) => ({
     if (!restoredWorker) {
       localStorage.removeItem("pos_worker_id");
       localStorage.removeItem("pos_worker");
+    } else if (!opts?.savedAt && restoredWorker.permissions) {
+      // Keep the cached staff session permissions in sync whenever live
+      // bootstrap refreshes workers, so role edits apply immediately without
+      // requiring the staff member to sign out and back in.
+      const existingSession = staffSession.get();
+      if (existingSession && existingSession.workerId === restoredWorker.id) {
+        const nextRole = restoredWorker.role_name || restoredWorker.role || existingSession.role;
+        const prevPerms = (existingSession.permissions ?? []).join(",");
+        const nextPerms = restoredWorker.permissions.join(",");
+        if (prevPerms !== nextPerms || existingSession.role !== nextRole) {
+          staffSession.set({
+            ...existingSession,
+            role: nextRole,
+            permissions: restoredWorker.permissions,
+          });
+        }
+      }
     }
 
     // Restore active shift from localStorage (validated against server)

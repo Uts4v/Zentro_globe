@@ -15,12 +15,81 @@
 import { apiUrl, djangoFetch } from "@/shared/lib/django-api-base";
 import { posAuthHeaders } from "../offline/pos-auth";
 import { posApiRoutes } from "./routes";
+import type { MerchantPunchCard, PunchCardEvent } from "@/shared/types/api.types";
 
 function headers(): Record<string, string> {
   return {
     ...posAuthHeaders(),
     "Content-Type": "application/json",
   };
+}
+
+export interface PosCustomerPunchCardItem {
+  id: number;
+  punch_card_id: number;
+  punch_card_name: string;
+  mode: "per_order" | "per_streak";
+  reward_text: string;
+  stamp_icon: string;
+  color_scheme: string;
+  current_stamps: number;
+  stamps_required: number;
+  is_completed: boolean;
+  is_redeemed: boolean;
+  completed_at: string | null;
+  proof_code: string;
+  proof_code_expires_at: string | null;
+  proof_code_used: boolean;
+  started_at: string;
+  updated_at: string;
+}
+
+export interface PosCustomerLoyaltyProfile {
+  customer: {
+    id: number;
+    full_name: string;
+    email: string;
+    phone: string;
+    membership_number: string;
+    transfer_code: string;
+    joined_at: string | null;
+  };
+  wallet: {
+    points_balance: number;
+    lifetime_points: number;
+    redeemed_points: number;
+    tier_level: string;
+    order_count: number;
+    streak_days: number;
+  };
+  templates: MerchantPunchCard[];
+  active_cards: PosCustomerPunchCardItem[];
+  completed_cards: PosCustomerPunchCardItem[];
+  recent_events: PunchCardEvent[];
+  recent_transactions: PosPointTransaction[];
+}
+
+export interface GiveLoyaltyPunchPayload {
+  customer_id: number;
+  punch_card_id: number | string;
+  count?: number;
+  note?: string;
+  worker_id?: string;
+}
+
+export interface GiveLoyaltyPunchResult {
+  success: boolean;
+  customer_id: number;
+  customer_name: string;
+  punch_card_id: number;
+  punch_card_name: string;
+  customer_card_id: number;
+  punches_added: number;
+  current_stamps: number;
+  stamps_required: number;
+  is_completed: boolean;
+  reward_text: string;
+  awarded_by: string;
 }
 
 export interface PunchCardRedemptionResult {
@@ -50,6 +119,23 @@ export interface PosPointTransaction {
   description?: string;
   created_at: string;
 }
+
+/** Look up a customer's loyalty cards, points, templates, and history at this store. */
+export const posGetCustomerLoyaltyCards = (customerId: number, workerId?: string) =>
+  djangoFetch<PosCustomerLoyaltyProfile>(
+    apiUrl(posApiRoutes.customerLoyaltyCards(customerId, workerId)),
+    {
+      headers: headers(),
+    },
+  );
+
+/** Award one or more manual loyalty punches to a customer's stamp card. */
+export const posGiveLoyaltyPunch = (payload: GiveLoyaltyPunchPayload) =>
+  djangoFetch<GiveLoyaltyPunchResult>(apiUrl(posApiRoutes.giveLoyaltyPunch), {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify(payload),
+  });
 
 /** Confirm a customer's completed punch card from their proof code. */
 export const posConfirmPunchCard = (proofCode: string, workerId: string) =>
