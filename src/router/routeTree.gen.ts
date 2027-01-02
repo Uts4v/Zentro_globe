@@ -9,159 +9,90 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as CardsRouteImport } from './routes/cards'
-import { Route as CartRouteImport } from './routes/cart'
-import { Route as LeaderboardRouteImport } from './routes/leaderboard'
-import { Route as LoyaltyRouteImport } from './routes/loyalty'
-import { Route as MapRouteImport } from './routes/map'
-import { Route as MenuRouteImport } from './routes/menu'
-import { Route as MerchantRouteImport } from './routes/merchant'
-import { Route as MissionsRouteImport } from './routes/missions'
-import { Route as NotificationsRouteImport } from './routes/notifications'
-import { Route as OfflineRouteImport } from './routes/offline'
-import { Route as PosRouteImport } from './routes/pos'
-import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as RewardsRouteImport } from './routes/rewards'
-import { Route as StoresRouteImport } from './routes/stores'
 import { Route as TransfersRouteImport } from './routes/transfers'
-import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
-import { Route as AuthLoginRouteImport } from './routes/auth.login'
-import { Route as AuthMerchantRouteImport } from './routes/auth.merchant'
-import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
-import { Route as AuthSignupRouteImport } from './routes/auth.signup'
-import { Route as BBrandSlugRouteImport } from './routes/b.$brandSlug'
-import { Route as CardsMerchantSlugRouteImport } from './routes/cards.$merchantSlug'
-import { Route as CustomerMerchantsRouteImport } from './routes/customer.merchants'
-import { Route as CustomerOrderRouteImport } from './routes/customer.order'
-import { Route as CustomerOrdersRouteImport } from './routes/customer.orders'
-import { Route as MSlugRouteImport } from './routes/m.$slug'
-import { Route as MerchantIndexRouteImport } from './routes/merchant.index'
-import { Route as MerchantAccountsRouteImport } from './routes/merchant.accounts'
-import { Route as MerchantAiRouteImport } from './routes/merchant.ai'
-import { Route as MerchantAnalyticsRouteImport } from './routes/merchant.analytics'
-import { Route as MerchantBrandRouteImport } from './routes/merchant.brand'
-import { Route as MerchantCustomersRouteImport } from './routes/merchant.customers'
-import { Route as MerchantInventoryRouteImport } from './routes/merchant.inventory'
-import { Route as MerchantLoyaltyRouteImport } from './routes/merchant.loyalty'
-import { Route as MerchantMenuRouteImport } from './routes/merchant.menu'
-import { Route as MerchantOffersRouteImport } from './routes/merchant.offers'
-import { Route as MerchantOnboardingRouteImport } from './routes/merchant.onboarding'
-import { Route as MerchantOrdersRouteImport } from './routes/merchant.orders'
-import { Route as MerchantPdfMenuRouteImport } from './routes/merchant.pdf-menu'
-import { Route as MerchantPreparationRouteImport } from './routes/merchant.preparation'
-import { Route as MerchantRedeemRouteImport } from './routes/merchant.redeem'
-import { Route as MerchantReportsRouteImport } from './routes/merchant.reports'
-import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
-import { Route as MerchantSpecialsRouteImport } from './routes/merchant.specials'
-import { Route as MerchantStoreRouteImport } from './routes/merchant.store'
-import { Route as MerchantTablesRouteImport } from './routes/merchant.tables'
-import { Route as MerchantTeamRouteImport } from './routes/merchant.team'
-import { Route as OffersIndexRouteImport } from './routes/offers.index'
-import { Route as OffersIdRouteImport } from './routes/offers.$id'
-import { Route as OffersMineRouteImport } from './routes/offers.mine'
-import { Route as OrdersIdRouteImport } from './routes/orders.$id'
+import { Route as StoresRouteImport } from './routes/stores'
+import { Route as RewardsRouteImport } from './routes/rewards'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as PosRouteImport } from './routes/pos'
+import { Route as OfflineRouteImport } from './routes/offline'
+import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as MissionsRouteImport } from './routes/missions'
+import { Route as MerchantRouteImport } from './routes/merchant'
+import { Route as MenuRouteImport } from './routes/menu'
+import { Route as MapRouteImport } from './routes/map'
+import { Route as LoyaltyRouteImport } from './routes/loyalty'
+import { Route as LeaderboardRouteImport } from './routes/leaderboard'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CartRouteImport } from './routes/cart'
+import { Route as CardsRouteImport } from './routes/cards'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as PosIndexRouteImport } from './routes/pos.index'
-import { Route as PosAccountsRouteImport } from './routes/pos.accounts'
-import { Route as PosCashMovementsRouteImport } from './routes/pos.cash-movements'
-import { Route as PosConflictsRouteImport } from './routes/pos.conflicts'
-import { Route as PosOrdersRouteImport } from './routes/pos.orders'
-import { Route as PosPreparationRouteImport } from './routes/pos.preparation'
-import { Route as PosReportsRouteImport } from './routes/pos.reports'
-import { Route as PosScheduleRouteImport } from './routes/pos.schedule'
-import { Route as PosSettingsRouteImport } from './routes/pos.settings'
-import { Route as PosStaffRouteImport } from './routes/pos.staff'
-import { Route as PosStaffReportRouteImport } from './routes/pos.staff-report'
-import { Route as PosTablesRouteImport } from './routes/pos.tables'
+import { Route as OffersIndexRouteImport } from './routes/offers.index'
+import { Route as MerchantIndexRouteImport } from './routes/merchant.index'
 import { Route as StoresIdRouteImport } from './routes/stores_.$id'
-import { Route as AuthMerchantLoginRouteImport } from './routes/auth.merchant.login'
-import { Route as AuthMerchantSignupRouteImport } from './routes/auth.merchant.signup'
-import { Route as CustomerMerchantSlugRouteImport } from './routes/customer.merchant.$slug'
-import { Route as GuestMerchantSlugRouteImport } from './routes/guest.merchant.$slug'
-import { Route as LoyaltyQrTokenRouteImport } from './routes/loyalty.qr.$token'
-import { Route as OrdersAddToOrderIdRouteImport } from './routes/orders.add-to-order.$id'
-import { Route as PosPreparationAreaIdRouteImport } from './routes/pos.preparation.$areaId'
-import { Route as PosReportsZReportRouteImport } from './routes/pos.reports.z-report'
+import { Route as PosTablesRouteImport } from './routes/pos.tables'
+import { Route as PosStaffReportRouteImport } from './routes/pos.staff-report'
+import { Route as PosStaffRouteImport } from './routes/pos.staff'
+import { Route as PosSettingsRouteImport } from './routes/pos.settings'
+import { Route as PosScheduleRouteImport } from './routes/pos.schedule'
+import { Route as PosReportsRouteImport } from './routes/pos.reports'
+import { Route as PosPreparationRouteImport } from './routes/pos.preparation'
+import { Route as PosOrdersRouteImport } from './routes/pos.orders'
+import { Route as PosConflictsRouteImport } from './routes/pos.conflicts'
+import { Route as PosCashMovementsRouteImport } from './routes/pos.cash-movements'
+import { Route as PosAccountsRouteImport } from './routes/pos.accounts'
+import { Route as OrdersIdRouteImport } from './routes/orders.$id'
+import { Route as OffersMineRouteImport } from './routes/offers.mine'
+import { Route as OffersIdRouteImport } from './routes/offers.$id'
+import { Route as MerchantTeamRouteImport } from './routes/merchant.team'
+import { Route as MerchantTablesRouteImport } from './routes/merchant.tables'
+import { Route as MerchantStoreRouteImport } from './routes/merchant.store'
+import { Route as MerchantSpecialsRouteImport } from './routes/merchant.specials'
+import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
+import { Route as MerchantReportsRouteImport } from './routes/merchant.reports'
+import { Route as MerchantRedeemRouteImport } from './routes/merchant.redeem'
+import { Route as MerchantPreparationRouteImport } from './routes/merchant.preparation'
+import { Route as MerchantPdfMenuRouteImport } from './routes/merchant.pdf-menu'
+import { Route as MerchantOrdersRouteImport } from './routes/merchant.orders'
+import { Route as MerchantOnboardingRouteImport } from './routes/merchant.onboarding'
+import { Route as MerchantOffersRouteImport } from './routes/merchant.offers'
+import { Route as MerchantMenuRouteImport } from './routes/merchant.menu'
+import { Route as MerchantLoyaltyRouteImport } from './routes/merchant.loyalty'
+import { Route as MerchantInventoryRouteImport } from './routes/merchant.inventory'
+import { Route as MerchantCustomersRouteImport } from './routes/merchant.customers'
+import { Route as MerchantBrandRouteImport } from './routes/merchant.brand'
+import { Route as MerchantAnalyticsRouteImport } from './routes/merchant.analytics'
+import { Route as MerchantAiRouteImport } from './routes/merchant.ai'
+import { Route as MerchantAccountsRouteImport } from './routes/merchant.accounts'
+import { Route as MSlugRouteImport } from './routes/m.$slug'
+import { Route as CustomerOrdersRouteImport } from './routes/customer.orders'
+import { Route as CustomerOrderRouteImport } from './routes/customer.order'
+import { Route as CustomerMerchantsRouteImport } from './routes/customer.merchants'
+import { Route as CardsMerchantSlugRouteImport } from './routes/cards.$merchantSlug'
+import { Route as BBrandSlugRouteImport } from './routes/b.$brandSlug'
+import { Route as AuthSignupRouteImport } from './routes/auth.signup'
+import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
+import { Route as AuthMerchantRouteImport } from './routes/auth.merchant'
+import { Route as AuthLoginRouteImport } from './routes/auth.login'
+import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
 import { Route as TableTokenOrderRouteImport } from './routes/table.$token.order'
-import { Route as MSlugPdfMenuTokenRouteImport } from './routes/m.$slug.pdf-menu.$token'
-import { Route as MSlugTableTokenRouteImport } from './routes/m.$slug.table.$token'
-import { Route as MerchantMenuItemIdAddOnsRouteImport } from './routes/merchant.menu_.$itemId.add-ons'
+import { Route as PosReportsZReportRouteImport } from './routes/pos.reports.z-report'
+import { Route as PosPreparationAreaIdRouteImport } from './routes/pos.preparation.$areaId'
+import { Route as OrdersAddToOrderIdRouteImport } from './routes/orders.add-to-order.$id'
+import { Route as LoyaltyQrTokenRouteImport } from './routes/loyalty.qr.$token'
+import { Route as GuestMerchantSlugRouteImport } from './routes/guest.merchant.$slug'
+import { Route as CustomerMerchantSlugRouteImport } from './routes/customer.merchant.$slug'
+import { Route as AuthMerchantSignupRouteImport } from './routes/auth.merchant.signup'
+import { Route as AuthMerchantLoginRouteImport } from './routes/auth.merchant.login'
 import { Route as MerchantMenuItemIdVariantsRouteImport } from './routes/merchant.menu_.$itemId.variants'
+import { Route as MerchantMenuItemIdAddOnsRouteImport } from './routes/merchant.menu_.$itemId.add-ons'
+import { Route as MSlugTableTokenRouteImport } from './routes/m.$slug.table.$token'
+import { Route as MSlugPdfMenuTokenRouteImport } from './routes/m.$slug.pdf-menu.$token'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CardsRoute = CardsRouteImport.update({
-  id: '/cards',
-  path: '/cards',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CartRoute = CartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaderboardRoute = LeaderboardRouteImport.update({
-  id: '/leaderboard',
-  path: '/leaderboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoyaltyRoute = LoyaltyRouteImport.update({
-  id: '/loyalty',
-  path: '/loyalty',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MapRoute = MapRouteImport.update({
-  id: '/map',
-  path: '/map',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MenuRoute = MenuRouteImport.update({
-  id: '/menu',
-  path: '/menu',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MerchantRoute = MerchantRouteImport.update({
-  id: '/merchant',
-  path: '/merchant',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MissionsRoute = MissionsRouteImport.update({
-  id: '/missions',
-  path: '/missions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotificationsRoute = NotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OfflineRoute = OfflineRouteImport.update({
-  id: '/offline',
-  path: '/offline',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PosRoute = PosRouteImport.update({
-  id: '/pos',
-  path: '/pos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfileRoute = ProfileRouteImport.update({
-  id: '/profile',
-  path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RewardsRoute = RewardsRouteImport.update({
-  id: '/rewards',
-  path: '/rewards',
+const TransfersRoute = TransfersRouteImport.update({
+  id: '/transfers',
+  path: '/transfers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoresRoute = StoresRouteImport.update({
@@ -169,189 +100,84 @@ const StoresRoute = StoresRouteImport.update({
   path: '/stores',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TransfersRoute = TransfersRouteImport.update({
-  id: '/transfers',
-  path: '/transfers',
+const RewardsRoute = RewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => AuthRoute,
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthLoginRoute = AuthLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => AuthRoute,
+const PosRoute = PosRouteImport.update({
+  id: '/pos',
+  path: '/pos',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthMerchantRoute = AuthMerchantRouteImport.update({
+const OfflineRoute = OfflineRouteImport.update({
+  id: '/offline',
+  path: '/offline',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MissionsRoute = MissionsRouteImport.update({
+  id: '/missions',
+  path: '/missions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MerchantRoute = MerchantRouteImport.update({
   id: '/merchant',
   path: '/merchant',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthSignupRoute = AuthSignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => AuthRoute,
-} as any)
-const BBrandSlugRoute = BBrandSlugRouteImport.update({
-  id: '/b/$brandSlug',
-  path: '/b/$brandSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CardsMerchantSlugRoute = CardsMerchantSlugRouteImport.update({
-  id: '/$merchantSlug',
-  path: '/$merchantSlug',
-  getParentRoute: () => CardsRoute,
-} as any)
-const CustomerMerchantsRoute = CustomerMerchantsRouteImport.update({
-  id: '/customer/merchants',
-  path: '/customer/merchants',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CustomerOrderRoute = CustomerOrderRouteImport.update({
-  id: '/customer/order',
-  path: '/customer/order',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CustomerOrdersRoute = CustomerOrdersRouteImport.update({
-  id: '/customer/orders',
-  path: '/customer/orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MSlugRoute = MSlugRouteImport.update({
-  id: '/m/$slug',
-  path: '/m/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MerchantIndexRoute = MerchantIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantAccountsRoute = MerchantAccountsRouteImport.update({
-  id: '/accounts',
-  path: '/accounts',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantAiRoute = MerchantAiRouteImport.update({
-  id: '/ai',
-  path: '/ai',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantAnalyticsRoute = MerchantAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantBrandRoute = MerchantBrandRouteImport.update({
-  id: '/brand',
-  path: '/brand',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantCustomersRoute = MerchantCustomersRouteImport.update({
-  id: '/customers',
-  path: '/customers',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantInventoryRoute = MerchantInventoryRouteImport.update({
-  id: '/inventory',
-  path: '/inventory',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantLoyaltyRoute = MerchantLoyaltyRouteImport.update({
-  id: '/loyalty',
-  path: '/loyalty',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantMenuRoute = MerchantMenuRouteImport.update({
+const MenuRoute = MenuRouteImport.update({
   id: '/menu',
   path: '/menu',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantOffersRoute = MerchantOffersRouteImport.update({
-  id: '/offers',
-  path: '/offers',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantOnboardingRoute = MerchantOnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantOrdersRoute = MerchantOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantPdfMenuRoute = MerchantPdfMenuRouteImport.update({
-  id: '/pdf-menu',
-  path: '/pdf-menu',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantPreparationRoute = MerchantPreparationRouteImport.update({
-  id: '/preparation',
-  path: '/preparation',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantRedeemRoute = MerchantRedeemRouteImport.update({
-  id: '/redeem',
-  path: '/redeem',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantReportsRoute = MerchantReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantSettingsRoute = MerchantSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantSpecialsRoute = MerchantSpecialsRouteImport.update({
-  id: '/specials',
-  path: '/specials',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantStoreRoute = MerchantStoreRouteImport.update({
-  id: '/store',
-  path: '/store',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantTablesRoute = MerchantTablesRouteImport.update({
-  id: '/tables',
-  path: '/tables',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const MerchantTeamRoute = MerchantTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
-  getParentRoute: () => MerchantRoute,
-} as any)
-const OffersIndexRoute = OffersIndexRouteImport.update({
-  id: '/offers/',
-  path: '/offers/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OffersIdRoute = OffersIdRouteImport.update({
-  id: '/offers/$id',
-  path: '/offers/$id',
+const MapRoute = MapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OffersMineRoute = OffersMineRouteImport.update({
-  id: '/offers/mine',
-  path: '/offers/mine',
+const LoyaltyRoute = LoyaltyRouteImport.update({
+  id: '/loyalty',
+  path: '/loyalty',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OrdersIdRoute = OrdersIdRouteImport.update({
-  id: '/orders/$id',
-  path: '/orders/$id',
+const LeaderboardRoute = LeaderboardRouteImport.update({
+  id: '/leaderboard',
+  path: '/leaderboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartRoute = CartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CardsRoute = CardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PosIndexRoute = PosIndexRouteImport.update({
@@ -359,49 +185,24 @@ const PosIndexRoute = PosIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PosRoute,
 } as any)
-const PosAccountsRoute = PosAccountsRouteImport.update({
-  id: '/accounts',
-  path: '/accounts',
-  getParentRoute: () => PosRoute,
+const OffersIndexRoute = OffersIndexRouteImport.update({
+  id: '/offers/',
+  path: '/offers/',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const PosCashMovementsRoute = PosCashMovementsRouteImport.update({
-  id: '/cash-movements',
-  path: '/cash-movements',
-  getParentRoute: () => PosRoute,
+const MerchantIndexRoute = MerchantIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => MerchantRoute,
 } as any)
-const PosConflictsRoute = PosConflictsRouteImport.update({
-  id: '/conflicts',
-  path: '/conflicts',
-  getParentRoute: () => PosRoute,
+const StoresIdRoute = StoresIdRouteImport.update({
+  id: '/stores_/$id',
+  path: '/stores/$id',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const PosOrdersRoute = PosOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => PosRoute,
-} as any)
-const PosPreparationRoute = PosPreparationRouteImport.update({
-  id: '/preparation',
-  path: '/preparation',
-  getParentRoute: () => PosRoute,
-} as any)
-const PosReportsRoute = PosReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => PosRoute,
-} as any)
-const PosScheduleRoute = PosScheduleRouteImport.update({
-  id: '/schedule',
-  path: '/schedule',
-  getParentRoute: () => PosRoute,
-} as any)
-const PosSettingsRoute = PosSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => PosRoute,
-} as any)
-const PosStaffRoute = PosStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
+const PosTablesRoute = PosTablesRouteImport.update({
+  id: '/tables',
+  path: '/tables',
   getParentRoute: () => PosRoute,
 } as any)
 const PosStaffReportRoute = PosStaffReportRouteImport.update({
@@ -409,34 +210,239 @@ const PosStaffReportRoute = PosStaffReportRouteImport.update({
   path: '/staff-report',
   getParentRoute: () => PosRoute,
 } as any)
-const PosTablesRoute = PosTablesRouteImport.update({
-  id: '/tables',
-  path: '/tables',
+const PosStaffRoute = PosStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
   getParentRoute: () => PosRoute,
 } as any)
-const StoresIdRoute = StoresIdRouteImport.update({
-  id: '/stores_/$id',
-  path: '/stores/$id',
+const PosSettingsRoute = PosSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosScheduleRoute = PosScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosReportsRoute = PosReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosPreparationRoute = PosPreparationRouteImport.update({
+  id: '/preparation',
+  path: '/preparation',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosOrdersRoute = PosOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosConflictsRoute = PosConflictsRouteImport.update({
+  id: '/conflicts',
+  path: '/conflicts',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosCashMovementsRoute = PosCashMovementsRouteImport.update({
+  id: '/cash-movements',
+  path: '/cash-movements',
+  getParentRoute: () => PosRoute,
+} as any)
+const PosAccountsRoute = PosAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => PosRoute,
+} as any)
+const OrdersIdRoute = OrdersIdRouteImport.update({
+  id: '/orders/$id',
+  path: '/orders/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthMerchantLoginRoute = AuthMerchantLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => AuthMerchantRoute,
+const OffersMineRoute = OffersMineRouteImport.update({
+  id: '/offers/mine',
+  path: '/offers/mine',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AuthMerchantSignupRoute = AuthMerchantSignupRouteImport.update({
+const OffersIdRoute = OffersIdRouteImport.update({
+  id: '/offers/$id',
+  path: '/offers/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MerchantTeamRoute = MerchantTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantTablesRoute = MerchantTablesRouteImport.update({
+  id: '/tables',
+  path: '/tables',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantStoreRoute = MerchantStoreRouteImport.update({
+  id: '/store',
+  path: '/store',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantSpecialsRoute = MerchantSpecialsRouteImport.update({
+  id: '/specials',
+  path: '/specials',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantSettingsRoute = MerchantSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantReportsRoute = MerchantReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantRedeemRoute = MerchantRedeemRouteImport.update({
+  id: '/redeem',
+  path: '/redeem',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantPreparationRoute = MerchantPreparationRouteImport.update({
+  id: '/preparation',
+  path: '/preparation',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantPdfMenuRoute = MerchantPdfMenuRouteImport.update({
+  id: '/pdf-menu',
+  path: '/pdf-menu',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantOrdersRoute = MerchantOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantOnboardingRoute = MerchantOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantOffersRoute = MerchantOffersRouteImport.update({
+  id: '/offers',
+  path: '/offers',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantMenuRoute = MerchantMenuRouteImport.update({
+  id: '/menu',
+  path: '/menu',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantLoyaltyRoute = MerchantLoyaltyRouteImport.update({
+  id: '/loyalty',
+  path: '/loyalty',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantInventoryRoute = MerchantInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantCustomersRoute = MerchantCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantBrandRoute = MerchantBrandRouteImport.update({
+  id: '/brand',
+  path: '/brand',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantAnalyticsRoute = MerchantAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantAiRoute = MerchantAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantAccountsRoute = MerchantAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MSlugRoute = MSlugRouteImport.update({
+  id: '/m/$slug',
+  path: '/m/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerOrdersRoute = CustomerOrdersRouteImport.update({
+  id: '/customer/orders',
+  path: '/customer/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerOrderRoute = CustomerOrderRouteImport.update({
+  id: '/customer/order',
+  path: '/customer/order',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerMerchantsRoute = CustomerMerchantsRouteImport.update({
+  id: '/customer/merchants',
+  path: '/customer/merchants',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CardsMerchantSlugRoute = CardsMerchantSlugRouteImport.update({
+  id: '/$merchantSlug',
+  path: '/$merchantSlug',
+  getParentRoute: () => CardsRoute,
+} as any)
+const BBrandSlugRoute = BBrandSlugRouteImport.update({
+  id: '/b/$brandSlug',
+  path: '/b/$brandSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/signup',
   path: '/signup',
-  getParentRoute: () => AuthMerchantRoute,
+  getParentRoute: () => AuthRoute,
 } as any)
-const CustomerMerchantSlugRoute = CustomerMerchantSlugRouteImport.update({
-  id: '/customer/merchant/$slug',
-  path: '/customer/merchant/$slug',
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMerchantRoute = AuthMerchantRouteImport.update({
+  id: '/merchant',
+  path: '/merchant',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthLoginRoute = AuthLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => AuthRoute,
+} as any)
+const TableTokenOrderRoute = TableTokenOrderRouteImport.update({
+  id: '/table/$token/order',
+  path: '/table/$token/order',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GuestMerchantSlugRoute = GuestMerchantSlugRouteImport.update({
-  id: '/guest/merchant/$slug',
-  path: '/guest/merchant/$slug',
+const PosReportsZReportRoute = PosReportsZReportRouteImport.update({
+  id: '/z-report',
+  path: '/z-report',
+  getParentRoute: () => PosReportsRoute,
+} as any)
+const PosPreparationAreaIdRoute = PosPreparationAreaIdRouteImport.update({
+  id: '/$areaId',
+  path: '/$areaId',
+  getParentRoute: () => PosPreparationRoute,
+} as any)
+const OrdersAddToOrderIdRoute = OrdersAddToOrderIdRouteImport.update({
+  id: '/orders/add-to-order/$id',
+  path: '/orders/add-to-order/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoyaltyQrTokenRoute = LoyaltyQrTokenRouteImport.update({
@@ -444,54 +450,55 @@ const LoyaltyQrTokenRoute = LoyaltyQrTokenRouteImport.update({
   path: '/qr/$token',
   getParentRoute: () => LoyaltyRoute,
 } as any)
-const OrdersAddToOrderIdRoute = OrdersAddToOrderIdRouteImport.update({
-  id: '/orders/add-to-order/$id',
-  path: '/orders/add-to-order/$id',
+const GuestMerchantSlugRoute = GuestMerchantSlugRouteImport.update({
+  id: '/guest/merchant/$slug',
+  path: '/guest/merchant/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PosPreparationAreaIdRoute = PosPreparationAreaIdRouteImport.update({
-  id: '/$areaId',
-  path: '/$areaId',
-  getParentRoute: () => PosPreparationRoute,
-} as any)
-const PosReportsZReportRoute = PosReportsZReportRouteImport.update({
-  id: '/z-report',
-  path: '/z-report',
-  getParentRoute: () => PosReportsRoute,
-} as any)
-const TableTokenOrderRoute = TableTokenOrderRouteImport.update({
-  id: '/table/$token/order',
-  path: '/table/$token/order',
+const CustomerMerchantSlugRoute = CustomerMerchantSlugRouteImport.update({
+  id: '/customer/merchant/$slug',
+  path: '/customer/merchant/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MSlugPdfMenuTokenRoute = MSlugPdfMenuTokenRouteImport.update({
-  id: '/pdf-menu/$token',
-  path: '/pdf-menu/$token',
-  getParentRoute: () => MSlugRoute,
+const AuthMerchantSignupRoute = AuthMerchantSignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => AuthMerchantRoute,
 } as any)
-const MSlugTableTokenRoute = MSlugTableTokenRouteImport.update({
-  id: '/table/$token',
-  path: '/table/$token',
-  getParentRoute: () => MSlugRoute,
+const AuthMerchantLoginRoute = AuthMerchantLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AuthMerchantRoute,
 } as any)
-const MerchantMenuItemIdAddOnsRoute =
-  MerchantMenuItemIdAddOnsRouteImport.update({
-    id: '/menu_/$itemId/add-ons',
-    path: '/menu/$itemId/add-ons',
-    getParentRoute: () => MerchantRoute,
-  } as any)
 const MerchantMenuItemIdVariantsRoute =
   MerchantMenuItemIdVariantsRouteImport.update({
     id: '/menu_/$itemId/variants',
     path: '/menu/$itemId/variants',
     getParentRoute: () => MerchantRoute,
   } as any)
+const MerchantMenuItemIdAddOnsRoute =
+  MerchantMenuItemIdAddOnsRouteImport.update({
+    id: '/menu_/$itemId/add-ons',
+    path: '/menu/$itemId/add-ons',
+    getParentRoute: () => MerchantRoute,
+  } as any)
+const MSlugTableTokenRoute = MSlugTableTokenRouteImport.update({
+  id: '/table/$token',
+  path: '/table/$token',
+  getParentRoute: () => MSlugRoute,
+} as any)
+const MSlugPdfMenuTokenRoute = MSlugPdfMenuTokenRouteImport.update({
+  id: '/pdf-menu/$token',
+  path: '/pdf-menu/$token',
+  getParentRoute: () => MSlugRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteWithChildren
   '/cards': typeof CardsRouteWithChildren
   '/cart': typeof CartRoute
+  '/contact': typeof ContactRoute
   '/leaderboard': typeof LeaderboardRoute
   '/loyalty': typeof LoyaltyRouteWithChildren
   '/map': typeof MapRoute
@@ -573,6 +580,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRouteWithChildren
   '/cards': typeof CardsRouteWithChildren
   '/cart': typeof CartRoute
+  '/contact': typeof ContactRoute
   '/leaderboard': typeof LeaderboardRoute
   '/loyalty': typeof LoyaltyRouteWithChildren
   '/map': typeof MapRoute
@@ -653,6 +661,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRouteWithChildren
   '/cards': typeof CardsRouteWithChildren
   '/cart': typeof CartRoute
+  '/contact': typeof ContactRoute
   '/leaderboard': typeof LeaderboardRoute
   '/loyalty': typeof LoyaltyRouteWithChildren
   '/map': typeof MapRoute
@@ -736,6 +745,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/cards'
     | '/cart'
+    | '/contact'
     | '/leaderboard'
     | '/loyalty'
     | '/map'
@@ -817,6 +827,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/cards'
     | '/cart'
+    | '/contact'
     | '/leaderboard'
     | '/loyalty'
     | '/map'
@@ -896,6 +907,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/cards'
     | '/cart'
+    | '/contact'
     | '/leaderboard'
     | '/loyalty'
     | '/map'
@@ -978,6 +990,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   CardsRoute: typeof CardsRouteWithChildren
   CartRoute: typeof CartRoute
+  ContactRoute: typeof ContactRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LoyaltyRoute: typeof LoyaltyRouteWithChildren
   MapRoute: typeof MapRoute
@@ -1009,109 +1022,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cards': {
-      id: '/cards'
-      path: '/cards'
-      fullPath: '/cards'
-      preLoaderRoute: typeof CardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cart': {
-      id: '/cart'
-      path: '/cart'
-      fullPath: '/cart'
-      preLoaderRoute: typeof CartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leaderboard': {
-      id: '/leaderboard'
-      path: '/leaderboard'
-      fullPath: '/leaderboard'
-      preLoaderRoute: typeof LeaderboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/loyalty': {
-      id: '/loyalty'
-      path: '/loyalty'
-      fullPath: '/loyalty'
-      preLoaderRoute: typeof LoyaltyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/map': {
-      id: '/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/menu': {
-      id: '/menu'
-      path: '/menu'
-      fullPath: '/menu'
-      preLoaderRoute: typeof MenuRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/merchant': {
-      id: '/merchant'
-      path: '/merchant'
-      fullPath: '/merchant'
-      preLoaderRoute: typeof MerchantRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/missions': {
-      id: '/missions'
-      path: '/missions'
-      fullPath: '/missions'
-      preLoaderRoute: typeof MissionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notifications': {
-      id: '/notifications'
-      path: '/notifications'
-      fullPath: '/notifications'
-      preLoaderRoute: typeof NotificationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/offline': {
-      id: '/offline'
-      path: '/offline'
-      fullPath: '/offline'
-      preLoaderRoute: typeof OfflineRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pos': {
-      id: '/pos'
-      path: '/pos'
-      fullPath: '/pos'
-      preLoaderRoute: typeof PosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/profile': {
-      id: '/profile'
-      path: '/profile'
-      fullPath: '/profile'
-      preLoaderRoute: typeof ProfileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/rewards': {
-      id: '/rewards'
-      path: '/rewards'
-      fullPath: '/rewards'
-      preLoaderRoute: typeof RewardsRouteImport
+    '/transfers': {
+      id: '/transfers'
+      path: '/transfers'
+      fullPath: '/transfers'
+      preLoaderRoute: typeof TransfersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stores': {
@@ -1121,263 +1036,116 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoresRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/transfers': {
-      id: '/transfers'
-      path: '/transfers'
-      fullPath: '/transfers'
-      preLoaderRoute: typeof TransfersRouteImport
+    '/rewards': {
+      id: '/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof RewardsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/forgot-password': {
-      id: '/auth/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/auth/forgot-password'
-      preLoaderRoute: typeof AuthForgotPasswordRouteImport
-      parentRoute: typeof AuthRoute
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/auth/login': {
-      id: '/auth/login'
-      path: '/login'
-      fullPath: '/auth/login'
-      preLoaderRoute: typeof AuthLoginRouteImport
-      parentRoute: typeof AuthRoute
+    '/pos': {
+      id: '/pos'
+      path: '/pos'
+      fullPath: '/pos'
+      preLoaderRoute: typeof PosRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/auth/merchant': {
-      id: '/auth/merchant'
+    '/offline': {
+      id: '/offline'
+      path: '/offline'
+      fullPath: '/offline'
+      preLoaderRoute: typeof OfflineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/missions': {
+      id: '/missions'
+      path: '/missions'
+      fullPath: '/missions'
+      preLoaderRoute: typeof MissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/merchant': {
+      id: '/merchant'
       path: '/merchant'
-      fullPath: '/auth/merchant'
-      preLoaderRoute: typeof AuthMerchantRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/auth/reset-password': {
-      id: '/auth/reset-password'
-      path: '/reset-password'
-      fullPath: '/auth/reset-password'
-      preLoaderRoute: typeof AuthResetPasswordRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/auth/signup': {
-      id: '/auth/signup'
-      path: '/signup'
-      fullPath: '/auth/signup'
-      preLoaderRoute: typeof AuthSignupRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/b/$brandSlug': {
-      id: '/b/$brandSlug'
-      path: '/b/$brandSlug'
-      fullPath: '/b/$brandSlug'
-      preLoaderRoute: typeof BBrandSlugRouteImport
+      fullPath: '/merchant'
+      preLoaderRoute: typeof MerchantRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/cards/$merchantSlug': {
-      id: '/cards/$merchantSlug'
-      path: '/$merchantSlug'
-      fullPath: '/cards/$merchantSlug'
-      preLoaderRoute: typeof CardsMerchantSlugRouteImport
-      parentRoute: typeof CardsRoute
-    }
-    '/customer/merchants': {
-      id: '/customer/merchants'
-      path: '/customer/merchants'
-      fullPath: '/customer/merchants'
-      preLoaderRoute: typeof CustomerMerchantsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/customer/order': {
-      id: '/customer/order'
-      path: '/customer/order'
-      fullPath: '/customer/order'
-      preLoaderRoute: typeof CustomerOrderRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/customer/orders': {
-      id: '/customer/orders'
-      path: '/customer/orders'
-      fullPath: '/customer/orders'
-      preLoaderRoute: typeof CustomerOrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/m/$slug': {
-      id: '/m/$slug'
-      path: '/m/$slug'
-      fullPath: '/m/$slug'
-      preLoaderRoute: typeof MSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/merchant/': {
-      id: '/merchant/'
-      path: '/'
-      fullPath: '/merchant/'
-      preLoaderRoute: typeof MerchantIndexRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/accounts': {
-      id: '/merchant/accounts'
-      path: '/accounts'
-      fullPath: '/merchant/accounts'
-      preLoaderRoute: typeof MerchantAccountsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/ai': {
-      id: '/merchant/ai'
-      path: '/ai'
-      fullPath: '/merchant/ai'
-      preLoaderRoute: typeof MerchantAiRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/analytics': {
-      id: '/merchant/analytics'
-      path: '/analytics'
-      fullPath: '/merchant/analytics'
-      preLoaderRoute: typeof MerchantAnalyticsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/brand': {
-      id: '/merchant/brand'
-      path: '/brand'
-      fullPath: '/merchant/brand'
-      preLoaderRoute: typeof MerchantBrandRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/customers': {
-      id: '/merchant/customers'
-      path: '/customers'
-      fullPath: '/merchant/customers'
-      preLoaderRoute: typeof MerchantCustomersRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/inventory': {
-      id: '/merchant/inventory'
-      path: '/inventory'
-      fullPath: '/merchant/inventory'
-      preLoaderRoute: typeof MerchantInventoryRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/loyalty': {
-      id: '/merchant/loyalty'
-      path: '/loyalty'
-      fullPath: '/merchant/loyalty'
-      preLoaderRoute: typeof MerchantLoyaltyRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/menu': {
-      id: '/merchant/menu'
+    '/menu': {
+      id: '/menu'
       path: '/menu'
-      fullPath: '/merchant/menu'
-      preLoaderRoute: typeof MerchantMenuRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/offers': {
-      id: '/merchant/offers'
-      path: '/offers'
-      fullPath: '/merchant/offers'
-      preLoaderRoute: typeof MerchantOffersRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/onboarding': {
-      id: '/merchant/onboarding'
-      path: '/onboarding'
-      fullPath: '/merchant/onboarding'
-      preLoaderRoute: typeof MerchantOnboardingRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/orders': {
-      id: '/merchant/orders'
-      path: '/orders'
-      fullPath: '/merchant/orders'
-      preLoaderRoute: typeof MerchantOrdersRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/pdf-menu': {
-      id: '/merchant/pdf-menu'
-      path: '/pdf-menu'
-      fullPath: '/merchant/pdf-menu'
-      preLoaderRoute: typeof MerchantPdfMenuRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/preparation': {
-      id: '/merchant/preparation'
-      path: '/preparation'
-      fullPath: '/merchant/preparation'
-      preLoaderRoute: typeof MerchantPreparationRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/redeem': {
-      id: '/merchant/redeem'
-      path: '/redeem'
-      fullPath: '/merchant/redeem'
-      preLoaderRoute: typeof MerchantRedeemRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/reports': {
-      id: '/merchant/reports'
-      path: '/reports'
-      fullPath: '/merchant/reports'
-      preLoaderRoute: typeof MerchantReportsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/settings': {
-      id: '/merchant/settings'
-      path: '/settings'
-      fullPath: '/merchant/settings'
-      preLoaderRoute: typeof MerchantSettingsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/specials': {
-      id: '/merchant/specials'
-      path: '/specials'
-      fullPath: '/merchant/specials'
-      preLoaderRoute: typeof MerchantSpecialsRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/store': {
-      id: '/merchant/store'
-      path: '/store'
-      fullPath: '/merchant/store'
-      preLoaderRoute: typeof MerchantStoreRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/tables': {
-      id: '/merchant/tables'
-      path: '/tables'
-      fullPath: '/merchant/tables'
-      preLoaderRoute: typeof MerchantTablesRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/merchant/team': {
-      id: '/merchant/team'
-      path: '/team'
-      fullPath: '/merchant/team'
-      preLoaderRoute: typeof MerchantTeamRouteImport
-      parentRoute: typeof MerchantRoute
-    }
-    '/offers/': {
-      id: '/offers/'
-      path: '/offers'
-      fullPath: '/offers/'
-      preLoaderRoute: typeof OffersIndexRouteImport
+      fullPath: '/menu'
+      preLoaderRoute: typeof MenuRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/offers/$id': {
-      id: '/offers/$id'
-      path: '/offers/$id'
-      fullPath: '/offers/$id'
-      preLoaderRoute: typeof OffersIdRouteImport
+    '/map': {
+      id: '/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof MapRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/offers/mine': {
-      id: '/offers/mine'
-      path: '/offers/mine'
-      fullPath: '/offers/mine'
-      preLoaderRoute: typeof OffersMineRouteImport
+    '/loyalty': {
+      id: '/loyalty'
+      path: '/loyalty'
+      fullPath: '/loyalty'
+      preLoaderRoute: typeof LoyaltyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/orders/$id': {
-      id: '/orders/$id'
-      path: '/orders/$id'
-      fullPath: '/orders/$id'
-      preLoaderRoute: typeof OrdersIdRouteImport
+    '/leaderboard': {
+      id: '/leaderboard'
+      path: '/leaderboard'
+      fullPath: '/leaderboard'
+      preLoaderRoute: typeof LeaderboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cart': {
+      id: '/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cards': {
+      id: '/cards'
+      path: '/cards'
+      fullPath: '/cards'
+      preLoaderRoute: typeof CardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos/': {
@@ -1387,67 +1155,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosIndexRouteImport
       parentRoute: typeof PosRoute
     }
-    '/pos/accounts': {
-      id: '/pos/accounts'
-      path: '/accounts'
-      fullPath: '/pos/accounts'
-      preLoaderRoute: typeof PosAccountsRouteImport
-      parentRoute: typeof PosRoute
+    '/offers/': {
+      id: '/offers/'
+      path: '/offers'
+      fullPath: '/offers/'
+      preLoaderRoute: typeof OffersIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/pos/cash-movements': {
-      id: '/pos/cash-movements'
-      path: '/cash-movements'
-      fullPath: '/pos/cash-movements'
-      preLoaderRoute: typeof PosCashMovementsRouteImport
-      parentRoute: typeof PosRoute
+    '/merchant/': {
+      id: '/merchant/'
+      path: '/'
+      fullPath: '/merchant/'
+      preLoaderRoute: typeof MerchantIndexRouteImport
+      parentRoute: typeof MerchantRoute
     }
-    '/pos/conflicts': {
-      id: '/pos/conflicts'
-      path: '/conflicts'
-      fullPath: '/pos/conflicts'
-      preLoaderRoute: typeof PosConflictsRouteImport
-      parentRoute: typeof PosRoute
+    '/stores_/$id': {
+      id: '/stores_/$id'
+      path: '/stores/$id'
+      fullPath: '/stores/$id'
+      preLoaderRoute: typeof StoresIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/pos/orders': {
-      id: '/pos/orders'
-      path: '/orders'
-      fullPath: '/pos/orders'
-      preLoaderRoute: typeof PosOrdersRouteImport
-      parentRoute: typeof PosRoute
-    }
-    '/pos/preparation': {
-      id: '/pos/preparation'
-      path: '/preparation'
-      fullPath: '/pos/preparation'
-      preLoaderRoute: typeof PosPreparationRouteImport
-      parentRoute: typeof PosRoute
-    }
-    '/pos/reports': {
-      id: '/pos/reports'
-      path: '/reports'
-      fullPath: '/pos/reports'
-      preLoaderRoute: typeof PosReportsRouteImport
-      parentRoute: typeof PosRoute
-    }
-    '/pos/schedule': {
-      id: '/pos/schedule'
-      path: '/schedule'
-      fullPath: '/pos/schedule'
-      preLoaderRoute: typeof PosScheduleRouteImport
-      parentRoute: typeof PosRoute
-    }
-    '/pos/settings': {
-      id: '/pos/settings'
-      path: '/settings'
-      fullPath: '/pos/settings'
-      preLoaderRoute: typeof PosSettingsRouteImport
-      parentRoute: typeof PosRoute
-    }
-    '/pos/staff': {
-      id: '/pos/staff'
-      path: '/staff'
-      fullPath: '/pos/staff'
-      preLoaderRoute: typeof PosStaffRouteImport
+    '/pos/tables': {
+      id: '/pos/tables'
+      path: '/tables'
+      fullPath: '/pos/tables'
+      preLoaderRoute: typeof PosTablesRouteImport
       parentRoute: typeof PosRoute
     }
     '/pos/staff-report': {
@@ -1457,46 +1190,333 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosStaffReportRouteImport
       parentRoute: typeof PosRoute
     }
-    '/pos/tables': {
-      id: '/pos/tables'
-      path: '/tables'
-      fullPath: '/pos/tables'
-      preLoaderRoute: typeof PosTablesRouteImport
+    '/pos/staff': {
+      id: '/pos/staff'
+      path: '/staff'
+      fullPath: '/pos/staff'
+      preLoaderRoute: typeof PosStaffRouteImport
       parentRoute: typeof PosRoute
     }
-    '/stores_/$id': {
-      id: '/stores_/$id'
-      path: '/stores/$id'
-      fullPath: '/stores/$id'
-      preLoaderRoute: typeof StoresIdRouteImport
+    '/pos/settings': {
+      id: '/pos/settings'
+      path: '/settings'
+      fullPath: '/pos/settings'
+      preLoaderRoute: typeof PosSettingsRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/schedule': {
+      id: '/pos/schedule'
+      path: '/schedule'
+      fullPath: '/pos/schedule'
+      preLoaderRoute: typeof PosScheduleRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/reports': {
+      id: '/pos/reports'
+      path: '/reports'
+      fullPath: '/pos/reports'
+      preLoaderRoute: typeof PosReportsRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/preparation': {
+      id: '/pos/preparation'
+      path: '/preparation'
+      fullPath: '/pos/preparation'
+      preLoaderRoute: typeof PosPreparationRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/orders': {
+      id: '/pos/orders'
+      path: '/orders'
+      fullPath: '/pos/orders'
+      preLoaderRoute: typeof PosOrdersRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/conflicts': {
+      id: '/pos/conflicts'
+      path: '/conflicts'
+      fullPath: '/pos/conflicts'
+      preLoaderRoute: typeof PosConflictsRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/cash-movements': {
+      id: '/pos/cash-movements'
+      path: '/cash-movements'
+      fullPath: '/pos/cash-movements'
+      preLoaderRoute: typeof PosCashMovementsRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/pos/accounts': {
+      id: '/pos/accounts'
+      path: '/accounts'
+      fullPath: '/pos/accounts'
+      preLoaderRoute: typeof PosAccountsRouteImport
+      parentRoute: typeof PosRoute
+    }
+    '/orders/$id': {
+      id: '/orders/$id'
+      path: '/orders/$id'
+      fullPath: '/orders/$id'
+      preLoaderRoute: typeof OrdersIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/merchant/login': {
-      id: '/auth/merchant/login'
-      path: '/login'
-      fullPath: '/auth/merchant/login'
-      preLoaderRoute: typeof AuthMerchantLoginRouteImport
-      parentRoute: typeof AuthMerchantRoute
+    '/offers/mine': {
+      id: '/offers/mine'
+      path: '/offers/mine'
+      fullPath: '/offers/mine'
+      preLoaderRoute: typeof OffersMineRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/auth/merchant/signup': {
-      id: '/auth/merchant/signup'
+    '/offers/$id': {
+      id: '/offers/$id'
+      path: '/offers/$id'
+      fullPath: '/offers/$id'
+      preLoaderRoute: typeof OffersIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/merchant/team': {
+      id: '/merchant/team'
+      path: '/team'
+      fullPath: '/merchant/team'
+      preLoaderRoute: typeof MerchantTeamRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/tables': {
+      id: '/merchant/tables'
+      path: '/tables'
+      fullPath: '/merchant/tables'
+      preLoaderRoute: typeof MerchantTablesRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/store': {
+      id: '/merchant/store'
+      path: '/store'
+      fullPath: '/merchant/store'
+      preLoaderRoute: typeof MerchantStoreRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/specials': {
+      id: '/merchant/specials'
+      path: '/specials'
+      fullPath: '/merchant/specials'
+      preLoaderRoute: typeof MerchantSpecialsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/settings': {
+      id: '/merchant/settings'
+      path: '/settings'
+      fullPath: '/merchant/settings'
+      preLoaderRoute: typeof MerchantSettingsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/reports': {
+      id: '/merchant/reports'
+      path: '/reports'
+      fullPath: '/merchant/reports'
+      preLoaderRoute: typeof MerchantReportsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/redeem': {
+      id: '/merchant/redeem'
+      path: '/redeem'
+      fullPath: '/merchant/redeem'
+      preLoaderRoute: typeof MerchantRedeemRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/preparation': {
+      id: '/merchant/preparation'
+      path: '/preparation'
+      fullPath: '/merchant/preparation'
+      preLoaderRoute: typeof MerchantPreparationRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/pdf-menu': {
+      id: '/merchant/pdf-menu'
+      path: '/pdf-menu'
+      fullPath: '/merchant/pdf-menu'
+      preLoaderRoute: typeof MerchantPdfMenuRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/orders': {
+      id: '/merchant/orders'
+      path: '/orders'
+      fullPath: '/merchant/orders'
+      preLoaderRoute: typeof MerchantOrdersRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/onboarding': {
+      id: '/merchant/onboarding'
+      path: '/onboarding'
+      fullPath: '/merchant/onboarding'
+      preLoaderRoute: typeof MerchantOnboardingRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/offers': {
+      id: '/merchant/offers'
+      path: '/offers'
+      fullPath: '/merchant/offers'
+      preLoaderRoute: typeof MerchantOffersRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/menu': {
+      id: '/merchant/menu'
+      path: '/menu'
+      fullPath: '/merchant/menu'
+      preLoaderRoute: typeof MerchantMenuRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/loyalty': {
+      id: '/merchant/loyalty'
+      path: '/loyalty'
+      fullPath: '/merchant/loyalty'
+      preLoaderRoute: typeof MerchantLoyaltyRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/inventory': {
+      id: '/merchant/inventory'
+      path: '/inventory'
+      fullPath: '/merchant/inventory'
+      preLoaderRoute: typeof MerchantInventoryRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/customers': {
+      id: '/merchant/customers'
+      path: '/customers'
+      fullPath: '/merchant/customers'
+      preLoaderRoute: typeof MerchantCustomersRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/brand': {
+      id: '/merchant/brand'
+      path: '/brand'
+      fullPath: '/merchant/brand'
+      preLoaderRoute: typeof MerchantBrandRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/analytics': {
+      id: '/merchant/analytics'
+      path: '/analytics'
+      fullPath: '/merchant/analytics'
+      preLoaderRoute: typeof MerchantAnalyticsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/ai': {
+      id: '/merchant/ai'
+      path: '/ai'
+      fullPath: '/merchant/ai'
+      preLoaderRoute: typeof MerchantAiRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/accounts': {
+      id: '/merchant/accounts'
+      path: '/accounts'
+      fullPath: '/merchant/accounts'
+      preLoaderRoute: typeof MerchantAccountsRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/m/$slug': {
+      id: '/m/$slug'
+      path: '/m/$slug'
+      fullPath: '/m/$slug'
+      preLoaderRoute: typeof MSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/orders': {
+      id: '/customer/orders'
+      path: '/customer/orders'
+      fullPath: '/customer/orders'
+      preLoaderRoute: typeof CustomerOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/order': {
+      id: '/customer/order'
+      path: '/customer/order'
+      fullPath: '/customer/order'
+      preLoaderRoute: typeof CustomerOrderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/merchants': {
+      id: '/customer/merchants'
+      path: '/customer/merchants'
+      fullPath: '/customer/merchants'
+      preLoaderRoute: typeof CustomerMerchantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cards/$merchantSlug': {
+      id: '/cards/$merchantSlug'
+      path: '/$merchantSlug'
+      fullPath: '/cards/$merchantSlug'
+      preLoaderRoute: typeof CardsMerchantSlugRouteImport
+      parentRoute: typeof CardsRoute
+    }
+    '/b/$brandSlug': {
+      id: '/b/$brandSlug'
+      path: '/b/$brandSlug'
+      fullPath: '/b/$brandSlug'
+      preLoaderRoute: typeof BBrandSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/signup': {
+      id: '/auth/signup'
       path: '/signup'
-      fullPath: '/auth/merchant/signup'
-      preLoaderRoute: typeof AuthMerchantSignupRouteImport
-      parentRoute: typeof AuthMerchantRoute
+      fullPath: '/auth/signup'
+      preLoaderRoute: typeof AuthSignupRouteImport
+      parentRoute: typeof AuthRoute
     }
-    '/customer/merchant/$slug': {
-      id: '/customer/merchant/$slug'
-      path: '/customer/merchant/$slug'
-      fullPath: '/customer/merchant/$slug'
-      preLoaderRoute: typeof CustomerMerchantSlugRouteImport
+    '/auth/reset-password': {
+      id: '/auth/reset-password'
+      path: '/reset-password'
+      fullPath: '/auth/reset-password'
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/merchant': {
+      id: '/auth/merchant'
+      path: '/merchant'
+      fullPath: '/auth/merchant'
+      preLoaderRoute: typeof AuthMerchantRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/login': {
+      id: '/auth/login'
+      path: '/login'
+      fullPath: '/auth/login'
+      preLoaderRoute: typeof AuthLoginRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/auth/forgot-password': {
+      id: '/auth/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/auth/forgot-password'
+      preLoaderRoute: typeof AuthForgotPasswordRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/table/$token/order': {
+      id: '/table/$token/order'
+      path: '/table/$token/order'
+      fullPath: '/table/$token/order'
+      preLoaderRoute: typeof TableTokenOrderRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/guest/merchant/$slug': {
-      id: '/guest/merchant/$slug'
-      path: '/guest/merchant/$slug'
-      fullPath: '/guest/merchant/$slug'
-      preLoaderRoute: typeof GuestMerchantSlugRouteImport
+    '/pos/reports/z-report': {
+      id: '/pos/reports/z-report'
+      path: '/z-report'
+      fullPath: '/pos/reports/z-report'
+      preLoaderRoute: typeof PosReportsZReportRouteImport
+      parentRoute: typeof PosReportsRoute
+    }
+    '/pos/preparation/$areaId': {
+      id: '/pos/preparation/$areaId'
+      path: '/$areaId'
+      fullPath: '/pos/preparation/$areaId'
+      preLoaderRoute: typeof PosPreparationAreaIdRouteImport
+      parentRoute: typeof PosPreparationRoute
+    }
+    '/orders/add-to-order/$id': {
+      id: '/orders/add-to-order/$id'
+      path: '/orders/add-to-order/$id'
+      fullPath: '/orders/add-to-order/$id'
+      preLoaderRoute: typeof OrdersAddToOrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/loyalty/qr/$token': {
@@ -1506,47 +1526,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoyaltyQrTokenRouteImport
       parentRoute: typeof LoyaltyRoute
     }
-    '/orders/add-to-order/$id': {
-      id: '/orders/add-to-order/$id'
-      path: '/orders/add-to-order/$id'
-      fullPath: '/orders/add-to-order/$id'
-      preLoaderRoute: typeof OrdersAddToOrderIdRouteImport
+    '/guest/merchant/$slug': {
+      id: '/guest/merchant/$slug'
+      path: '/guest/merchant/$slug'
+      fullPath: '/guest/merchant/$slug'
+      preLoaderRoute: typeof GuestMerchantSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pos/preparation/$areaId': {
-      id: '/pos/preparation/$areaId'
-      path: '/$areaId'
-      fullPath: '/pos/preparation/$areaId'
-      preLoaderRoute: typeof PosPreparationAreaIdRouteImport
-      parentRoute: typeof PosPreparationRoute
-    }
-    '/pos/reports/z-report': {
-      id: '/pos/reports/z-report'
-      path: '/z-report'
-      fullPath: '/pos/reports/z-report'
-      preLoaderRoute: typeof PosReportsZReportRouteImport
-      parentRoute: typeof PosReportsRoute
-    }
-    '/table/$token/order': {
-      id: '/table/$token/order'
-      path: '/table/$token/order'
-      fullPath: '/table/$token/order'
-      preLoaderRoute: typeof TableTokenOrderRouteImport
+    '/customer/merchant/$slug': {
+      id: '/customer/merchant/$slug'
+      path: '/customer/merchant/$slug'
+      fullPath: '/customer/merchant/$slug'
+      preLoaderRoute: typeof CustomerMerchantSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/m/$slug/pdf-menu/$token': {
-      id: '/m/$slug/pdf-menu/$token'
-      path: '/pdf-menu/$token'
-      fullPath: '/m/$slug/pdf-menu/$token'
-      preLoaderRoute: typeof MSlugPdfMenuTokenRouteImport
-      parentRoute: typeof MSlugRoute
+    '/auth/merchant/signup': {
+      id: '/auth/merchant/signup'
+      path: '/signup'
+      fullPath: '/auth/merchant/signup'
+      preLoaderRoute: typeof AuthMerchantSignupRouteImport
+      parentRoute: typeof AuthMerchantRoute
     }
-    '/m/$slug/table/$token': {
-      id: '/m/$slug/table/$token'
-      path: '/table/$token'
-      fullPath: '/m/$slug/table/$token'
-      preLoaderRoute: typeof MSlugTableTokenRouteImport
-      parentRoute: typeof MSlugRoute
+    '/auth/merchant/login': {
+      id: '/auth/merchant/login'
+      path: '/login'
+      fullPath: '/auth/merchant/login'
+      preLoaderRoute: typeof AuthMerchantLoginRouteImport
+      parentRoute: typeof AuthMerchantRoute
+    }
+    '/merchant/menu_/$itemId/variants': {
+      id: '/merchant/menu_/$itemId/variants'
+      path: '/menu/$itemId/variants'
+      fullPath: '/merchant/menu/$itemId/variants'
+      preLoaderRoute: typeof MerchantMenuItemIdVariantsRouteImport
+      parentRoute: typeof MerchantRoute
     }
     '/merchant/menu_/$itemId/add-ons': {
       id: '/merchant/menu_/$itemId/add-ons'
@@ -1555,12 +1568,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MerchantMenuItemIdAddOnsRouteImport
       parentRoute: typeof MerchantRoute
     }
-    '/merchant/menu_/$itemId/variants': {
-      id: '/merchant/menu_/$itemId/variants'
-      path: '/menu/$itemId/variants'
-      fullPath: '/merchant/menu/$itemId/variants'
-      preLoaderRoute: typeof MerchantMenuItemIdVariantsRouteImport
-      parentRoute: typeof MerchantRoute
+    '/m/$slug/table/$token': {
+      id: '/m/$slug/table/$token'
+      path: '/table/$token'
+      fullPath: '/m/$slug/table/$token'
+      preLoaderRoute: typeof MSlugTableTokenRouteImport
+      parentRoute: typeof MSlugRoute
+    }
+    '/m/$slug/pdf-menu/$token': {
+      id: '/m/$slug/pdf-menu/$token'
+      path: '/pdf-menu/$token'
+      fullPath: '/m/$slug/pdf-menu/$token'
+      preLoaderRoute: typeof MSlugPdfMenuTokenRouteImport
+      parentRoute: typeof MSlugRoute
     }
   }
 }
@@ -1747,6 +1767,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   CardsRoute: CardsRouteWithChildren,
   CartRoute: CartRoute,
+  ContactRoute: ContactRoute,
   LeaderboardRoute: LeaderboardRoute,
   LoyaltyRoute: LoyaltyRouteWithChildren,
   MapRoute: MapRoute,

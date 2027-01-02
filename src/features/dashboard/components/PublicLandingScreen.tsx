@@ -33,20 +33,12 @@ export function PublicLandingScreen() {
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
     };
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onPointer = (e: PointerEvent) => {
-      if (e.pointerType === "touch" || still.matches) return;
-      el.style.setProperty("--px", String(e.clientX / window.innerWidth - 0.5));
-      el.style.setProperty("--py", String(e.clientY / window.innerHeight - 0.5));
-    };
     update();
     window.addEventListener("resize", onScroll);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("pointermove", onPointer, { passive: true });
     return () => {
       window.removeEventListener("resize", onScroll);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("pointermove", onPointer);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);

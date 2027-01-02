@@ -521,10 +521,15 @@ EMAIL_BACKEND = os.getenv(
 )
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
-EMAIL_USE_TLS = True
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1", "yes")
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Zentro <noreply@zentro.app>")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Zentro <noreply@zentroloyalty.app>")
+CONTACT_RECIPIENT_EMAIL = os.getenv("CONTACT_RECIPIENT_EMAIL", "support@zentroloyalty.app")
+# Optional Resend API key; if set, Contact Us emails deliver over HTTPS via Resend.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 
 # ── Frontend URL ──────────────────────────────────────────────────────────────
 # The QR codes (tables, PDF menu) point here. Dev frontend runs on :8080.
@@ -590,6 +595,7 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
     "offer_claim": "30/hour",
     "offer_lookup": "60/min",
     "offer_preview": "240/hour",
+    "contact": "5/hour",
 }
 
 # Require a verified phone number before a customer can claim an offer (the
@@ -627,6 +633,7 @@ LOGGING = {
         "merchants.ai": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "config.middleware": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "config.contact": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
         "django.channels.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

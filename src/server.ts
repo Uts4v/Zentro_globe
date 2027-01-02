@@ -57,6 +57,10 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
     "";
   // Backend accepts a comma-separated list; the frontend needs a single client ID.
   const googleClientId = rawGoogleClientId.split(",")[0]?.trim() || "";
+  const web3FormsKey =
+    (typeof process !== "undefined" &&
+      (process.env.VITE_WEB3FORMS_ACCESS_KEY || process.env.WEB3FORMS_ACCESS_KEY)) ||
+    "";
 
   const headers = new Headers(response.headers);
   // Allow Google OAuth popup window to communicate back with the opener via postMessage
@@ -69,6 +73,9 @@ async function injectRuntimeConfig(response: Response, request: Request): Promis
   }
   if (googleClientId) {
     scripts += `<script>window.__GOOGLE_CLIENT_ID__=${JSON.stringify(googleClientId.trim())};</script>`;
+  }
+  if (web3FormsKey.trim()) {
+    scripts += `<script>window.__WEB3FORMS_ACCESS_KEY__=${JSON.stringify(web3FormsKey.trim())};</script>`;
   }
 
   // A staff member installs the terminal from /pos, which serves its own

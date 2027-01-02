@@ -8,7 +8,6 @@ import {
   AuthGoogle,
   AuthScreen,
   AuthSubmit,
-  authLink,
 } from "@/features/auth/components/AuthScreen";
 
 export function MerchantSignup() {
@@ -68,41 +67,46 @@ export function MerchantSignup() {
       context="Merchant account"
       title="Register your business"
       description="Set up your store to take orders and offer loyalty rewards."
+      tabs="signup"
       footer={
-        <>
-          <p className="flex flex-wrap items-center gap-x-2">
-            Already have an account?
-            <Link to={appRoutes.merchantLogin} search={{ redirect: undefined }} className={authLink}>
-              Sign in
-            </Link>
-          </p>
-          <Link to={appRoutes.customerSignup} search={{ redirect: undefined }} className={authLink}>
+        <p className="text-center">
+          Looking for diner rewards?{" "}
+          <Link
+            to={appRoutes.customerSignup}
+            search={{ redirect: undefined }}
+            className="font-semibold text-foreground underline-offset-4 hover:underline"
+          >
             Create a customer account
           </Link>
-        </>
+        </p>
       }
     >
       <AuthError message={error} />
       <form onSubmit={handleSubmit} className="space-y-3.5">
-        <AuthField
-          label="Your name"
-          name="name"
-          autoComplete="name"
-          value={name}
-          onChange={setName}
-        />
-        <AuthField
-          label="Store name"
-          name="storeName"
-          autoComplete="organization"
-          value={storeName}
-          onChange={setStoreName}
-        />
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <AuthField
+            label="Your name"
+            name="name"
+            autoComplete="name"
+            placeholder="Alex Gurung"
+            value={name}
+            onChange={setName}
+          />
+          <AuthField
+            label="Store name"
+            name="storeName"
+            autoComplete="organization"
+            placeholder="Fir & Leaf Café"
+            value={storeName}
+            onChange={setStoreName}
+          />
+        </div>
         <AuthField
           label="Business email"
           name="email"
           type="email"
           autoComplete="email"
+          placeholder="you@cafe.com"
           value={email}
           onChange={setEmail}
         />
@@ -112,6 +116,7 @@ export function MerchantSignup() {
             name="password"
             type="password"
             autoComplete="new-password"
+            placeholder="Create password"
             value={password}
             onChange={setPassword}
           />
@@ -120,6 +125,7 @@ export function MerchantSignup() {
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
+            placeholder="Repeat password"
             value={confirmPassword}
             onChange={setConfirmPassword}
           />

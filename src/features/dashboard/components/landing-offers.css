@@ -1,0 +1,524 @@
+/* Modern studio sand-ivory section + interactive 3D fanned overlapping Wallet Passes for #zt-offers.
+   Scoped with .zt-site #zt-offers.zoffers to cleanly outrank inline landing-theme.css rules. */
+
+.zt-site #zt-offers.zoffers {
+  isolation: isolate;
+  clip-path: inset(0);
+  --wm: rgba(80, 34, 116, 0.13);
+  scroll-margin-top: 88px;
+  position: relative;
+  background: #e9c0e9;
+  color: #502274;
+  padding: clamp(72px, 8vw, 118px) clamp(16px, 3.2vw, 40px);
+}
+
+.zoffers-inner {
+  max-width: 1140px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(36px, 5vw, 72px);
+}
+
+/* Left Column: Bold Linktree Lilac + Royal Plum + Acid Lime */
+.zoffers-eyebrow {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(80, 34, 116, 0.12);
+  color: #502274;
+  font: 800 0.68rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.zoffers-copy h2 {
+  margin: 14px 0 0;
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  font-weight: 900;
+  letter-spacing: -0.048em;
+  line-height: 0.97;
+  color: #502274;
+  text-wrap: balance;
+}
+
+.zoffers-lead {
+  margin: 18px 0 0;
+  max-width: 44ch;
+  font-size: clamp(0.96rem, 1.25vw, 1.06rem);
+  line-height: 1.6;
+  color: rgba(80, 34, 116, 0.84);
+}
+
+.zoffers-perks {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.zoffers-perks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(80, 34, 116, 0.12);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #502274;
+}
+
+.zoffers-perk-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #502274;
+  color: #d2e823;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.zoffers-actions {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.zoffers-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 99px;
+  background: #502274;
+  color: #d2e823;
+  font-size: 0.88rem;
+  font-weight: 800;
+  box-shadow: 0 18px 34px -16px rgba(80, 34, 116, 0.55);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+}
+
+.zoffers-btn-primary:hover {
+  transform: translateY(-2px) scale(1.03);
+  background: #3d185b;
+}
+
+.zoffers-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 99px;
+  background: #ffffff;
+  color: #502274;
+  border: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -14px rgba(80, 34, 116, 0.35);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+}
+
+.zoffers-btn-secondary:hover {
+  transform: translateY(-2px) scale(1.03);
+  background: #d2e823;
+  color: #1e4414;
+}
+
+/* Right Column: Interactive 3D Fanned Overlapping Wallet Deck */
+.zoffers-wallet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.zoffers-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 99px;
+  background: rgba(80, 34, 116, 0.12);
+  margin-bottom: 46px;
+}
+
+.zoffers-tab {
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: #502274;
+  font: 800 0.8rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.22s ease, color 0.22s ease;
+}
+
+.zoffers-tab[aria-pressed="true"] {
+  background: #502274;
+  color: #d2e823;
+}
+
+/* Overlapping 3D Stacked Wallet Passes */
+.zoffers-deck {
+  position: relative;
+  width: 100%;
+  max-width: 490px;
+  min-height: 282px;
+  perspective: 1200px;
+}
+
+.zoffers-pass {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 136px;
+  cursor: pointer;
+  transform-origin: center bottom;
+  box-shadow: 0 28px 54px -22px rgba(13, 49, 48, 0.32);
+  transition:
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.45s ease,
+    box-shadow 0.45s ease;
+  will-change: transform;
+}
+
+/* Before scrolled into view: compact neat stack */
+.zoffers-deck[data-visible="false"] .zoffers-pass {
+  transform: translate3d(0, 28px, 0) scale(0.94);
+  opacity: 0;
+}
+
+/* Scroll-triggered fanned overlapping deck positions */
+.zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="0"] {
+  z-index: 3;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+}
+
+.zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="1"] {
+  z-index: 2;
+  opacity: 0.94;
+  transform: translate3d(16px, -24px, 0) rotate(3deg) scale(0.95);
+}
+
+.zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="2"] {
+  z-index: 1;
+  opacity: 0.84;
+  transform: translate3d(30px, -46px, 0) rotate(6deg) scale(0.9);
+}
+
+.zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="1"]:hover {
+  transform: translate3d(18px, -32px, 0) rotate(3.4deg) scale(0.96);
+}
+
+.zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="2"]:hover {
+  transform: translate3d(32px, -54px, 0) rotate(6.4deg) scale(0.91);
+}
+
+/* Three bold Linktree-style wallet pass themes: Butter Gold, Electric Cobalt, Deep Forest × Lime */
+.zoffers-tone-gold {
+  background: linear-gradient(135deg, #f3c430 0%, #d48d11 100%);
+  color: #2b1a00;
+}
+
+.zoffers-tone-berry {
+  background: linear-gradient(135deg, #2665d6 0%, #163d94 100%);
+  color: #102554;
+}
+
+.zoffers-tone-emerald {
+  background: linear-gradient(135deg, #254f1a 0%, #14320d 100%);
+  color: #f3ffe0;
+}
+
+.zoffers-pass-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 22px;
+  border-radius: 21px 12px 12px 21px;
+  background: #fcfaf5;
+  overflow: hidden;
+}
+
+.zoffers-tone-emerald .zoffers-pass-main {
+  background: linear-gradient(155deg, #103a38 0%, #092423 100%);
+  color: #f8efe1;
+}
+
+.zoffers-pass-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zoffers-brand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.zoffers-brand-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f0e4cf;
+  color: #0d3130;
+  display: grid;
+  place-items: center;
+}
+
+.zoffers-tone-emerald .zoffers-brand-dot {
+  background: rgba(210, 232, 35, 0.16);
+  color: #d2e823;
+}
+
+.zoffers-pass-pill {
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(13, 49, 48, 0.08);
+  font: 800 0.62rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.zoffers-tone-emerald .zoffers-pass-pill {
+  background: rgba(210, 232, 35, 0.16);
+  color: #d2e823;
+}
+
+.zoffers-pass-title {
+  margin: 18px 0 14px;
+  font-size: clamp(1.42rem, 2.5vw, 1.9rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.zoffers-pass-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(13, 49, 48, 0.18);
+  font-size: 0.74rem;
+}
+
+.zoffers-tone-emerald .zoffers-pass-foot {
+  border-top-color: rgba(248, 239, 225, 0.2);
+}
+
+.zoffers-pass-foot span {
+  display: block;
+  font: 700 0.6rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.58;
+}
+
+.zoffers-pass-foot b {
+  display: block;
+  margin-top: 3px;
+  font-weight: 800;
+}
+
+.zoffers-status-redeemed {
+  color: #16a34a;
+}
+
+.zoffers-tone-emerald .zoffers-status-redeemed {
+  color: #d2e823;
+}
+
+/* Right perforated QR stub with semi-circular ticket notches */
+.zoffers-pass-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 12px;
+  border-radius: 12px 21px 21px 12px;
+  background: #f2ebe0;
+  border-left: 2px dashed rgba(13, 49, 48, 0.18);
+  color: #0d3130;
+}
+
+.zoffers-tone-emerald .zoffers-pass-stub {
+  background: #0d2f2d;
+  border-left-color: rgba(248, 239, 225, 0.22);
+  color: #f8efe1;
+}
+
+.zoffers-pass-stub::before,
+.zoffers-pass-stub::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d6a332;
+}
+
+.zoffers-tone-berry .zoffers-pass-stub::before,
+.zoffers-tone-berry .zoffers-pass-stub::after {
+  background: #1f53b8;
+}
+
+.zoffers-tone-emerald .zoffers-pass-stub::before,
+.zoffers-tone-emerald .zoffers-pass-stub::after {
+  background: #1c4014;
+}
+
+.zoffers-pass-stub::before {
+  top: -8px;
+}
+
+.zoffers-pass-stub::after {
+  bottom: -8px;
+}
+
+.zoffers-stub-kicker {
+  font: 800 0.56rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.12em;
+  opacity: 0.65;
+  text-align: center;
+}
+
+.zoffers-qr-box {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0d3130;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  box-shadow: 0 8px 18px -8px rgba(13, 49, 48, 0.28);
+}
+
+.zoffers-qr-verified {
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 163, 74, 0.94);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font: 900 0.62rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.08em;
+  animation: zoffers-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.zoffers-stub-code {
+  font: 700 0.64rem/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  opacity: 0.72;
+}
+
+.zoffers-wallet-foot {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 490px;
+}
+
+.zoffers-wallet-note {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: rgba(80, 34, 116, 0.85);
+  flex: 1;
+  min-width: 200px;
+}
+
+.zoffers-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 99px;
+  border: 0;
+  background: #502274;
+  color: #d2e823;
+  font: 800 0.76rem/1 Figtree, ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.zoffers-scan-btn:hover {
+  background: #d2e823;
+  color: #1e4414;
+  transform: translateY(-1px);
+}
+
+@keyframes zoffers-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 960px) {
+  .zoffers-inner {
+    grid-template-columns: 1fr;
+    gap: 44px;
+  }
+
+  .zoffers-tabs {
+    margin-bottom: 52px;
+  }
+}
+
+@media (max-width: 540px) {
+  .zoffers-perks {
+    grid-template-columns: 1fr;
+  }
+
+  .zoffers-pass {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+
+  .zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="1"] {
+    transform: translate3d(8px, -20px, 0) rotate(2deg) scale(0.96);
+  }
+
+  .zoffers-deck[data-visible="true"] .zoffers-pass[data-pos="2"] {
+    transform: translate3d(16px, -38px, 0) rotate(4deg) scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zoffers-pass,
+  .zoffers-qr-verified {
+    animation: none !important;
+    transition: none !important;
+  }
+}

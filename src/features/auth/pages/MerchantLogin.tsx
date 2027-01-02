@@ -8,7 +8,6 @@ import {
   AuthGoogle,
   AuthScreen,
   AuthSubmit,
-  authLink,
 } from "@/features/auth/components/AuthScreen";
 
 export function MerchantLogin() {
@@ -52,23 +51,17 @@ export function MerchantLogin() {
       context="Merchant account"
       title="Merchant sign in"
       description="Manage your store, orders, and loyalty program."
+      tabs="login"
       footer={
-        <>
-          <p className="flex flex-wrap items-center gap-x-2">
-            New to Zentro?
-            <Link to={appRoutes.merchantSignup} search={{ redirect: undefined }} className={authLink}>
-              Register your business
-            </Link>
-          </p>
-          <nav aria-label="Other sign-in options" className="flex flex-wrap gap-x-5">
-            <Link to={appRoutes.customerLogin} search={{ redirect: undefined }} className={authLink}>
-              Customer sign in
-            </Link>
-            <Link to={appRoutes.pos} className={authLink}>
-              POS staff sign in
-            </Link>
-          </nav>
-        </>
+        <nav aria-label="Other sign-in options" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <Link to={appRoutes.customerLogin} search={{ redirect: undefined }} className="font-medium transition-colors hover:text-foreground hover:underline">
+            Customer sign in
+          </Link>
+          <span aria-hidden="true" className="text-border">•</span>
+          <Link to={appRoutes.pos} className="font-medium transition-colors hover:text-foreground hover:underline">
+            POS staff sign in
+          </Link>
+        </nav>
       }
     >
       <AuthError message={error} />
@@ -78,24 +71,29 @@ export function MerchantLogin() {
           name="email"
           type="email"
           autoComplete="username"
+          placeholder="you@cafe.com"
           value={email}
           onChange={setEmail}
         />
         <AuthField
           label="Password"
+          labelAction={
+            <Link
+              to={appRoutes.forgotPassword}
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
+            >
+              Forgot password?
+            </Link>
+          }
           name="password"
           type="password"
           autoComplete="current-password"
+          placeholder="Enter your password"
           value={password}
           onChange={setPassword}
         />
         <AuthSubmit busy={busy}>Sign in</AuthSubmit>
       </form>
-      <div className="flex justify-end text-sm">
-        <Link to={appRoutes.forgotPassword} className={authLink}>
-          Forgot your password?
-        </Link>
-      </div>
       <AuthGoogle label="Continue with Google" onToken={handleGoogleToken} onError={setError} />
     </AuthScreen>
   );

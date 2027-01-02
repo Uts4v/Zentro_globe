@@ -159,7 +159,7 @@ export function GoogleAuthButton({
 
   return (
     <div
-      className={`relative w-full overflow-hidden ${appearance === "customer" ? "rounded-2xl" : "rounded-lg"} focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}
+      className="relative w-full overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background"
     >
       {/* Custom stylized Zentro button (visible to user) */}
       <button
@@ -170,8 +170,8 @@ export function GoogleAuthButton({
         onClick={handleFallbackClick}
         className={
           appearance === "customer"
-            ? `grid h-14 w-full place-items-center gap-2.5 rounded-2xl border border-input bg-background text-sm font-medium text-ink transition-all hover:bg-mist/60 disabled:opacity-50 ${className}`
-            : `grid h-[46px] w-full cursor-pointer place-items-center gap-2.5 rounded-lg border border-input bg-surface text-sm font-semibold text-foreground transition-colors hover:bg-mist disabled:opacity-50 ${className}`
+            ? `grid h-12 w-full cursor-pointer place-items-center gap-2.5 rounded-xl border border-border bg-surface text-sm font-semibold text-ink transition-colors hover:bg-mist/70 disabled:opacity-50 ${className}`
+            : `grid h-12 w-full cursor-pointer place-items-center gap-2.5 rounded-xl border border-border bg-surface text-sm font-semibold text-foreground transition-colors hover:bg-mist/70 disabled:opacity-50 ${className}`
         }
       >
         {busy ? (

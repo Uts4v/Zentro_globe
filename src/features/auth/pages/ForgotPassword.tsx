@@ -21,10 +21,10 @@ export function ForgotPassword() {
   };
 
   return (
-    <CustomerAuthScreen>
+    <CustomerAuthScreen showShowcase={false}>
       <Link
         to={appRoutes.auth}
-        className="mt-8 flex self-start items-center gap-1.5 text-xs text-muted-foreground hover:text-ink"
+        className="flex self-start items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-ink"
       >
         <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" /> Back to sign in
       </Link>

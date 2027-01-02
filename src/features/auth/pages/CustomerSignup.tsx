@@ -8,6 +8,7 @@ import {
   CustomerAuthError,
   CustomerAuthGoogle,
   CustomerAuthScreen,
+  CustomerAuthTabs,
 } from "../components/CustomerAuthScreen";
 import { CustomerSignupFields } from "../components/CustomerSignupFields";
 
@@ -76,13 +77,14 @@ export function CustomerSignup() {
 
   return (
     <CustomerAuthScreen>
-      <div className="mt-12">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">New here</p>
-        <h1 className="font-editorial mt-2 text-5xl leading-[1.08] text-ink">
+      <CustomerAuthTabs active="signup" />
+
+      <div className="mt-7">
+        <h1 className="font-editorial text-[clamp(2.3rem,4.8vw,3.15rem)] leading-[1.03] tracking-tight text-ink">
           Join the loyalty club.
         </h1>
-        <p className="mt-3 max-w-[300px] text-sm text-muted-foreground">
-          Earn from your first order. No card needed.
+        <p className="mt-2 text-sm text-muted-foreground">
+          Earn points from your very first order. No card needed.
         </p>
       </div>
 
@@ -110,24 +112,16 @@ export function CustomerSignup() {
         onError={setError}
       />
 
-      <p className="mt-auto pt-8 text-center text-xs text-muted-foreground">
-        Already have an account?{" "}
+      <div className="mt-7 border-t border-border/70 pt-5 text-center text-xs text-muted-foreground">
+        Running a café or restaurant?{" "}
         <Link
-          to={appRoutes.customerLogin}
+          to={appRoutes.merchantSignup}
           search={{ redirect: undefined }}
-          className="font-medium text-ink underline-offset-4 hover:underline"
+          className="font-semibold text-ink underline-offset-4 hover:underline"
         >
-          Sign in
+          Register your business →
         </Link>
-      </p>
-
-      <Link
-        to={appRoutes.merchantSignup}
-        search={{ redirect: undefined }}
-        className="mt-3 block text-center text-xs text-muted-foreground hover:text-ink hover:underline"
-      >
-        Register your business →
-      </Link>
+      </div>
     </CustomerAuthScreen>
   );
 }

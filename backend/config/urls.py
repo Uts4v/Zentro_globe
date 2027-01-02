@@ -9,12 +9,14 @@ from django.urls import path, re_path, include
 from django.conf import settings
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from accounts.views import upload_image, upload_payment_qr
+from config.contact import contact_submit
 from config.views import healthz, serve_media
 from config.db_browser import db_browser
 
 urlpatterns = [
     path("healthz/", healthz),
     path("admin/", admin.site.urls),
+    path("api/contact/", contact_submit, name="contact-submit"),
     path("api/auth/", include("accounts.urls")),
     path("api/media/upload/", upload_image, name="media-upload"),
     path(

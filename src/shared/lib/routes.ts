@@ -1,6 +1,7 @@
 // Navigation URLs. TanStack file-route IDs remain in the route declarations.
 export const appRoutes = {
   home: "/",
+  contact: "/contact",
   auth: "/auth",
   customerLogin: "/auth/login",
   customerSignup: "/auth/signup",

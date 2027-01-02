@@ -9,6 +9,7 @@ import {
   CustomerAuthGoogle,
   CustomerAuthScreen,
   CustomerAuthSubmit,
+  CustomerAuthTabs,
 } from "../components/CustomerAuthScreen";
 
 export function CustomerLogin() {
@@ -52,39 +53,51 @@ export function CustomerLogin() {
 
   return (
     <CustomerAuthScreen>
-      <div className="mt-12">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">Welcome back</p>
-        <h1 className="font-editorial mt-2 text-5xl leading-[1.08] text-ink">
-          Pick up where you left off.
+      <CustomerAuthTabs active="login" />
+
+      <div className="mt-7">
+        <h1 className="font-editorial text-[clamp(2.3rem,4.8vw,3.15rem)] leading-[1.03] tracking-tight text-ink">
+          Welcome back.
         </h1>
-        <p className="mt-3 max-w-[300px] text-sm text-muted-foreground">
-          Your streak, points, and rewards are waiting.
+        <p className="mt-2 text-sm text-muted-foreground">
+          Sign in to check your points, orders, and saved rewards.
         </p>
       </div>
 
       <CustomerAuthError message={error} />
-      <form onSubmit={handleSubmit} className="mt-10 space-y-3">
+
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <CustomerAuthField
           label="Email"
           name="email"
           type="email"
           autoComplete="username"
-          placeholder="you@maison.com"
+          placeholder="you@example.com"
           icon={<Mail className="h-4 w-4" />}
           value={email}
           onChange={setEmail}
         />
         <CustomerAuthField
           label="Password"
+          labelAction={
+            <Link
+              to={appRoutes.forgotPassword}
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-ink hover:underline"
+            >
+              Forgot password?
+            </Link>
+          }
           name="password"
           type="password"
           autoComplete="current-password"
-          placeholder="••••••••"
+          placeholder="Enter your password"
           icon={<Lock className="h-4 w-4" />}
           value={password}
           onChange={setPassword}
         />
-        <CustomerAuthSubmit busy={busy}>Sign in</CustomerAuthSubmit>
+        <CustomerAuthSubmit busy={busy} arrow>
+          Sign in
+        </CustomerAuthSubmit>
       </form>
 
       <CustomerAuthGoogle
@@ -98,37 +111,25 @@ export function CustomerLogin() {
         </p>
       )}
 
-      <Link
-        to={appRoutes.forgotPassword}
-        className="mt-3 text-center text-xs text-muted-foreground hover:text-ink hover:underline"
+      <nav
+        aria-label="Other sign-in options"
+        className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-border/70 pt-5 text-xs text-muted-foreground"
       >
-        Forgot your password?
-      </Link>
-
-      <p className="mt-auto pt-8 text-center text-xs text-muted-foreground">
-        New to Zentro?{" "}
-        <Link
-          to={appRoutes.customerSignup}
-          search={{ redirect: undefined }}
-          className="font-medium text-ink underline-offset-4 hover:underline"
-        >
-          Create an account
-        </Link>
-      </p>
-
-      <nav aria-label="Other sign-in options">
         <Link
           to={appRoutes.merchantLogin}
           search={{ redirect: undefined }}
-          className="mt-3 block text-center text-xs text-muted-foreground hover:text-ink hover:underline"
+          className="font-medium transition-colors hover:text-ink hover:underline"
         >
-          Are you a business? → Merchant sign in
+          Merchant sign in
         </Link>
+        <span aria-hidden="true" className="text-border">
+          •
+        </span>
         <Link
           to={appRoutes.pos}
-          className="mt-2 block text-center text-xs text-muted-foreground hover:text-ink hover:underline"
+          className="font-medium transition-colors hover:text-ink hover:underline"
         >
-          Staff member? → POS Staff sign in
+          POS staff sign in
         </Link>
       </nav>
     </CustomerAuthScreen>

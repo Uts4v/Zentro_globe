@@ -36,8 +36,8 @@ export function ResetPassword() {
   }
 
   return (
-    <CustomerAuthScreen>
-      <div className="mt-12">
+    <CustomerAuthScreen showShowcase={false}>
+      <div className="mt-4">
         <p className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">New password</p>
         <h1 className="font-display mt-2 text-5xl leading-[1.05] text-ink">
           Set your new
