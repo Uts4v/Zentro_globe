@@ -55,7 +55,8 @@ export interface CafeDiscoveryMapProps {
   manualLocation?: boolean;
   onSetManualLocation?: (point: LatLng) => void;
   onUseGps?: () => void;
-  fitToken?: number;
+  pickRequest?: number;
+  fitToken?: number | string;
   resultsPending?: boolean;
   busy?: boolean;
   className?: string;
@@ -79,6 +80,12 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
+function areaBounds({ lat, lng }: LatLng, radiusKm: number): [number, number, number, number] {
+  const dy = radiusKm / 110.574;
+  const dx = radiusKm / (111.32 * Math.max(Math.cos((lat * Math.PI) / 180), 0.01));
+  return [lng - dx, lat - dy, lng + dx, lat + dy];
+}
+
 function fitMapToPoints(
   map: NativeMap,
   points: LatLng[],
@@ -97,20 +104,7 @@ function fitMapToPoints(
       maxKm = Math.max(maxKm, haversineKm(center, point));
     }
     const radiusKm = Math.max(maxKm * 1.12, 0.3);
-    const latDelta = radiusKm / 110.574;
-    const lngDelta = radiusKm / (111.32 * Math.max(Math.cos((center.lat * Math.PI) / 180), 0.01));
-
-    map.fitBounds(
-      [
-        [center.lng - lngDelta, center.lat - latDelta],
-        [center.lng + lngDelta, center.lat + latDelta],
-      ],
-      {
-        padding: options.padding,
-        maxZoom: options.maxZoom,
-        duration: options.duration,
-      },
-    );
+    map.fitBounds(areaBounds(center, radiusKm), options);
     return;
   }
 
@@ -296,6 +290,7 @@ export function CafeDiscoveryMapInner({
   manualLocation = false,
   onSetManualLocation,
   onUseGps,
+  pickRequest,
   fitToken,
   resultsPending = false,
   busy = false,
@@ -319,7 +314,7 @@ export function CafeDiscoveryMapInner({
     lng: number;
     radiusKm: number;
   } | null>(null);
-  const lastFitTokenRef = useRef<number | null>(null);
+  const lastFitTokenRef = useRef<number | string | null>(null);
   const lastAutoFitKeyRef = useRef<string | null>(null);
   const lastFitUserRef = useRef<{ lat: number; lng: number; tier: string } | null>(null);
   const pannedSelectionRef = useRef<MerchantDiscoveryItem["id"] | null>(null);
@@ -357,11 +352,19 @@ export function CafeDiscoveryMapInner({
   const userAccuracy = userPoint?.accuracy ?? null;
   const hasUser = userLat != null && userLng != null;
 
-  const [initialView] = useState(() => ({
-    longitude: userLng ?? pins[0]?.lng ?? 85.324001,
-    latitude: userLat ?? pins[0]?.lat ?? 27.717245,
-    zoom: 14,
-  }));
+  const [initialView] = useState(() => {
+    // Restore the searched area when switching back from list view.
+    if (searchArea) return { bounds: areaBounds(searchArea, searchArea.radiusKm) };
+    return {
+      longitude: userLng ?? pins[0]?.lng ?? 85.324001,
+      latitude: userLat ?? pins[0]?.lat ?? 27.717245,
+      zoom: hasUser || pins.length ? 14 : 7,
+    };
+  });
+
+  useEffect(() => {
+    if (pickRequest) setPickMode(true);
+  }, [pickRequest]);
 
   const selectedPin = useMemo(
     () => pins.find((pin) => pin.id === selectedId) ?? null,
@@ -469,7 +472,7 @@ export function CafeDiscoveryMapInner({
   );
 
   useEffect(() => {
-    if (!mapLoaded || !mapRef.current || resultsPending) return;
+    if (!mapLoaded || !mapRef.current || resultsPending || searchArea) return;
     const map = mapRef.current.getMap();
     const tokenChanged = fitToken != null && lastFitTokenRef.current !== fitToken;
     const autoKeyChanged = fitToken == null && lastAutoFitKeyRef.current !== fitPointsKey;
@@ -499,6 +502,7 @@ export function CafeDiscoveryMapInner({
   }, [
     mapLoaded,
     resultsPending,
+    searchArea,
     fitToken,
     fitPoints,
     fitPointsKey,
@@ -583,7 +587,7 @@ export function CafeDiscoveryMapInner({
 
   const containerClass = className ?? "glass rounded-3xl h-[260px] w-full";
 
-  if (!hasUser && pins.length === 0) {
+  if (!hasUser && pins.length === 0 && !onSearchArea) {
     return (
       <div className={containerClass}>
         <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
@@ -718,7 +722,7 @@ export function CafeDiscoveryMapInner({
         </div>
       )}
 
-      {onSearchArea && (
+      {onSearchArea && !pickMode && (
         <div className="absolute left-3 top-11 z-20 max-w-[calc(100%-5.5rem)]">
           <button
             type="button"
@@ -800,7 +804,9 @@ export function CafeDiscoveryMapInner({
           {pickMode ? (
             <>
               <MapPin className="h-3 w-3 shrink-0 text-ember" aria-hidden="true" />
-              <span>Tap the map or drag the blue dot to your location</span>
+              <span>
+                {hasUser ? "Tap the map or drag your pin" : "Tap the map to pin your location"}
+              </span>
               <button
                 type="button"
                 onClick={() => setPickMode(false)}
@@ -827,7 +833,9 @@ export function CafeDiscoveryMapInner({
                   ? "Pinned location · Move"
                   : isCoarseLocation
                     ? `Approximate (${formatAccuracy(userAccuracy ?? 0)}) · Set exact spot`
-                    : "Wrong location? Set it on the map"}
+                    : hasUser
+                      ? "Adjust location"
+                      : "Pin my location"}
               </button>
               {manualLocation && onUseGps && (
                 <>

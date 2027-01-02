@@ -297,20 +297,24 @@
   cursor: pointer;
   transition: background 0.18s;
 }
+
 .zt-mobile-toggle:hover {
   background: #eaf6f0;
 }
+
 .zt-mobile-drawer {
   display: none;
   border-top: 1px solid var(--zt-rule);
   background: var(--zt-paper);
   backdrop-filter: blur(10px);
 }
+
 .zt-mobile-nav {
   display: flex;
   flex-direction: column;
   padding-block: 10px 14px;
 }
+
 .zt-mobile-nav a {
   padding: 11px 4px;
   font-size: 0.92rem;
@@ -319,12 +323,15 @@
   border-bottom: 1px solid rgba(214, 231, 221, 0.65);
   transition: color 0.18s;
 }
+
 .zt-mobile-nav a:last-child {
   border-bottom: none;
 }
+
 .zt-mobile-nav a:hover {
   color: var(--zt-ember);
 }
+
 .zt-button {
   justify-content: center;
   gap: 10px;
@@ -926,9 +933,11 @@
   .zt-mobile-toggle {
     display: inline-flex;
   }
+
   .zt-mobile-drawer {
     display: block;
   }
+
   .zt-hero {
     grid-template-columns: 1fr;
     gap: 32px;

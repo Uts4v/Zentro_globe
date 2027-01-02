@@ -19,7 +19,7 @@ export function useDiscoveryCafes(params: DiscoveryParams, enabled = true) {
   };
   return useQuery({
     queryKey: ["merchants", "discovery", keyParams],
-    queryFn: () => getDiscoveryCafes(keyParams),
+    queryFn: ({ signal }) => getDiscoveryCafes(keyParams, signal),
     enabled,
     staleTime: 60_000,
     placeholderData: keepPreviousData,

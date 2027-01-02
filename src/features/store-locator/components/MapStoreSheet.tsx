@@ -5,7 +5,8 @@ import { ArrowRight, Clock, ExternalLink, MapPin, Phone, Tag, X } from "lucide-r
 import { BrandBranchBadge } from "@/features/brands/components/BrandBranchBadge";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { formatDistance } from "../lib/geo";
-import { storeHoursLabel, storePlace, type DiscoveryItem } from "./CafeDirectoryCards";
+import { storeHoursLabel, storePlace } from "../lib/discover";
+import type { DiscoveryItem } from "./CafeDirectoryCards";
 
 function StoreSheetBody({
   store,

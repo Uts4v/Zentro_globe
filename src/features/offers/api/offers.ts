@@ -283,23 +283,27 @@ function query(params: Record<string, string | number | boolean | undefined | nu
 // ── Customer ─────────────────────────────────────────────────────────────────
 
 export const offersApi = {
-  list: (params: {
-    q?: string;
-    category?: string;
-    city?: string;
-    area?: string;
-    merchant?: number | string;
-    lat?: number;
-    lng?: number;
-    radius_km?: number;
-    limit?: number;
-    offset?: number;
-    featured?: 1 | "1" | boolean;
-    sort?: "recommended" | "distance" | "popular" | "discount" | "latest" | "trending";
-  }) =>
+  list: (
+    params: {
+      q?: string;
+      category?: string;
+      city?: string;
+      area?: string;
+      merchant?: number | string;
+      lat?: number;
+      lng?: number;
+      radius_km?: number;
+      limit?: number;
+      offset?: number;
+      featured?: 1 | "1" | boolean;
+      sort?: "recommended" | "distance" | "popular" | "discount" | "latest" | "trending";
+    },
+    signal?: AbortSignal,
+  ) =>
     djangoFetch<{ count: number; results: PublicOffer[] }>(
       apiUrl(offersApiRoutes.list(query(params))),
       {
+        signal,
         headers: optionalAuth(),
       },
     ),

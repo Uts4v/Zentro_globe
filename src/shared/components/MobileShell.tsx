@@ -291,6 +291,14 @@ export function TopBar({
         >
           <ZentroLogo className="h-5 max-w-full sm:h-6" title="" />
         </Link>
+        {firstName && (
+          <p
+            className="hidden min-w-0 truncate text-[15px] font-semibold lg:block"
+            suppressHydrationWarning
+          >
+            {getGreeting()}, {firstName}
+          </p>
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           {right}
           <button

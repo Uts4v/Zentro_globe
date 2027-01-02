@@ -34,9 +34,13 @@ function discoveryQuery(params: DiscoveryParams): URLSearchParams {
 }
 
 /** Approved stores for Discover, with optional location, search and filters. */
-export async function getDiscoveryCafes(params: DiscoveryParams): Promise<MerchantDiscoveryItem[]> {
+export async function getDiscoveryCafes(
+  params: DiscoveryParams,
+  signal?: AbortSignal,
+): Promise<MerchantDiscoveryItem[]> {
   return djangoFetch<MerchantDiscoveryItem[]>(
     apiUrl(discoveryApiRoutes.nearby(discoveryQuery(params))),
+    { signal },
   );
 }
 
