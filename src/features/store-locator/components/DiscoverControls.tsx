@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { BrowseHeader, CategoryRail, categoryButton } from "@/shared/components/CustomerBrowse";
 import * as Popover from "@radix-ui/react-popover";
 import {
   ArrowUpDown,
@@ -375,19 +376,6 @@ export function DiscoverHeader({
 }: ControlsProps & LocationProps) {
   const categories = useOfferCategories();
   const options = categories.data ?? [];
-  const activeCategory = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const chip = activeCategory.current;
-    const row = chip?.parentElement;
-    if (!chip || !row || row.scrollWidth <= row.clientWidth) return;
-    const offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;
-    if (offset < 0 || offset + chip.offsetWidth > row.clientWidth) {
-      row.scrollBy({
-        left: offset - (row.clientWidth - chip.offsetWidth) / 2,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
-    }
-  }, [search.category, categories.data]);
   const subcategory =
     search.category && !options.some((item) => item.slug === search.category)
       ? options.flatMap((item) => item.children ?? []).find((item) => item.slug === search.category)
@@ -397,23 +385,15 @@ export function DiscoverHeader({
 
   return (
     <>
-      <header className="relative isolate overflow-hidden rounded-[24px] bg-linear-to-r from-[#e4f4e9] to-[#ceeadf] p-4 md:p-7 xl:px-9 dark:from-[#193e32] dark:to-[#285b4d]">
-        <img
-          alt=""
-          src="/discover-neighborhood.svg"
-          className="pointer-events-none absolute -right-[11%] bottom-[60px] -z-10 w-[84%] max-w-[332px] select-none [mask-image:linear-gradient(to_right,transparent_20%,black_40%)] md:right-0 md:bottom-0 md:w-[58%] md:max-w-none md:[mask-image:none] dark:brightness-[.8]"
-        />
-        <div className="w-[64%] md:w-auto">
-          <h1 className="text-[clamp(30px,9.3vw,38px)] leading-[1.08] font-bold tracking-[-0.045em] text-[#103e2b] md:text-[48px] xl:text-[54px] dark:text-[#effff3]">
-            Discover
-          </h1>
+      <BrowseHeader
+        title="Discover"
+        context={
           <LocationMenu position={position} onMap={onMap} onRefresh={onRefresh} radius={radius} />
-        </div>
-        <div className="mt-2 flex h-[54px] w-full gap-1 rounded-[18px] bg-card p-[5px] shadow-[0_4px_16px_rgba(22,76,51,0.09)] ring-1 ring-black/5 transition-shadow focus-within:ring-2 focus-within:ring-primary md:mt-3 md:w-[57%] md:max-w-[550px]">
-          <SearchField query={search.q ?? ""} update={update} />
-          <FiltersDialog search={search} update={update} located={located} categories={options} />
-        </div>
-      </header>
+        }
+      >
+        <SearchField query={search.q ?? ""} update={update} />
+        <FiltersDialog search={search} update={update} located={located} categories={options} />
+      </BrowseHeader>
       {categories.isPending ? (
         <div className="mt-4 flex gap-2 overflow-hidden" aria-hidden="true">
           {[76, 150, 174, 102, 155, 98].map((width) => (
@@ -426,30 +406,26 @@ export function DiscoverHeader({
         </div>
       ) : (
         options.length > 0 && (
-          <div
-            role="group"
-            aria-label="Categories"
-            className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:px-0"
+          <CategoryRail
+            label="Categories"
+            selected={search.category}
+            sticky={search.view !== "map"}
           >
             {items.map(({ slug, name }) => {
               const Icon = categoryIcon(slug || "all");
               return (
                 <button
                   key={slug}
-                  ref={(search.category ?? "") === slug ? activeCategory : null}
                   type="button"
                   aria-pressed={(search.category ?? "") === slug}
                   onClick={() => update({ category: slug || undefined })}
-                  className={cn(
-                    choiceClass,
-                    "h-11 px-4 md:max-xl:px-2.5 md:max-xl:gap-1.5 aria-pressed:border-[#165c39] aria-pressed:bg-[#165c39] aria-pressed:text-white dark:aria-pressed:border-primary dark:aria-pressed:bg-accent dark:aria-pressed:text-accent-foreground",
-                  )}
+                  className={categoryButton}
                 >
                   <Icon className="size-[17px]" /> {name}
                 </button>
               );
             })}
-          </div>
+          </CategoryRail>
         )
       )}
     </>

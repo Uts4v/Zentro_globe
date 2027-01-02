@@ -8,6 +8,7 @@ import type {
   MenuOption,
   MenuOptionGroup,
 } from "../../../shared/types/api.types";
+import { catalogMerchant, type PublicCatalog } from "./publicCatalog";
 import { catalogApiRoutes } from "./routes";
 
 type CatalogFilters = { q?: string; category_id?: number | string; available_only?: boolean };
@@ -84,9 +85,10 @@ export const menuApi = {
     if (filters?.category_id != null) params.set("category_id", String(filters.category_id));
     if (filters?.available_only) params.set("available_only", "1");
     const qs = params.toString();
-    return djangoFetch<MenuCatalog>(
+    const catalog = await djangoFetch<PublicCatalog>(
       apiUrl(catalogApiRoutes.catalog(merchantId, qs ? `?${qs}` : "")),
     );
+    return { ...catalog, merchant: catalogMerchant(catalog) };
   },
 
   // ── Menu categories ─────────────────────────────────────────────────────────
@@ -129,26 +131,20 @@ export const menuApi = {
 
   // ── Option groups (variants / modifiers) ────────────────────────────────────
   optionGroups: async (menuItemId: string | number): Promise<MenuOptionGroup[]> => {
-    return djangoFetch<MenuOptionGroup[]>(
-      apiUrl(catalogApiRoutes.optionGroups(menuItemId)),
-      {
-        headers: authHeaders(),
-      },
-    );
+    return djangoFetch<MenuOptionGroup[]>(apiUrl(catalogApiRoutes.optionGroups(menuItemId)), {
+      headers: authHeaders(),
+    });
   },
 
   createOptionGroup: async (
     menuItemId: string | number,
     input: Partial<Omit<MenuOptionGroup, "options">> & { options?: Partial<MenuOption>[] },
   ): Promise<MenuOptionGroup> => {
-    return djangoFetch<MenuOptionGroup>(
-      apiUrl(catalogApiRoutes.optionGroups(menuItemId)),
-      {
-        method: "POST",
-        headers: authHeaders(true),
-        body: JSON.stringify(input),
-      },
-    );
+    return djangoFetch<MenuOptionGroup>(apiUrl(catalogApiRoutes.optionGroups(menuItemId)), {
+      method: "POST",
+      headers: authHeaders(true),
+      body: JSON.stringify(input),
+    });
   },
 
   updateOptionGroup: async (
@@ -156,24 +152,21 @@ export const menuApi = {
     groupId: string | number,
     input: Partial<MenuOptionGroup>,
   ): Promise<MenuOptionGroup> => {
-    return djangoFetch<MenuOptionGroup>(
-      apiUrl(catalogApiRoutes.optionGroup(menuItemId, groupId)),
-      {
-        method: "PATCH",
-        headers: authHeaders(true),
-        body: JSON.stringify(input),
-      },
-    );
+    return djangoFetch<MenuOptionGroup>(apiUrl(catalogApiRoutes.optionGroup(menuItemId, groupId)), {
+      method: "PATCH",
+      headers: authHeaders(true),
+      body: JSON.stringify(input),
+    });
   },
 
   deleteOptionGroup: async (
     menuItemId: string | number,
     groupId: string | number,
   ): Promise<void> => {
-    return djangoFetch<void>(
-      apiUrl(catalogApiRoutes.optionGroup(menuItemId, groupId)),
-      { method: "DELETE", headers: authHeaders() },
-    );
+    return djangoFetch<void>(apiUrl(catalogApiRoutes.optionGroup(menuItemId, groupId)), {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
   },
 
   addOption: async (
@@ -181,14 +174,11 @@ export const menuApi = {
     groupId: string | number,
     input: Partial<MenuOption>,
   ): Promise<MenuOption> => {
-    return djangoFetch<MenuOption>(
-      apiUrl(catalogApiRoutes.options(menuItemId, groupId)),
-      {
-        method: "POST",
-        headers: authHeaders(true),
-        body: JSON.stringify(input),
-      },
-    );
+    return djangoFetch<MenuOption>(apiUrl(catalogApiRoutes.options(menuItemId, groupId)), {
+      method: "POST",
+      headers: authHeaders(true),
+      body: JSON.stringify(input),
+    });
   },
 
   updateOption: async (
@@ -197,14 +187,11 @@ export const menuApi = {
     optionId: string | number,
     input: Partial<MenuOption>,
   ): Promise<MenuOption> => {
-    return djangoFetch<MenuOption>(
-      apiUrl(catalogApiRoutes.option(menuItemId, groupId, optionId)),
-      {
-        method: "PATCH",
-        headers: authHeaders(true),
-        body: JSON.stringify(input),
-      },
-    );
+    return djangoFetch<MenuOption>(apiUrl(catalogApiRoutes.option(menuItemId, groupId, optionId)), {
+      method: "PATCH",
+      headers: authHeaders(true),
+      body: JSON.stringify(input),
+    });
   },
 
   deleteOption: async (
@@ -212,9 +199,9 @@ export const menuApi = {
     groupId: string | number,
     optionId: string | number,
   ): Promise<void> => {
-    return djangoFetch<void>(
-      apiUrl(catalogApiRoutes.option(menuItemId, groupId, optionId)),
-      { method: "DELETE", headers: authHeaders() },
-    );
+    return djangoFetch<void>(apiUrl(catalogApiRoutes.option(menuItemId, groupId, optionId)), {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
   },
 };

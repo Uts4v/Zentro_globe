@@ -11,26 +11,37 @@ export function CardsPage() {
   const isIndex = matches[matches.length - 1]?.routeId === "/cards";
   const navigate = useNavigate();
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
 
   return (
     <>
-      <MobileShell>
+      <MobileShell wide>
         <TopBar
+          compact
           right={
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
               aria-label="Scan QR"
-              className="grid size-[44px] shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-accent px-3 text-[13px] font-bold text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
             >
-              <Scan className="h-4 w-4" />
+              <Scan className="size-4" aria-hidden="true" />{" "}
+              <span className="hidden min-[350px]:inline">Scan</span>
             </button>
           }
         />
-        <main className="px-5 pb-10 pt-2">{isIndex ? <MembershipCardStack /> : <Outlet />}</main>
+        <main className="min-w-0 px-4 pt-4 pb-5 md:px-7 lg:px-8">
+          {isIndex ? (
+            <MembershipCardStack selected={selected} setSelected={setSelected} />
+          ) : (
+            <Outlet />
+          )}
+        </main>
 
-        <InstallBanner />
-        <UpdateBanner />
+        <div className="mx-auto max-w-[1120px] pb-4">
+          <InstallBanner />
+          <UpdateBanner />
+        </div>
       </MobileShell>
 
       {scannerOpen && (

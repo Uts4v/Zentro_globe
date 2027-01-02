@@ -56,7 +56,7 @@ const sidebarItem =
 function BottomNav({ path }: { path: string }) {
   return (
     <nav
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[460px]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[460px] before:absolute before:inset-x-0 before:-top-5 before:bottom-0 before:-z-10 before:bg-linear-to-t before:from-background before:from-15% before:via-background/85 before:to-transparent"
       aria-label="Customer navigation"
     >
       <div className="pointer-events-auto mx-3 mb-[max(10px,env(safe-area-inset-bottom))] flex h-16 items-center justify-between rounded-[32px] border border-border bg-card px-2 shadow-elevated">
@@ -72,11 +72,13 @@ function BottomNav({ path }: { path: string }) {
               className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-full font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                 item.center
                   ? "-mt-6 shrink-0 text-foreground"
-                  : `min-w-0 flex-1 py-1 ${active ? "text-foreground" : "text-muted-foreground"}`
+                  : `min-w-0 flex-1 py-1 ${active ? "text-primary" : "text-muted-foreground"}`
               }`}
             >
               {item.center ? (
-                <span className="grid size-14 place-items-center rounded-full bg-black text-white shadow-[0_10px_25px_rgba(0,0,0,0.3)] motion-safe:transition-transform active:scale-90">
+                <span
+                  className={`grid size-14 place-items-center rounded-full text-white ring-[3px] ring-card shadow-[0_6px_16px_rgba(0,0,0,.15)] motion-safe:transition-transform active:scale-90 ${active ? "bg-[#165c39]" : "bg-[#19251f]"}`}
+                >
                   <Icon size={24} strokeWidth={2.2} aria-hidden="true" />
                 </span>
               ) : (
@@ -84,7 +86,7 @@ function BottomNav({ path }: { path: string }) {
               )}
               <span className="mt-0.5 text-[9px]">{item.label}</span>
               {active && !item.center && (
-                <span aria-hidden="true" className="mt-0.5 size-1 rounded-full bg-foreground" />
+                <span aria-hidden="true" className="mt-0.5 size-1 rounded-full bg-primary" />
               )}
             </Link>
           );
@@ -153,7 +155,7 @@ export function MobileShell({
     return (
       <div data-customer-shell className="zentro-wide min-h-dvh overflow-x-clip bg-background">
         <DesktopSidebar path={path} />
-        <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col pb-[calc(6rem+env(safe-area-inset-bottom))] md:max-w-3xl lg:ml-60 lg:max-w-none lg:pb-16">
+        <div className="relative mx-auto flex min-h-dvh max-w-[460px] flex-col pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:max-w-2xl md:max-w-3xl lg:ml-60 lg:max-w-none lg:pb-16">
           <div className="mx-auto flex w-full flex-1 flex-col lg:max-w-[1240px] lg:px-4">
             {children}
           </div>

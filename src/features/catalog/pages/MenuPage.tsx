@@ -6,15 +6,22 @@ import {
   useMerchantSpecials,
 } from "@/features/customer-management/hooks/useCustomerData";
 import type { MenuItem } from "@/shared/types/api.types";
-import ProductDetailSheet, {
-  type ProductDraft,
-} from "@/features/catalog/components/ProductDetailSheet";
+import ProductDetailSheet from "@/features/catalog/components/ProductDetailSheet";
 import { MobileShell, TopBar } from "@/shared/components/MobileShell";
 import { formatCurrency } from "@/shared/lib/currency";
-import { ArrowRight, Loader2, ShoppingBag } from "lucide-react";
-import { useState, useEffect, useMemo, type CSSProperties } from "react";
+import { ArrowRight, ArrowLeftRight, ShoppingBag } from "lucide-react";
+import {
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useDeferredValue,
+  type CSSProperties,
+} from "react";
 
 import { SpecialBanner } from "../components/CustomerMenuCards";
+import { lineUnitPrice } from "@/shared/lib/menu-utils";
+import { menuResults, type MenuSort } from "../components/MenuPresentation";
 import { CustomerMenuFilters } from "../components/CustomerMenuFilters";
 import { CustomerMenuResults } from "../components/CustomerMenuResults";
 
@@ -31,7 +38,12 @@ function getMerchantAccent(color: string | null | undefined): CSSProperties | un
 }
 
 export function MenuPage() {
-  const { cart, addLine, pruneCart, selectedMerchantId, setSelectedMerchant } = useStore();
+  const selectedMerchantId = useStore((s) => s.selectedMerchantId);
+  const setSelectedMerchant = useStore((s) => s.setSelectedMerchant);
+  const cart = useStore((s) => s.cart);
+  const addLine = useStore((s) => s.addLine);
+  const pruneCart = useStore((s) => s.pruneCart);
+  const [sort, setSort] = useState<MenuSort>("default");
   const [cat, setCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
@@ -63,6 +75,8 @@ export function MenuPage() {
 
   useEffect(() => {
     setActiveItem(null);
+    setSearch("");
+    setCat(null);
   }, [selectedMerchantId]);
 
   useEffect(() => {
@@ -75,31 +89,21 @@ export function MenuPage() {
   const items = useMemo(() => catalog?.items ?? [], [catalog]);
   const currencySymbol = merchant?.currency_symbol || "Rs";
   const merchantAccent = getMerchantAccent(merchant?.store_theme_color);
+
   const categories = useMemo(() => {
-    const categoryEmojis = new Map<string, string>();
+    const used = new Set(items.map((item) => item.category_name || item.category).filter(Boolean));
+    const ordered = new Set<string>();
     for (const entry of catalog?.categories ?? []) {
-      if (entry.is_active !== false && !categoryEmojis.has(entry.name)) {
-        categoryEmojis.set(entry.name, entry.emoji || "🍽️");
-      }
+      if (entry.is_active !== false && used.has(entry.name)) ordered.add(entry.name);
     }
-    for (const { category } of items) {
-      if (category && !categoryEmojis.has(category)) categoryEmojis.set(category, "🍽️");
-    }
-    return Array.from(categoryEmojis, ([name, emoji]) => ({ name, emoji }));
+    return [...new Set([...ordered, ...used])];
   }, [catalog, items]);
-  const category = categories.some(({ name }) => name === cat) ? cat : null;
-  const query = search.trim();
-  const filteredItems = useMemo(() => {
-    const q = query.toLowerCase();
-    return items.filter(
-      (item) =>
-        (!category || item.category === category) &&
-        (!q ||
-          [item.name, item.description, item.short_description].some((text) =>
-            text?.toLowerCase().includes(q),
-          )),
-    );
-  }, [items, category, query]);
+  const category = cat && categories.includes(cat) ? cat : null;
+  const query = useDeferredValue(search.trim());
+  const filteredItems = useMemo(
+    () => menuResults(items, category, query, sort),
+    [items, category, query, sort],
+  );
   const special = specials[0];
   const linkedItem =
     special?.linked_menu_item != null
@@ -108,129 +112,122 @@ export function MenuPage() {
   const count = cartCount(cart);
   const total = cartTotals(cart);
   const bagTotal = formatCurrency(total, currencySymbol, Number.isInteger(total) ? 0 : 2);
-
-  function handleAdd(draft: ProductDraft) {
-    addLine({
-      itemId: draft.itemId,
-      qty: draft.qty,
-      selections: draft.selections,
-      specialInstructions: draft.specialInstructions,
-      unitPrice: draft.unitPrice,
-    });
-  }
+  const quantities = useMemo(() => {
+    const byItem = new Map<string, number>();
+    for (const line of cart) byItem.set(line.itemId, (byItem.get(line.itemId) ?? 0) + line.qty);
+    return byItem;
+  }, [cart]);
+  const quickAdd = useCallback(
+    (item: MenuItem) => {
+      addLine({
+        itemId: String(item.id),
+        qty: 1,
+        unitPrice: lineUnitPrice(item),
+        selections: [],
+        specialInstructions: "",
+      });
+    },
+    [addLine],
+  );
+  const reset = useCallback(() => {
+    setSearch("");
+    setCat(null);
+  }, []);
+  const { refetch } = catalogQuery;
 
   return (
-    <MobileShell>
-      <TopBar title="Menu" />
-      <main className={`flex flex-col gap-4 ${count > 0 ? "pb-24" : "pb-6"}`}>
-        {!selectedMerchantId && findingStore ? (
-          <div role="status" className="flex justify-center py-12">
-            <Loader2
-              className="size-6 text-muted-foreground motion-safe:animate-spin"
-              aria-hidden="true"
-            />
-            <span className="sr-only">Loading menu…</span>
-          </div>
-        ) : !selectedMerchantId ? (
-          <section className="px-5">
-            <div className="rounded-[24px] bg-mist p-8 text-center">
-              <p className="text-sm font-semibold text-foreground">No store selected</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Pick a store from the map to view its menu.
-              </p>
-              <Link
-                to="/map"
-                className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-foreground px-6 text-xs font-medium text-background transition-transform active:scale-95"
-              >
-                Discover stores
-              </Link>
-            </div>
+    <MobileShell wide>
+      <TopBar
+        compact
+        right={
+          <Link
+            to="/stores"
+            search={{ view: "list" }}
+            aria-label="Change café"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-accent px-3 text-[13px] font-bold text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+          >
+            <ArrowLeftRight className="size-4" aria-hidden="true" />
+            <span className="hidden min-[360px]:inline">Change café</span>
+          </Link>
+        }
+      />
+      <main
+        className={`min-w-0 px-4 pt-4 md:px-7 lg:px-8 [&_article]:scroll-mt-16 [&_article]:scroll-mb-44 ${count > 0 ? "pb-24" : "pb-6"}`}
+      >
+        <CustomerMenuFilters
+          search={search}
+          setSearch={setSearch}
+          merchantName={merchant?.name}
+          merchantAccent={merchantAccent}
+          categories={categories}
+          category={category}
+          setCat={setCat}
+          sort={sort}
+          setSort={setSort}
+        />
+        {!selectedMerchantId && !findingStore ? (
+          <section className="mt-4 rounded-[24px] bg-mist p-8 text-center">
+            <p className="text-lg font-bold">Choose a store</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pick a store in Discover to see its menu.
+            </p>
+            <Link
+              to="/stores"
+              search={{ view: "list" }}
+              className="mt-5 inline-flex h-12 items-center justify-center rounded-full bg-foreground px-6 text-sm font-bold text-background"
+            >
+              Discover stores
+            </Link>
           </section>
         ) : (
           <>
-            {special && (
-              <div className="px-5">
-                <SpecialBanner
-                  key={special.id}
-                  special={special}
-                  currencySymbol={currencySymbol}
-                  onOrder={linkedItem ? () => setActiveItem(linkedItem) : undefined}
-                />
-              </div>
+            {special && !query && !category && (
+              <SpecialBanner
+                key={special.id}
+                special={special}
+                currencySymbol={currencySymbol}
+                onOrder={linkedItem ? () => setActiveItem(linkedItem) : undefined}
+              />
             )}
-            {(merchant || !loading) && (
-              <div className="flex items-center justify-between gap-2 px-5">
-                {merchant && (
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-6 shrink-0 place-items-center rounded-lg bg-ember/15 text-xs text-ember"
-                    >
-                      ☕
-                    </span>
-                    <p className="truncate text-xs font-semibold text-foreground">
-                      {merchant.name}
-                    </p>
-                  </div>
-                )}
-                <Link
-                  to="/stores"
-                  search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
-                  className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Change café <ArrowRight className="size-3" aria-hidden="true" />
-                </Link>
-              </div>
-            )}
-            <CustomerMenuFilters
-              search={search}
-              setSearch={setSearch}
-              merchantName={merchant?.name}
-              merchantAccent={merchantAccent}
-              categories={categories}
-              category={category}
-              setCat={setCat}
-            />
             <CustomerMenuResults
-              query={query}
-              loading={loading}
+              filtered={!!(category || query)}
+              onReset={reset}
+              loading={findingStore || loading}
               hasCatalog={!!catalog}
-              onRetry={() => void catalogQuery.refetch()}
+              onRetry={refetch}
               filteredItems={filteredItems}
               currencySymbol={currencySymbol}
               setActiveItem={setActiveItem}
+              onAdd={quickAdd}
+              quantities={quantities}
             />
           </>
         )}
       </main>
-
+      <div role="status" className="sr-only">
+        {count} {count === 1 ? "item" : "items"} in bag, {bagTotal}
+      </div>
       {count > 0 && (
         <Link
           to="/cart"
-          aria-label={`View bag: ${count} ${count === 1 ? "item" : "items"}, ${bagTotal}`}
-          className="fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[400px] items-center justify-between gap-2 rounded-full bg-foreground px-5 py-3.5 text-background transition-colors"
-          style={{
-            ...merchantAccent,
-            boxShadow: "0 8px 32px -4px rgba(0,0,0,0.25)",
-            width: "calc(100% - 40px)",
-          }}
+          aria-label={`View bag, ${count} ${count === 1 ? "item" : "items"}, ${bagTotal}`}
+          className="fixed inset-x-4 bottom-[calc(6.6rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-[410px] items-center justify-between gap-2 rounded-full bg-[#103e2b] px-5 py-3.5 text-white shadow-[0_8px_32px_-4px_rgba(0,0,0,.25)] ring-2 ring-card/60 lg:bottom-7 lg:left-60 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5"
+          style={merchantAccent}
         >
-          <span className="flex items-center gap-2 text-sm font-medium">
-            <ShoppingBag className="size-4 shrink-0" aria-hidden="true" /> {count}{" "}
-            {count === 1 ? "item" : "items"}
+          <span className="flex items-center gap-2 text-sm font-bold">
+            <ShoppingBag className="size-[18px] shrink-0" aria-hidden="true" /> View bag ({count})
           </span>
-          <span className="font-display text-lg">
-            {bagTotal} <span aria-hidden="true">→</span>
+          <span className="inline-flex items-center gap-2 font-bold tabular-nums">
+            {bagTotal} <ArrowRight className="size-4" aria-hidden="true" />
           </span>
         </Link>
       )}
-
       <ProductDetailSheet
         open={!!activeItem}
         item={activeItem}
         currencySymbol={currencySymbol}
         onClose={() => setActiveItem(null)}
-        onAdd={handleAdd}
+        onAdd={addLine}
       />
     </MobileShell>
   );

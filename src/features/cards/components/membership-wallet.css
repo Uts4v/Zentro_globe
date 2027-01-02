@@ -1,23 +1,110 @@
-.wc { overflow-x: clip; }
-.wc-frame { width: 100%; min-height: 210px; aspect-ratio: 1.586 / 1; border-radius: 20px; }
-.wc-deck { display: grid; padding-top: 52px; perspective: 1200px; }
-.wc-card { grid-area: 1 / 1; transform-origin: top center; transition: transform .45s cubic-bezier(.22,1.2,.36,1), opacity .3s; }
-.wc-card.is-dragging { transition: none; }
-.wc-flip { position: relative; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.22,1,.36,1); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
-.wc-flip:active { cursor: grabbing; }
-.wc-flip.is-flipped { transform: rotateY(180deg); }
-.wc-flip:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.wc-face { position: absolute; inset: 0; overflow: hidden; border-radius: 20px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 22px 40px -18px #0009, 0 0 0 1px #ffffff1f inset; }
-.wc-face img { pointer-events: none; }
-/* moving glare */
-.wc-face:first-child::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--gx, 20%) var(--gy, 0%), #ffffff40, transparent 55%); }
-.wc-back { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #14261d; font-size: .75rem; font-weight: 600; transform: rotateY(180deg); }
-/* all cards: overlapped like a wallet */
-.wc-row { position: relative; animation: wc-deal .45s calc(var(--i) * 60ms) cubic-bezier(.22,1,.36,1) both; }
-.wc-row + .wc-row { margin-top: -130px; }
-.wc-row button { overflow: hidden; box-shadow: 0 -8px 24px -12px #0008; transition: translate .25s; }
-.wc-row button:hover, .wc-row button:focus-visible { translate: 0 -14px; }
-.wc-shimmer { animation: wc-pulse 1.2s ease-in-out infinite alternate; }
-@keyframes wc-deal { from { opacity: 0; translate: 0 60px; } }
-@keyframes wc-pulse { to { opacity: .5; } }
-@media (prefers-reduced-motion: reduce) { .wc * { animation: none !important; transition: none !important; } }
+.wallet-card {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.wallet-face {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1.6;
+  overflow: hidden;
+  border-radius: 6cqw;
+  padding: 5.5cqw 6cqw;
+  text-align: left;
+  line-height: 1.2;
+  box-shadow:
+    inset 0 0 0 1px #ffffff20,
+    0 14px 26px -15px #0a382c70;
+}
+
+.wallet-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 10% -40%, #ffffff36, transparent 62%);
+}
+
+.wallet-mark {
+  display: grid;
+  place-items: center;
+  width: 10.5cqw;
+  height: 10.5cqw;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  font-size: 5cqw;
+  font-weight: 700;
+}
+
+.wallet-caption {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: max(9px, 2.8cqw);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.wallet-flip {
+  position: relative;
+  display: block;
+  transform-style: preserve-3d;
+  transition: transform 0.38s cubic-bezier(0.2, 0.65, 0.28, 1);
+}
+
+.wallet-flip[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.wallet-flip > .wallet-card,
+.wallet-qr {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.wallet-qr {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2%;
+  border-radius: 6% / 9.6%;
+  background: #113f32;
+  color: white;
+  box-shadow: 0 14px 26px -15px #0a382c70;
+  transform: rotateY(180deg);
+}
+
+.wallet-swipe {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  perspective: 1150px;
+  transform: translateX(var(--drag, 0px));
+  transition: transform 0.2s ease-out;
+}
+
+.wallet-swipe[data-dragging] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-flip,
+  .wallet-swipe {
+    transition: none;
+  }
+}

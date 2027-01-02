@@ -98,7 +98,7 @@ export function InstallBanner() {
               <span className="font-medium">Add to Home Screen</span> in Safari.
             </p>
           ) : (
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={handleInstall}
                 disabled={loading}
@@ -136,15 +136,15 @@ export function UpdateBanner() {
 
   return (
     <div className="glass-strong mx-5 mb-4 rounded-2xl p-4 border border-ember/20">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ember-soft">
           <Download className="h-5 w-5 text-ember" />
         </div>
-        <div className="flex-1">
+        <div className="min-w-36 flex-1">
           <p className="text-sm font-medium text-foreground">Update available</p>
           <p className="text-xs text-muted-foreground">Refresh to get the latest features.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="ml-auto flex gap-2">
           <button
             onClick={applyUpdate}
             className="inline-flex h-9 items-center rounded-full bg-ink-contrast px-4 text-xs font-medium text-primary-foreground"
@@ -153,6 +153,7 @@ export function UpdateBanner() {
           </button>
           <button
             onClick={() => setDismissed(true)}
+            aria-label="Dismiss update"
             className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted"
           >
             <X className="h-3.5 w-3.5" />
