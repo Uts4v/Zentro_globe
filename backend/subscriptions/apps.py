@@ -8,3 +8,6 @@ class SubscriptionsConfig(AppConfig):
 
     def ready(self):
         import subscriptions.signals  # noqa: F401
+        from subscriptions.scheduler import start_daily_lifecycle_scheduler
+
+        start_daily_lifecycle_scheduler()

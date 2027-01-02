@@ -67,5 +67,5 @@ RUN SECRET_KEY=build-time-key python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-# Run migrations, provision superuser (never blocks startup), then start Daphne
-CMD ["sh", "-c", "python manage.py collectstatic --noinput && python manage.py migrate --noinput && { python manage.py ensure_superuser || echo 'superuser skipped (env vars not set)'; }; exec daphne -b 0.0.0.0 -p ${PORT:-8000} config.asgi:application"]
+# Run migrations, provision superuser & run initial subscription lifecycle sweep (never blocks startup), then start Daphne
+CMD ["sh", "-c", "python manage.py collectstatic --noinput && python manage.py migrate --noinput && { python manage.py ensure_superuser || echo 'superuser skipped (env vars not set)'; } && { python manage.py subscriptions_lifecycle || echo 'subscription lifecycle sweep skipped'; }; exec daphne -b 0.0.0.0 -p ${PORT:-8000} config.asgi:application"]

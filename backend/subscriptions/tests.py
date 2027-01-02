@@ -600,3 +600,25 @@ class SubscriptionSystemTestCase(TestCase):
             )
             self.assertEqual(resp.status_code, 200, resp.data)
             self.assertTrue(resp.data["verified"])
+
+    def test_daily_scheduler_lock_deduplicates_same_day_runs(self):
+        from django.core.cache import cache
+        from .scheduler import run_locked_daily_lifecycle
+
+        now = timezone.now()
+        cache.delete(f"subscriptions:lifecycle:daily:{now.strftime('%Y-%m-%d')}")
+
+        first = run_locked_daily_lifecycle(now=now)
+        self.assertFalse(first["skipped"])
+        self.assertGreaterEqual(first["checked"], 1)
+
+        # Second call on the same UTC day is safely skipped by the lock
+        second = run_locked_daily_lifecycle(now=now)
+        self.assertTrue(second["skipped"])
+        self.assertEqual(second["reason"], "already_ran_today")
+
+        # Next UTC day runs cleanly again
+        tomorrow = now + timedelta(days=1)
+        cache.delete(f"subscriptions:lifecycle:daily:{tomorrow.strftime('%Y-%m-%d')}")
+        third = run_locked_daily_lifecycle(now=tomorrow)
+        self.assertFalse(third["skipped"])

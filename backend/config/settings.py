@@ -134,6 +134,20 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_TRACK_STARTED = True
+CELERY_BEAT_SCHEDULE = {
+    "subscriptions-daily-lifecycle": {
+        "task": "subscriptions.tasks.run_daily_subscription_lifecycle",
+        "schedule": 60 * 60 * 6,  # Check every 6h; Redis day-lock runs once per UTC day
+    },
+}
+
+# Built-in zero-cost daily subscription lifecycle scheduler inside Daphne/ASGI.
+SUBSCRIPTIONS_AUTO_SCHEDULER_ENABLED = (
+    os.getenv("SUBSCRIPTIONS_AUTO_SCHEDULER_ENABLED", "True").lower() in ("true", "1", "yes")
+)
+SUBSCRIPTIONS_LIFECYCLE_INTERVAL_SECONDS = int(
+    os.getenv("SUBSCRIPTIONS_LIFECYCLE_INTERVAL_SECONDS", str(6 * 60 * 60))
+)
 
 # ── Slow request logging ──────────────────────────────────────────────────────
 SLOW_REQUEST_THRESHOLD_SECONDS = float(os.getenv("SLOW_REQUEST_THRESHOLD_SECONDS", "1.0"))
@@ -649,6 +663,7 @@ LOGGING = {
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "config.middleware": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "config.contact": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
+        "subscriptions": {"handlers": ["console_simple"], "level": "INFO", "propagate": False},
         "django.channels.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
