@@ -1,6 +1,8 @@
 // "Continue with Google" — Google Identity Services (GIS).
-// Uses Google's official rendered button overlay to guarantee reliable, popup-based
-// OAuth sign-in across all browsers without One Tap FedCM suppression or cooldowns.
+// Uses a module-level GIS singleton so `google.accounts.id.initialize()` runs only
+// once per client ID across SPA route transitions (preventing stale callbacks and
+// GSI multiple-initialize warnings), and uses Google's rendered button overlay for
+// reliable popup-based OAuth across all browsers.
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -36,6 +38,12 @@ declare global {
   }
 }
 
+type GsiResponse = { credential?: string; error?: string };
+
+let gsiPromise: Promise<void> | null = null;
+let initializedClientId: string | null = null;
+let activeResponseHandler: ((response: GsiResponse) => void) | null = null;
+
 function getGoogleClientId(): string {
   if (typeof window !== "undefined" && window.__GOOGLE_CLIENT_ID__) {
     return window.__GOOGLE_CLIENT_ID__.trim();
@@ -44,22 +52,47 @@ function getGoogleClientId(): string {
   return envVal || "";
 }
 
-let gsiPromise: Promise<void> | null = null;
-
 function loadGsi(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (window.google?.accounts?.id) return Promise.resolve();
   if (gsiPromise) return gsiPromise;
   gsiPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]',
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Failed to load Google sign-in.")), {
+        once: true,
+      });
+      return;
+    }
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
     s.async = true;
     s.defer = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error("Failed to load Google sign-in."));
+    s.onerror = () => {
+      gsiPromise = null;
+      reject(new Error("Failed to load Google sign-in."));
+    };
     document.head.appendChild(s);
   });
   return gsiPromise;
+}
+
+function ensureGsiInitialized(clientId: string) {
+  if (!window.google?.accounts?.id) return;
+  if (initializedClientId === clientId) return;
+  window.google.accounts.id.initialize({
+    client_id: clientId,
+    callback: (response) => {
+      activeResponseHandler?.(response);
+    },
+    auto_select: false,
+    cancel_on_tap_outside: true,
+  });
+  initializedClientId = clientId;
 }
 
 export function GoogleAuthButton({
@@ -78,46 +111,57 @@ export function GoogleAuthButton({
   const [busy, setBusy] = useState(false);
   const clientId = getGoogleClientId();
   const overlayRef = useRef<HTMLDivElement | null>(null);
-  const callbackRef = useRef<
-    ((response: { credential?: string; error?: string }) => void) | undefined
-  >(undefined);
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
-  const initializedClientIdRef = useRef<string | null>(null);
+  const busyResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  callbackRef.current = (response) => {
+  const clearBusyTimer = () => {
+    if (busyResetTimerRef.current) {
+      clearTimeout(busyResetTimerRef.current);
+      busyResetTimerRef.current = null;
+    }
+  };
+
+  const handleResponse = useRef((response: GsiResponse) => {
+    clearBusyTimer();
     setBusy(false);
     if (response.credential) {
       onTokenRef.current(response.credential);
     } else if (errorRef.current) {
       errorRef.current(response.error || "Google sign-in was cancelled.");
     }
-  };
+  });
 
   useEffect(() => {
     if (!clientId) return;
     let isMounted = true;
 
+    const dispatch = (response: GsiResponse) => {
+      if (isMounted) handleResponse.current(response);
+    };
+    activeResponseHandler = dispatch;
+
+    // If the user closes the Google popup without signing in, GIS does not fire
+    // `callback`. Reset the spinner shortly after focus returns to the page.
+    const onWindowFocus = () => {
+      if (!isMounted) return;
+      clearBusyTimer();
+      busyResetTimerRef.current = setTimeout(() => {
+        if (isMounted) setBusy(false);
+      }, 1500);
+    };
+    window.addEventListener("focus", onWindowFocus);
+
     loadGsi()
       .then(() => {
         if (!isMounted || !window.google?.accounts?.id) return;
-        const google = window.google;
-
-        if (initializedClientIdRef.current !== clientId) {
-          google.accounts.id.initialize({
-            client_id: clientId,
-            callback: (response) => callbackRef.current?.(response),
-            auto_select: false,
-            cancel_on_tap_outside: true,
-          });
-          initializedClientIdRef.current = clientId;
-        }
+        ensureGsiInitialized(clientId);
 
         if (overlayRef.current) {
           overlayRef.current.innerHTML = "";
-          google.accounts.id.renderButton(overlayRef.current, {
+          window.google.accounts.id.renderButton(overlayRef.current, {
             type: "standard",
             theme: "outline",
             size: "large",
@@ -125,6 +169,7 @@ export function GoogleAuthButton({
             shape: "pill",
             width: 380,
             click_listener: () => {
+              activeResponseHandler = dispatch;
               setBusy(true);
             },
           });
@@ -138,6 +183,11 @@ export function GoogleAuthButton({
 
     return () => {
       isMounted = false;
+      clearBusyTimer();
+      window.removeEventListener("focus", onWindowFocus);
+      if (activeResponseHandler === dispatch) {
+        activeResponseHandler = null;
+      }
       setBusy(false);
     };
   }, [clientId]);
@@ -150,6 +200,8 @@ export function GoogleAuthButton({
     setBusy(true);
     try {
       await loadGsi();
+      ensureGsiInitialized(clientId);
+      activeResponseHandler = (response) => handleResponse.current(response);
       window.google?.accounts?.id.prompt();
     } catch (e: unknown) {
       setBusy(false);
@@ -158,9 +210,7 @@ export function GoogleAuthButton({
   };
 
   return (
-    <div
-      className="relative w-full overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background"
-    >
+    <div className="relative w-full overflow-hidden rounded-xl focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
       {/* Custom stylized Zentro button (visible to user) */}
       <button
         type="button"
@@ -193,7 +243,7 @@ export function GoogleAuthButton({
         <div
           ref={overlayRef}
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center opacity-[0.0001] cursor-pointer overflow-hidden pointer-events-auto"
+          className="pointer-events-auto absolute inset-0 flex cursor-pointer items-center justify-center overflow-hidden opacity-[0.0001]"
           style={{ transform: "scale(1.4)", transformOrigin: "center" }}
         />
       ) : null}

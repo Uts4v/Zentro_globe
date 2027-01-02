@@ -34,6 +34,7 @@ urlpatterns = [
     path("api/inventory/", include("inventory.urls")),
     path("api/offers/", include("offers.urls")),
     path("api/finance/", include("finance.urls")),
+    path("api/subscriptions/", include("subscriptions.urls")),
     path("api/ai/", include("ai_core.api.urls")),
     # Serve media (uploads) in all modes with safety headers — required when
     # DEBUG=False since Django stops auto-serving them.

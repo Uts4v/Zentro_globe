@@ -39,6 +39,9 @@ export default defineConfig({
     },
     server: {
       allowedHosts: [".devtunnels.ms"],
+      headers: {
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+      },
       watch: {
         ignored: ["**/backend/**", "**/.output/**", "**/dist/**", "**/.git/**"],
       },

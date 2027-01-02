@@ -106,12 +106,8 @@ function CafeCoupleIllustration({ count, complete }: { count: number; complete: 
               <span>
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> Ready for your first service!
               </span>
-              <Link
-                to="/auth/merchant/signup"
-                search={{ redirect: undefined }}
-                className="zlaunch-ready-cta"
-              >
-                Launch free <ArrowRight className="h-3.5 w-3.5" />
+              <Link to="/contact" className="zlaunch-ready-cta">
+                Start free trial <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           ) : (
@@ -143,7 +139,7 @@ export function LaunchGuide() {
         {/* Left Column: Service heading, progress bar, and the 3 interactive service drills */}
         <div className="zlaunch-left">
           <Reveal className="zlaunch-intro">
-            <span className="zlaunch-eyebrow">05 / FIRST SERVICE</span>
+            <span className="zlaunch-eyebrow">06 / FIRST SERVICE</span>
             <h2 id="zt-launch-title">
               Before your
               <br />
@@ -252,8 +248,8 @@ export function LandingSignup() {
         <label htmlFor="zp-name">Try your café’s name on a table sign</label>
         <input id="zp-name" value={name} maxLength={24} placeholder="Your café" onChange={(e) => setName(e.target.value)} />
         <div className="zp-actions">
-          <Link to="/auth/merchant/signup" search={{ redirect: undefined }} className="zp-btn zp-primary">
-            Launch your store free <ArrowRight size={16} aria-hidden />
+          <Link to="/contact" className="zp-btn zp-primary">
+            Start 14-day free trial <ArrowRight size={16} aria-hidden />
           </Link>
           <Link to="/auth/signup" search={{ redirect: undefined }} className="zp-btn">
             I’m a diner: join free

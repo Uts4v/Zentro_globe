@@ -48,6 +48,7 @@ import { Route as OffersMineRouteImport } from './routes/offers.mine'
 import { Route as OffersIdRouteImport } from './routes/offers.$id'
 import { Route as MerchantTeamRouteImport } from './routes/merchant.team'
 import { Route as MerchantTablesRouteImport } from './routes/merchant.tables'
+import { Route as MerchantSubscriptionRouteImport } from './routes/merchant.subscription'
 import { Route as MerchantStoreRouteImport } from './routes/merchant.store'
 import { Route as MerchantSpecialsRouteImport } from './routes/merchant.specials'
 import { Route as MerchantSettingsRouteImport } from './routes/merchant.settings'
@@ -284,6 +285,11 @@ const MerchantTeamRoute = MerchantTeamRouteImport.update({
 const MerchantTablesRoute = MerchantTablesRouteImport.update({
   id: '/tables',
   path: '/tables',
+  getParentRoute: () => MerchantRoute,
+} as any)
+const MerchantSubscriptionRoute = MerchantSubscriptionRouteImport.update({
+  id: '/subscription',
+  path: '/subscription',
   getParentRoute: () => MerchantRoute,
 } as any)
 const MerchantStoreRoute = MerchantStoreRouteImport.update({
@@ -547,6 +553,7 @@ export interface FileRoutesByFullPath {
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/specials': typeof MerchantSpecialsRoute
   '/merchant/store': typeof MerchantStoreRoute
+  '/merchant/subscription': typeof MerchantSubscriptionRoute
   '/merchant/tables': typeof MerchantTablesRoute
   '/merchant/team': typeof MerchantTeamRoute
   '/offers/$id': typeof OffersIdRoute
@@ -628,6 +635,7 @@ export interface FileRoutesByTo {
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/specials': typeof MerchantSpecialsRoute
   '/merchant/store': typeof MerchantStoreRoute
+  '/merchant/subscription': typeof MerchantSubscriptionRoute
   '/merchant/tables': typeof MerchantTablesRoute
   '/merchant/team': typeof MerchantTeamRoute
   '/offers/$id': typeof OffersIdRoute
@@ -712,6 +720,7 @@ export interface FileRoutesById {
   '/merchant/settings': typeof MerchantSettingsRoute
   '/merchant/specials': typeof MerchantSpecialsRoute
   '/merchant/store': typeof MerchantStoreRoute
+  '/merchant/subscription': typeof MerchantSubscriptionRoute
   '/merchant/tables': typeof MerchantTablesRoute
   '/merchant/team': typeof MerchantTeamRoute
   '/offers/$id': typeof OffersIdRoute
@@ -797,6 +806,7 @@ export interface FileRouteTypes {
     | '/merchant/settings'
     | '/merchant/specials'
     | '/merchant/store'
+    | '/merchant/subscription'
     | '/merchant/tables'
     | '/merchant/team'
     | '/offers/$id'
@@ -878,6 +888,7 @@ export interface FileRouteTypes {
     | '/merchant/settings'
     | '/merchant/specials'
     | '/merchant/store'
+    | '/merchant/subscription'
     | '/merchant/tables'
     | '/merchant/team'
     | '/offers/$id'
@@ -961,6 +972,7 @@ export interface FileRouteTypes {
     | '/merchant/settings'
     | '/merchant/specials'
     | '/merchant/store'
+    | '/merchant/subscription'
     | '/merchant/tables'
     | '/merchant/team'
     | '/offers/$id'
@@ -1305,6 +1317,13 @@ declare module '@tanstack/react-router' {
       path: '/tables'
       fullPath: '/merchant/tables'
       preLoaderRoute: typeof MerchantTablesRouteImport
+      parentRoute: typeof MerchantRoute
+    }
+    '/merchant/subscription': {
+      id: '/merchant/subscription'
+      path: '/subscription'
+      fullPath: '/merchant/subscription'
+      preLoaderRoute: typeof MerchantSubscriptionRouteImport
       parentRoute: typeof MerchantRoute
     }
     '/merchant/store': {
@@ -1676,6 +1695,7 @@ interface MerchantRouteChildren {
   MerchantSettingsRoute: typeof MerchantSettingsRoute
   MerchantSpecialsRoute: typeof MerchantSpecialsRoute
   MerchantStoreRoute: typeof MerchantStoreRoute
+  MerchantSubscriptionRoute: typeof MerchantSubscriptionRoute
   MerchantTablesRoute: typeof MerchantTablesRoute
   MerchantTeamRoute: typeof MerchantTeamRoute
   MerchantIndexRoute: typeof MerchantIndexRoute
@@ -1702,6 +1722,7 @@ const MerchantRouteChildren: MerchantRouteChildren = {
   MerchantSettingsRoute: MerchantSettingsRoute,
   MerchantSpecialsRoute: MerchantSpecialsRoute,
   MerchantStoreRoute: MerchantStoreRoute,
+  MerchantSubscriptionRoute: MerchantSubscriptionRoute,
   MerchantTablesRoute: MerchantTablesRoute,
   MerchantTeamRoute: MerchantTeamRoute,
   MerchantIndexRoute: MerchantIndexRoute,

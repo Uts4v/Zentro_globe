@@ -234,10 +234,10 @@
 .zt-site .zh .zh-light { background:#ffffff12; color:#fff; border:1px solid #ffffff40; }
 
 /* Zentro logo watermark: behind the content, filling in as you scroll */
-.zt-site :is(.zh,.zy,.pc,#zt-venues,#features,#zt-offers,#zt-launch,.zp-faq,.zp-signup) { isolation:isolate; clip-path:inset(0); --wm:#17653512; }
+.zt-site :is(.zh,.zy,.pc,#zt-venues,#features,#zt-offers,#pricing,#zt-launch,.zp-faq,.zp-signup) { isolation:isolate; clip-path:inset(0); --wm:#17653512; }
 .zt-site :is(#zt-venues,#zt-launch) { clip-path:inset(0 -50vw); }
 .zt-site .zh { clip-path:inset(0 round 32px); }
-.zt-site :is(.zh,.pc,.zp-faq,#features) { --wm:#ffffff12; }
+.zt-site :is(.zh,.pc,.zp-faq,#features,#pricing) { --wm:#ffffff12; }
 .zt-site .zy { --wm:#1765351f; }
 .zt-site .zy:is([data-act="2"],[data-act="3"]) { --wm:#ffffff17; }
 .zw { --w:min(1, var(--page, 0) * 1.2 + .03); position:fixed; left:50%; top:50%; translate:-50% -50%; width:min(88vw,1300px); z-index:-1; pointer-events:none; }

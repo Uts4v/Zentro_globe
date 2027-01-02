@@ -27,6 +27,7 @@ import {
   clearMerchantNotificationSound,
   setMerchantNotificationSoundEnabled,
 } from "@/shared/lib/notification-sound";
+import type { SubscriptionEntitlements } from "@/features/subscriptions/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -105,6 +106,7 @@ export type MerchantProfile = {
   payment_qr_name?: string | null;
   payment_qr_instructions?: string | null;
   payment_qr_account_name?: string | null;
+  subscription?: SubscriptionEntitlements | null;
 };
 
 export type AuthUser = {

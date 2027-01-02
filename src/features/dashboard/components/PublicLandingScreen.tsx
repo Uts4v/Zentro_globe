@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { LandingHeader, LandingFooter } from "./LandingNavigation";
 import { LandingShowcase } from "./LandingShowcase";
-import { VenueExamples, LandingOffers } from "./LandingExamples";
+import { LandingOffers, VenueExamples } from "./LandingExamples";
+import { LandingPricing } from "./LandingPricing";
 import { LandingMerchantTools } from "./LandingMerchantTools";
 import { LandingStory } from "./LandingStory";
 import { LaunchGuide, MerchantQuestions, LandingSignup } from "./LandingPlay";
@@ -69,6 +70,7 @@ export function PublicLandingScreen() {
         <VenueExamples />
         <LandingMerchantTools />
         <LandingOffers />
+        <LandingPricing />
         <LaunchGuide />
         <MerchantQuestions />
         <LandingSignup />

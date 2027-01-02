@@ -12,7 +12,9 @@ export interface ContactSubmissionPayload {
   phone?: string;
   subject: string;
   message: string;
-  /** Invisible honeypot field — always empty for real visitors. */
+  /** Invisible honeypot checkbox — always false for real visitors. */
+  botcheck?: boolean;
+  /** Legacy backend honeypot field — always empty for real visitors. */
   website?: string;
 }
 
@@ -25,30 +27,32 @@ async function submitViaWeb3Forms(
   payload: ContactSubmissionPayload,
 ): Promise<ContactSubmissionResponse> {
   // Silently drop honeypot-triggered bot submissions without calling Web3Forms.
-  if (payload.website && payload.website.trim().length > 0) {
+  if (payload.botcheck) {
     return {
       detail: "Thank you for reaching out! Your message has been sent to our team.",
     };
   }
 
-  // Send standard FormData (matches Web3Forms official React integration and
-  // omits `botcheck` for real visitors so Web3Forms never false-flags as spam).
-  // Web3Forms automatically uses the `email` field as the Reply-To header.
-  const formData = new FormData();
-  formData.append("access_key", accessKey);
-  formData.append("from_name", "Zentro Contact Us");
-  formData.append("subject", `[Zentro Contact] ${payload.subject}`);
-  formData.append("name", payload.full_name);
-  formData.append("email", payload.email);
-  formData.append("phone", payload.phone || "Not provided");
-  formData.append("message", payload.message);
+  // Send JSON matching Web3Forms' official API specification.
+  const body = {
+    access_key: accessKey,
+    from_name: "Zentro Contact Us",
+    subject: `[Zentro Contact] ${payload.subject}`,
+    name: payload.full_name,
+    email: payload.email,
+    replyto: payload.email,
+    phone: payload.phone || "Not provided",
+    message: payload.message,
+    botcheck: false,
+  };
 
   const res = await fetch("https://api.web3forms.com/submit", {
     method: "POST",
     headers: {
+      "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: formData,
+    body: JSON.stringify(body),
   });
 
   const data = (await res.json().catch(() => ({}))) as {

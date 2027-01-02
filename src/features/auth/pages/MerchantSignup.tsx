@@ -18,21 +18,27 @@ export function MerchantSignup() {
   const [storeName, setStoreName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const { signUp, googleAuth } = useAuth();
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: "/auth/merchant/signup" });
 
   const handleGoogleToken = async (idToken: string) => {
     setError(null);
-    const { error: err } = await googleAuth(idToken, {
-      role: "merchant",
-      store_name: storeName.trim() || undefined,
-    });
-    if (err) {
-      setError(err);
-      return;
+    setGoogleBusy(true);
+    try {
+      const { error: err } = await googleAuth(idToken, {
+        role: "merchant",
+        store_name: storeName.trim() || undefined,
+      });
+      if (err) {
+        setError(err);
+        return;
+      }
+      navigate({ to: redirect || "/merchant", replace: true });
+    } finally {
+      setGoogleBusy(false);
     }
-    navigate({ to: redirect || "/merchant", replace: true });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,6 +87,13 @@ export function MerchantSignup() {
         </p>
       }
     >
+      <div className="mb-4 flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs font-medium text-foreground">
+        <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+        <span>
+          <strong>Instant 14-day free trial</strong> starts automatically on signup — no card
+          required.
+        </span>
+      </div>
       <AuthError message={error} />
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div className="grid gap-3.5 sm:grid-cols-2">
@@ -133,6 +146,11 @@ export function MerchantSignup() {
         <AuthSubmit busy={busy}>Register business</AuthSubmit>
       </form>
       <AuthGoogle label="Sign up with Google" onToken={handleGoogleToken} onError={setError} />
+      {googleBusy && (
+        <p role="status" className="mt-3 text-center text-xs text-muted-foreground">
+          Setting up your merchant account with Google…
+        </p>
+      )}
     </AuthScreen>
   );
 }

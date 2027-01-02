@@ -140,7 +140,7 @@ def _create_merchant_profile(user: User, store_name: str) -> None:
     auto_approve_default = "true" if settings.DEBUG else "false"
     is_approved = os.getenv("AUTO_APPROVE_MERCHANTS", auto_approve_default).lower() == "true"
 
-    MerchantProfile.objects.create(
+    profile = MerchantProfile.objects.create(
         user=user,
         business_name=clean_name,
         slug=slug,
@@ -158,6 +158,11 @@ def _create_merchant_profile(user: User, store_name: str) -> None:
         max_worker_discount_percent=0,
         manager_approval_threshold=0,
     )
+    try:
+        from subscriptions.services import ensure_merchant_subscription
+        ensure_merchant_subscription(profile)
+    except Exception:
+        pass
 
 
 def _unique_username(email: str) -> str:
@@ -678,7 +683,7 @@ _GOOGLE_CERTS_REQUEST = _GoogleCertsRequest()
 
 
 def _google_client_ids() -> list:
-    cids = settings.GOOGLE_OAUTH_CLIENT_IDS or []
+    cids = list(settings.GOOGLE_OAUTH_CLIENT_IDS or [])
     if settings.GOOGLE_AUDIENCE:
         cids.append(settings.GOOGLE_AUDIENCE)
     return list(dict.fromkeys(cids))

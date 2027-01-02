@@ -331,9 +331,12 @@ def _payment_method_breakdown(merchant, payments_qs):
 
 
 def _require_pos(merchant):
-    if not merchant or not merchant.pos_enabled:
+    if not merchant:
         return False
-    return True
+    from subscriptions.entitlements import can_use_pos
+
+    allowed, _, _ = can_use_pos(merchant)
+    return allowed
 
 
 def _resolve_pos_device(merchant, device_id):
@@ -693,6 +696,7 @@ def pos_bootstrap(request):
         "tables": tables_data,
         "active_shift": CashShiftSerializer(active_shift).data if active_shift else None,
         "pos_settings": pos_settings,
+        "subscription": __import__("subscriptions.entitlements", fromlist=["get_merchant_entitlements"]).get_merchant_entitlements(merchant),
         "recent_orders": recent_orders_data,
         "incoming_orders": incoming_orders_data,
     })
@@ -786,6 +790,7 @@ def pos_bootstrap_device(request):
         "tables": tables_data,
         "active_shift": CashShiftSerializer(active_shift).data if active_shift else None,
         "pos_settings": pos_settings,
+        "subscription": __import__("subscriptions.entitlements", fromlist=["get_merchant_entitlements"]).get_merchant_entitlements(merchant),
         "recent_orders": recent_orders_data,
         "incoming_orders": incoming_orders_data,
     })
@@ -933,6 +938,11 @@ def create_worker(request):
     if not ser.is_valid():
         return Response(ser.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    from subscriptions.entitlements import can_add_active_staff
+    allowed, limit_msg, detail = can_add_active_staff(merchant)
+    if not allowed:
+        return Response({"error": limit_msg, **detail}, status=status.HTTP_403_FORBIDDEN)
+
     from . import team
     try:
         role = team.resolve_role(request, merchant, ser.validated_data)
@@ -981,6 +991,12 @@ def update_worker(request, worker_id):
     ser = UpdateWorkerSerializer(data=request.data, partial=True)
     if not ser.is_valid():
         return Response(ser.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    if ser.validated_data.get("is_active") is True and not worker.is_active:
+        from subscriptions.entitlements import can_add_active_staff
+        allowed, limit_msg, detail = can_add_active_staff(merchant)
+        if not allowed:
+            return Response({"error": limit_msg, **detail}, status=status.HTTP_403_FORBIDDEN)
 
     from . import team
     data = dict(ser.validated_data)
@@ -5105,6 +5121,12 @@ def table_order(request, token):
                         status=status.HTTP_404_NOT_FOUND)
 
     merchant = table.merchant
+    from subscriptions.entitlements import is_merchant_account_locked
+    if is_merchant_account_locked(merchant):
+        return Response(
+            {"error": "This store is temporarily not accepting orders.", "code": "subscription_suspended"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     items_data = request.data.get("items", [])
     notes = request.data.get("notes", "")
     customer_name = request.data.get("customer_name", "")

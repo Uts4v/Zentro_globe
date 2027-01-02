@@ -1,7 +1,9 @@
 import { useRef, useState, type MouseEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronDown, Loader2, Plus, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { useAuth } from "@/shared/lib/auth";
 import {
   teamApi,
   type Employee,
@@ -355,6 +357,7 @@ export function EmployeesTab() {
   const employees = useTeamEmployees();
   const rolesQ = useTeamRoles();
   const areasQ = useTableAreas();
+  const { merchantProfile } = useAuth();
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
   const [deleting, setDeleting] = useState<Employee | null>(null);
   const [busy, setBusy] = useState(false);
@@ -374,10 +377,46 @@ export function EmployeesTab() {
       <ErrorBlock message={errorMessage(employees.error)} onRetry={() => employees.refetch()} />
     );
   const list = employees.data ?? [];
+  const subLimits = merchantProfile?.subscription?.limits;
+  const activeCount = list.filter((e) => e.is_active).length;
+  const maxStaff = subLimits?.max_staff_logins ?? 0;
+  const staffAtLimit = maxStaff > 0 && activeCount >= maxStaff;
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={(event) => openEmployee(event, "new")}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {maxStaff > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span
+              className={`rounded-full border px-2.5 py-1 font-semibold ${
+                staffAtLimit
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : "border-border bg-card text-foreground"
+              }`}
+            >
+              Active staff: {activeCount} / {maxStaff} ({merchantProfile?.subscription?.plan_name})
+            </span>
+            {staffAtLimit && (
+              <Link
+                to="/merchant/subscription"
+                className="font-semibold text-primary hover:underline"
+              >
+                Upgrade plan for more staff →
+              </Link>
+            )}
+          </div>
+        ) : (
+          <span />
+        )}
+        <Button
+          disabled={staffAtLimit}
+          title={
+            staffAtLimit
+              ? `Your ${merchantProfile?.subscription?.plan_name ?? "plan"} allows up to ${maxStaff} active staff logins.`
+              : undefined
+          }
+          onClick={(event) => openEmployee(event, "new")}
+        >
           <Plus className="h-4 w-4" aria-hidden="true" /> {t.addEmployee}
         </Button>
       </div>

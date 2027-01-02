@@ -515,6 +515,13 @@ def create_order(request):
     except MerchantProfile.DoesNotExist:
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
+    from subscriptions.entitlements import is_merchant_account_locked
+    if is_merchant_account_locked(merchant):
+        return Response(
+            {"error": "This store is temporarily not accepting orders.", "code": "subscription_suspended"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
     if not merchant.is_open:
         return Response({"error": "This store is currently closed."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -749,6 +756,13 @@ def guest_create_order(request):
     except MerchantProfile.DoesNotExist:
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
 
+    from subscriptions.entitlements import is_merchant_account_locked
+    if is_merchant_account_locked(merchant):
+        return Response(
+            {"error": "This store is temporarily not accepting orders.", "code": "subscription_suspended"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
     if not merchant.is_open:
         return Response({"error": "This store is currently closed."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -914,6 +928,13 @@ def preview_order(request):
         merchant = MerchantProfile.objects.get(id=data["merchant_id"])
     except MerchantProfile.DoesNotExist:
         return Response({"error": "Merchant not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    from subscriptions.entitlements import is_merchant_account_locked
+    if is_merchant_account_locked(merchant):
+        return Response(
+            {"error": "This store is temporarily not accepting orders.", "code": "subscription_suspended"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     try:
         priced = price_request_lines(merchant, data["items"])

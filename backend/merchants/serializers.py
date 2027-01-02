@@ -627,6 +627,12 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
         return (value or "").strip()[:80]
     latitude = CoordinateField(bound=90)
     longitude = CoordinateField(bound=180)
+    subscription = serializers.SerializerMethodField()
+
+    def get_subscription(self, obj):
+        from subscriptions.entitlements import get_merchant_entitlements
+
+        return get_merchant_entitlements(obj)
 
     class Meta:
         model = MerchantProfile
@@ -658,6 +664,7 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
             "payment_method_labels",
             "payment_qr_enabled", "payment_qrs", "payment_qr_url", "payment_qr_name",
             "payment_qr_instructions", "payment_qr_account_name",
+            "subscription",
             "menu_items", "created_at", "updated_at",
         ]
         # tax_policy decides how tax is calculated (inclusive/exclusive, whether
@@ -665,7 +672,7 @@ class MerchantProfileSerializer(serializers.ModelSerializer):
         # not a merchant preference.
         read_only_fields = [
             "id", "is_approved", "is_featured", "qr_code", "pdf_menu_token", "tax_policy",
-            "created_at", "updated_at",
+            "subscription", "created_at", "updated_at",
         ]
 
     def validate_tax_components(self, value):

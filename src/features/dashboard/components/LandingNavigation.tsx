@@ -16,6 +16,9 @@ export function LandingHeader({ scrolled }: { scrolled: boolean }) {
           <Link to="/" hash="features">
             Features
           </Link>
+          <Link to="/" hash="pricing">
+            Pricing
+          </Link>
           <Link
             to="/stores"
             search={{ view: "list", q: undefined, category: undefined, merchant: undefined }}
@@ -32,12 +35,8 @@ export function LandingHeader({ scrolled }: { scrolled: boolean }) {
           <Link className="zt-login" to="/auth/login" search={{ redirect: undefined }}>
             Sign in
           </Link>
-          <Link
-            className="zt-button zt-primary zt-nav-button"
-            to="/auth/merchant/signup"
-            search={{ redirect: undefined }}
-          >
-            Launch your store
+          <Link className="zt-button zt-primary zt-nav-button" to="/contact">
+            Start free trial
           </Link>
           <button
             type="button"
@@ -57,6 +56,9 @@ export function LandingHeader({ scrolled }: { scrolled: boolean }) {
           <nav className="zt-wrap zt-mobile-nav" aria-label="Mobile navigation">
             <Link to="/" hash="features" onClick={() => setMobileMenuOpen(false)}>
               Features
+            </Link>
+            <Link to="/" hash="pricing" onClick={() => setMobileMenuOpen(false)}>
+              Pricing
             </Link>
             <Link
               to="/stores"
@@ -109,11 +111,14 @@ export function LandingSectionIndex() {
         <a href="#zt-offers">
           04 <b>Rewards</b>
         </a>
+        <a href="#pricing">
+          05 <b>Pricing</b>
+        </a>
         <a href="#zt-launch">
-          05 <b>Setup</b>
+          06 <b>Setup</b>
         </a>
         <a href="#zt-faq">
-          06 <b>FAQ</b>
+          07 <b>FAQ</b>
         </a>
       </div>
     </div>
@@ -154,6 +159,11 @@ export function LandingFooter() {
               <li>
                 <Link to="/offers" className="transition-colors hover:text-[#166534]">
                   Special Offers
+                </Link>
+              </li>
+              <li>
+                <Link to="/" hash="pricing" className="transition-colors hover:text-[#166534]">
+                  Pricing &amp; Plans
                 </Link>
               </li>
               <li>

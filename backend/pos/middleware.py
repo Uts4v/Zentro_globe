@@ -81,6 +81,9 @@ RULES = [
     # Business
     ("/api/merchants/analytics/", "reports.view", "reports.view"),
     ("/api/merchants/", ALLOW, "settings.manage"),
+    ("/api/subscriptions/catalog/", ALLOW, ALLOW),
+    ("/api/subscriptions/me/", ALLOW, "settings.manage"),
+    ("/api/subscriptions/", "settings.manage", "settings.manage"),
 
     # Customers, loyalty, offers
     ("/api/offers/pos/", "pos.access", "pos.access"),

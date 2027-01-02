@@ -36,8 +36,8 @@ export function LandingShowcase() {
         <h1>Every order brings them back</h1>
         <p>POS, split KOTs &amp; guest loyalty in one app.</p>
         <div className="zh-row">
-          <Link className="zt-button zh-dark" to="/auth/merchant/signup" search={{ redirect: undefined }}>
-            Launch free
+          <Link className="zt-button zh-dark" to="/contact">
+            Start 14-day free trial
           </Link>
           <Link className="zt-button zh-light" to="/auth/merchant/login" search={{ redirect: undefined }}>
             Merchant sign in

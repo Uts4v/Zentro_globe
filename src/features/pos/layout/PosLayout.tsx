@@ -452,16 +452,24 @@ export default function PosLayout() {
   if (initError && currentWorker) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-        <div className="text-center">
+        <div className="max-w-md text-center">
           <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
-          <h2 className="mt-3 text-lg font-bold text-foreground">POS Error</h2>
+          <h2 className="mt-3 text-lg font-bold text-foreground">POS Access Unavailable</h2>
           <p className="mt-2 text-sm text-muted-foreground">{initError}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="mt-4 rounded-xl bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-(--primary-hover)"
-          >
-            Retry
-          </button>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <Link
+              to="/merchant/subscription"
+              className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-muted"
+            >
+              Manage Subscription
+            </Link>
+            <button
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:bg-(--primary-hover)"
+            >
+              Retry
+            </button>
+          </div>
         </div>
       </div>
     );

@@ -70,10 +70,10 @@ interface FormValues {
   phone: string;
   subject: string;
   message: string;
-  website: string; // invisible honeypot
+  botcheck: boolean; // hidden checkbox honeypot (never browser-autofilled)
 }
 
-type FormErrors = Partial<Record<keyof Omit<FormValues, "website">, string>>;
+type FormErrors = Partial<Record<keyof Omit<FormValues, "botcheck">, string>>;
 
 const INITIAL_VALUES: FormValues = {
   full_name: "",
@@ -81,7 +81,7 @@ const INITIAL_VALUES: FormValues = {
   phone: "",
   subject: "",
   message: "",
-  website: "",
+  botcheck: false,
 };
 
 function validateForm(values: FormValues): FormErrors {
@@ -181,7 +181,7 @@ export function ContactPage() {
 
   function updateField<K extends keyof FormValues>(field: K, value: FormValues[K]) {
     setValues((prev) => ({ ...prev, [field]: value }));
-    if (field !== "website") {
+    if (field !== "botcheck") {
       const errorKey = field as keyof FormErrors;
       if (errors[errorKey]) {
         setErrors((prev) => ({ ...prev, [errorKey]: undefined }));
@@ -212,7 +212,8 @@ export function ContactPage() {
         phone: values.phone.trim(),
         subject: values.subject.trim(),
         message: values.message.trim(),
-        website: values.website,
+        botcheck: values.botcheck,
+        website: values.botcheck ? "bot" : "",
       });
       const msg =
         response?.detail ||
@@ -547,19 +548,16 @@ export function ContactPage() {
                       </div>
                     )}
 
-                    {/* Invisible honeypot field for spam bots */}
-                    <div className="sr-only" aria-hidden="true">
-                      <label htmlFor="contact-website">Website</label>
-                      <input
-                        id="contact-website"
-                        name="website"
-                        type="text"
-                        tabIndex={-1}
-                        autoComplete="off"
-                        value={values.website}
-                        onChange={(e) => updateField("website", e.target.value)}
-                      />
-                    </div>
+                    {/* Invisible checkbox honeypot for spam bots (immune to browser URL autofill) */}
+                    <input
+                      type="checkbox"
+                      name="botcheck"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      checked={values.botcheck}
+                      onChange={(e) => updateField("botcheck", e.target.checked)}
+                      style={{ display: "none" }}
+                    />
 
                     {/* Quick-Topic Interactive Pills */}
                     <div>

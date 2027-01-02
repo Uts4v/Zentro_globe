@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "inventory",
     "offers",
     "finance",
+    "subscriptions",
     "config",
 ]
 
@@ -381,6 +382,7 @@ SPECTACULAR_SETTINGS = {
         {"name": "inventory", "description": "Stock, suppliers, purchase orders and stock counts."},
         {"name": "offers", "description": "Campaigns, offers and redemptions."},
         {"name": "finance", "description": "Financial summaries, entries and suppliers."},
+        {"name": "subscriptions", "description": "Subscription plans, market pricing, trials, renewals, and payment verification."},
         {"name": "ai", "description": "AI insights and chat assistants."},
     ],
 }
@@ -430,6 +432,19 @@ UNFOLD = {
                     {"title": "Categories", "icon": "category", "link": "/admin/merchants/merchantcategory/"},
                     {"title": "Menu Items", "icon": "restaurant_menu", "link": "/admin/merchants/menuitem/"},
                     {"title": "Tables", "icon": "table_restaurant", "link": "/admin/merchants/merchanttable/"},
+                ],
+            },
+            {
+                "title": "Subscriptions & Billing",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Merchant Subscriptions", "icon": "card_membership", "link": "/admin/subscriptions/merchantsubscription/"},
+                    {"title": "Payment Verification", "icon": "fact_check", "link": "/admin/subscriptions/subscriptionpayment/"},
+                    {"title": "Plans & Limits", "icon": "workspace_premium", "link": "/admin/subscriptions/subscriptionplan/"},
+                    {"title": "Market Pricing & IRD", "icon": "public", "link": "/admin/subscriptions/marketpricing/"},
+                    {"title": "Plan Prices", "icon": "sell", "link": "/admin/subscriptions/planprice/"},
+                    {"title": "Subscription Audit", "icon": "history", "link": "/admin/subscriptions/subscriptionevent/"},
                 ],
             },
             {

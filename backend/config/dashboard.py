@@ -7,6 +7,7 @@ def dashboard_callback(request, context):
     from merchants.models import MerchantProfile
     from orders.models import Order
     from notifications.models import Notification
+    from subscriptions.models import MarketPricing, MerchantSubscription, SubscriptionPayment
 
     today = timezone.localdate()
     now = timezone.now()
@@ -62,10 +63,27 @@ def dashboard_callback(request, context):
         o["merchant_name"] = o.pop("merchant__business_name", "") or "-"
         o["customer_name"] = o.pop("customer__full_name", "") or "-"
 
+    sub_active = MerchantSubscription.objects.filter(status=MerchantSubscription.STATUS_ACTIVE).count()
+    sub_trial = MerchantSubscription.objects.filter(status=MerchantSubscription.STATUS_TRIALING).count()
+    sub_grace = MerchantSubscription.objects.filter(status=MerchantSubscription.STATUS_PAST_DUE).count()
+    sub_suspended = MerchantSubscription.objects.filter(status=MerchantSubscription.STATUS_SUSPENDED).count()
+    pending_payments = SubscriptionPayment.objects.filter(
+        status__in=[SubscriptionPayment.STATUS_SUBMITTED, SubscriptionPayment.STATUS_PENDING]
+    ).count()
+    nepal_mkt = MarketPricing.objects.filter(market_code=MarketPricing.MARKET_NEPAL).first()
+    launch_used = (
+        MerchantSubscription.objects.filter(market=nepal_mkt, launch_offer_applied=True).count()
+        if nepal_mkt
+        else 0
+    )
+    launch_quota = nepal_mkt.launch_offer_quota if nepal_mkt else 50
+
     context.update(
         {
             "kpis": [
                 {"title": "Total Merchants", "metric": total_merchants, "footer": f"{active_merchants} approved / {pending_merchants} pending", "color": "primary"},
+                {"title": "Subscriptions", "metric": f"{sub_active} Active", "footer": f"{sub_trial} trial · {sub_grace} grace · {sub_suspended} limited", "color": "success"},
+                {"title": "Pending Billing Verification", "metric": pending_payments, "footer": f"Launch slots: {launch_used}/{launch_quota} used", "color": "warning" if pending_payments else "info"},
                 {"title": "Open Stores Now", "metric": open_merchants, "footer": "Approved & open", "color": "success"},
                 {"title": "Total Users", "metric": total_users, "footer": f"{customers} customers, +{new_users_week} this week", "color": "info"},
                 {"title": "Orders Today", "metric": orders_today, "footer": f"{orders_week} in last 7 days", "color": "warning"},

@@ -15,18 +15,24 @@ export function MerchantLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const { signIn, googleAuth } = useAuth();
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: "/auth/merchant/login" });
 
   const handleGoogleToken = async (idToken: string) => {
     setError(null);
-    const { error: err } = await googleAuth(idToken, { role: "merchant" });
-    if (err) {
-      setError(err);
-      return;
+    setGoogleBusy(true);
+    try {
+      const { error: err } = await googleAuth(idToken, { role: "merchant" });
+      if (err) {
+        setError(err);
+        return;
+      }
+      navigate({ to: redirect || "/merchant", replace: true });
+    } finally {
+      setGoogleBusy(false);
     }
-    navigate({ to: redirect || "/merchant", replace: true });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -95,6 +101,11 @@ export function MerchantLogin() {
         <AuthSubmit busy={busy}>Sign in</AuthSubmit>
       </form>
       <AuthGoogle label="Continue with Google" onToken={handleGoogleToken} onError={setError} />
+      {googleBusy && (
+        <p role="status" className="mt-3 text-center text-xs text-muted-foreground">
+          Signing you in with Google…
+        </p>
+      )}
     </AuthScreen>
   );
 }

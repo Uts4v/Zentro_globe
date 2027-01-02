@@ -26,8 +26,13 @@ import {
   UsersRound,
   Wallet,
   Building2,
+  CreditCard,
 } from "lucide-react";
 import { NoAccess, useAccess, type Perm } from "@/features/team/access";
+import {
+  SubscriptionStatusBanner,
+  TrialCountdownPill,
+} from "@/features/subscriptions/components/SubscriptionStatusBanner";
 import { StaffBanner, StartStaffModeButton } from "@/features/team/components/StaffMode";
 import { MerchantNav } from "@/layouts/components/merchant-nav";
 import { ThemeCycleButton } from "@/shared/components/ThemeCycleButton";
@@ -183,7 +188,14 @@ const navItems: {
     icon: Bot,
     section: "Tools",
     perm: "reports.view",
-    disabled: true,
+  },
+  {
+    to: "/merchant/subscription",
+    label: "Subscription",
+    icon: CreditCard,
+    section: "Team & settings",
+    perm: "settings.manage",
+    ownerOnly: true,
   },
   {
     to: "/merchant/settings",
@@ -237,17 +249,26 @@ export function MerchantLayout() {
     };
   }, [user?.role]);
 
-  // Employees see only what their role allows; the owner sees everything.
+  const subscription = merchantProfile?.subscription;
+  const posEntitled = subscription ? subscription.features.pos_billing : Boolean(merchantProfile?.pos_enabled ?? true);
+  const aiEntitled = subscription ? subscription.ai.enabled : Boolean(merchantProfile?.ai_enabled);
+
+  // Employees see only what their role allows; the owner sees everything,
+  // dynamically reflecting subscription entitlements (POS & AI Assistant).
+  const decoratedNav = navItems
+    .filter((n) => (n.to === "/pos" ? posEntitled : true))
+    .map((n) => (n.to === "/merchant/ai" ? { ...n, disabled: !aiEntitled } : n));
+
   const visibleNav = access
-    ? navItems.filter((n) => can(n.perm) && (!n.ownerOnly || !isStaff))
+    ? decoratedNav.filter((n) => can(n.perm) && (!n.ownerOnly || !isStaff))
     : isLoading
       ? []
-      : navItems.filter((n) => !n.ownerOnly);
+      : decoratedNav.filter((n) => !n.ownerOnly);
   const current = matchNav(pathname);
   const blocked = Boolean(
     access && current && (!can(current.perm) || (current.ownerOnly && isStaff)),
   );
-  const canOpenPos = visibleNav.some((item) => item.to === "/pos");
+  const canOpenPos = posEntitled && visibleNav.some((item) => item.to === "/pos");
 
   async function handleSignOut() {
     await signOut();
@@ -309,6 +330,7 @@ export function MerchantLayout() {
             <span className="truncate font-bold">{current?.label ?? "Merchant workspace"}</span>
           </p>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <TrialCountdownPill subscription={subscription} isStaff={isStaff} />
             {canOpenPos && (
               <Link
                 to="/pos"
@@ -322,6 +344,8 @@ export function MerchantLayout() {
             <MerchantNotificationBell />
           </div>
         </header>
+
+        <SubscriptionStatusBanner subscription={subscription} isStaff={isStaff} />
 
         {isStaff && access?.worker && (
           <StaffBanner name={access.worker.name} role={access.role.name} />
@@ -346,7 +370,7 @@ export function MerchantLayout() {
           )}
         </main>
       </div>
-      {!isStaff && <ChatWidget />}
+      {!isStaff && aiEntitled && <ChatWidget />}
     </div>
   );
 }

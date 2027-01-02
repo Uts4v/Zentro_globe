@@ -163,6 +163,13 @@ def team_workers(request):
     if not ser.is_valid():
         return Response(ser.errors, status=400)
     data = ser.validated_data
+
+    if data.get("is_active", True):
+        from subscriptions.entitlements import can_add_active_staff
+
+        allowed, limit_msg, detail = can_add_active_staff(merchant)
+        if not allowed:
+            return Response({"error": limit_msg, **detail}, status=403)
     name = data["display_name"].strip()
     if ShiftWorker.objects.filter(merchant=merchant, display_name__iexact=name, is_active=True, is_deleted=False).exists():
         return Response({"error": f"You already have an employee called “{name}”."}, status=400)
@@ -242,6 +249,13 @@ def team_worker_detail(request, worker_id):
         role = resolve_role(request, merchant, data, worker=worker)
     except TeamError as exc:
         return Response({"error": str(exc)}, status=exc.status)
+
+    if "is_active" in data and data["is_active"] and not worker.is_active:
+        from subscriptions.entitlements import can_add_active_staff
+
+        allowed, limit_msg, detail = can_add_active_staff(merchant)
+        if not allowed:
+            return Response({"error": limit_msg, **detail}, status=403)
 
     if "staff_code" in data and data["staff_code"].strip():
         code = data["staff_code"].strip()
